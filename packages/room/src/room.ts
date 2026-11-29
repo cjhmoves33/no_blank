@@ -1,3 +1,5 @@
+import { CELL_SIZE } from "./measurements.ts";
+
 /** 방 바닥의 칸 하나를 가리키는 번호입니다. (0, 0)은 뒤쪽 두 벽이 만나는 모서리의 칸입니다. */
 export interface Cell {
   readonly x: number;
@@ -6,6 +8,12 @@ export interface Cell {
 
 /** 방 바닥 위의 점입니다. 미터이며, 원점은 뒤쪽 두 벽이 만나는 모서리입니다. */
 export interface FloorPoint {
+  readonly x: number;
+  readonly z: number;
+}
+
+/** 바닥 위에서 움직이는 거리와 방향입니다. 미터입니다. */
+export interface FloorStep {
   readonly x: number;
   readonly z: number;
 }
@@ -40,7 +48,7 @@ export interface RoomLayout {
 
 export interface Room {
   readonly layout: RoomLayout;
-  /** 막힌 칸의 번호(z × 너비 + x)입니다. 칸은 isBlocked 로 확인합니다. */
+  /** 막힌 칸의 번호입니다. 칸은 isBlocked 로 확인합니다. */
   readonly blocked: ReadonlySet<number>;
 }
 
@@ -52,6 +60,8 @@ interface CellRect {
 }
 
 export function buildRoom(layout: RoomLayout): Room {
+  checkWholeCells(layout);
+
   const taken = new Map<number, PlacedFurniture>();
 
   for (const furniture of layout.furniture) {
@@ -62,21 +72,20 @@ export function buildRoom(layout: RoomLayout): Room {
     }
 
     const rect = occupiedRect(furniture);
+    const farCorner = {
+      x: rect.x + rect.width - 1,
+      z: rect.z + rect.depth - 1,
+    };
 
-    if (
-      rect.x < 0 ||
-      rect.z < 0 ||
-      rect.x + rect.width > layout.width ||
-      rect.z + rect.depth > layout.depth
-    ) {
+    if (!isInRoom(layout, rect) || !isInRoom(layout, farCorner)) {
       throw new Error(
         `${furniture.shape.kind} at (${furniture.cell.x}, ${furniture.cell.z}) is outside the room`,
       );
     }
 
     for (const cell of cellsIn(rect)) {
-      const index = cell.z * layout.width + cell.x;
-      const other = taken.get(index);
+      const number = cellNumber(layout, cell);
+      const other = taken.get(number);
 
       if (other) {
         throw new Error(
@@ -84,14 +93,14 @@ export function buildRoom(layout: RoomLayout): Room {
         );
       }
 
-      taken.set(index, furniture);
+      taken.set(number, furniture);
     }
   }
 
   const blocked = new Set(
     [...taken]
       .filter(([, furniture]) => !furniture.shape.walkable)
-      .map(([index]) => index),
+      .map(([number]) => number),
   );
   const room = { layout, blocked };
 
@@ -106,13 +115,93 @@ export function buildRoom(layout: RoomLayout): Room {
 
 /** 방 밖의 칸도 막힌 칸입니다. */
 export function isBlocked(room: Room, cell: Cell): boolean {
-  const { width, depth } = room.layout;
+  return (
+    !isInRoom(room.layout, cell) ||
+    room.blocked.has(cellNumber(room.layout, cell))
+  );
+}
 
-  if (cell.x < 0 || cell.z < 0 || cell.x >= width || cell.z >= depth) {
-    return true;
+export function cellsOf(layout: RoomLayout): Generator<Cell> {
+  return cellsIn({ x: 0, z: 0, width: layout.width, depth: layout.depth });
+}
+
+/** 원과 겹칠 수 있는 칸들입니다. 방 밖의 칸도 포함합니다. */
+export function cellsAround(
+  center: FloorPoint,
+  radius: number,
+): Generator<Cell> {
+  const from = cellAt({ x: center.x - radius, z: center.z - radius });
+  const to = cellAt({ x: center.x + radius, z: center.z + radius });
+
+  return cellsIn({
+    x: from.x,
+    z: from.z,
+    width: to.x - from.x + 1,
+    depth: to.z - from.z + 1,
+  });
+}
+
+export function cellAt(point: FloorPoint): Cell {
+  return {
+    x: Math.floor(point.x / CELL_SIZE),
+    z: Math.floor(point.z / CELL_SIZE),
+  };
+}
+
+export function cellCenter(cell: Cell): FloorPoint {
+  return { x: (cell.x + 0.5) * CELL_SIZE, z: (cell.z + 0.5) * CELL_SIZE };
+}
+
+/** 칸 안의 점 가운데 point 에 가장 가까운 점입니다. */
+export function nearestPointInCell(cell: Cell, point: FloorPoint): FloorPoint {
+  return {
+    x: clamp(point.x, cell.x * CELL_SIZE, (cell.x + 1) * CELL_SIZE),
+    z: clamp(point.z, cell.z * CELL_SIZE, (cell.z + 1) * CELL_SIZE),
+  };
+}
+
+function checkWholeCells({ width, depth, start, furniture }: RoomLayout): void {
+  if (!isCellCount(width) || !isCellCount(depth)) {
+    throw new Error(`room size must be whole cells, got ${width}×${depth}`);
   }
 
-  return room.blocked.has(cell.z * width + cell.x);
+  if (!isWholeCell(start)) {
+    throw new Error(
+      `start cell must be on whole cells, got (${start.x}, ${start.z})`,
+    );
+  }
+
+  for (const { shape, cell } of furniture) {
+    if (!isCellCount(shape.width) || !isCellCount(shape.depth)) {
+      throw new Error(
+        `${shape.kind} size must be whole cells, got ${shape.width}×${shape.depth}`,
+      );
+    }
+
+    if (!isWholeCell(cell)) {
+      throw new Error(
+        `${shape.kind} cell must be on whole cells, got (${cell.x}, ${cell.z})`,
+      );
+    }
+  }
+}
+
+function isCellCount(value: number): boolean {
+  return Number.isInteger(value) && value > 0;
+}
+
+function isWholeCell(cell: Cell): boolean {
+  return Number.isInteger(cell.x) && Number.isInteger(cell.z);
+}
+
+function isInRoom(layout: RoomLayout, cell: Cell): boolean {
+  return (
+    cell.x >= 0 && cell.z >= 0 && cell.x < layout.width && cell.z < layout.depth
+  );
+}
+
+function cellNumber(layout: RoomLayout, cell: Cell): number {
+  return cell.z * layout.width + cell.x;
 }
 
 function* cellsIn(rect: CellRect): Generator<Cell> {
@@ -132,4 +221,8 @@ function occupiedRect({ shape, cell, rotation }: PlacedFurniture): CellRect {
     width: sideways ? shape.depth : shape.width,
     depth: sideways ? shape.width : shape.depth,
   };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }

@@ -89,6 +89,37 @@ describe("buildRoom", () => {
     ).not.toThrow();
   });
 
+  it("칸 번호가 정수가 아닌 가구는 받지 않는다", () => {
+    expect(() =>
+      buildRoom(layout([{ shape: BED, cell: { x: 0.5, z: 0 }, rotation: 0 }])),
+    ).toThrow(/whole cells/);
+  });
+
+  it.each([0, -1, 1.5])(
+    "가로 %s칸처럼 칸 수가 아닌 가구 모양은 받지 않는다",
+    (width) => {
+      expect(() =>
+        buildRoom(
+          layout([
+            { shape: { ...BED, width }, cell: { x: 0, z: 0 }, rotation: 0 },
+          ]),
+        ),
+      ).toThrow(/whole cells/);
+    },
+  );
+
+  it.each([0, 6.5])("너비 %s칸처럼 칸 수가 아닌 방은 받지 않는다", (width) => {
+    expect(() =>
+      buildRoom({ width, depth: 6, start: { x: 0, z: 0 }, furniture: [] }),
+    ).toThrow(/whole cells/);
+  });
+
+  it("칸 번호가 정수가 아닌 시작 칸은 받지 않는다", () => {
+    expect(() => buildRoom(layout([], { x: 0.5, z: 0.5 }))).toThrow(
+      /whole cells/,
+    );
+  });
+
   it("시작 칸이 막혀 있으면 받지 않는다", () => {
     expect(() =>
       buildRoom(

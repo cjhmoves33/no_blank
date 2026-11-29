@@ -4,6 +4,7 @@ export {
   buildRoom,
   type Cell,
   type FloorPoint,
+  type FloorStep,
   type FurnitureKind,
   type FurnitureShape,
   isBlocked,

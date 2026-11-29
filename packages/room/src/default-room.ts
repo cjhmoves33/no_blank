@@ -1,6 +1,6 @@
 import type { FurnitureKind, FurnitureShape, RoomLayout } from "./room.ts";
 
-/** 가구 종류마다의 모양입니다. 크기는 칸 수(한 칸 0.5m)입니다. */
+/** 가구 종류마다의 모양입니다. 크기는 칸 수입니다. */
 export const FURNITURE = {
   bed: { kind: "bed", width: 2, depth: 4, walkable: false },
   desk: { kind: "desk", width: 2, depth: 1, walkable: false },
@@ -12,7 +12,7 @@ export const FURNITURE = {
 
 /**
  * 모든 홈이 놓이는 기본 방입니다. x 는 뒤쪽 벽을 따라, z 는 왼쪽 벽을 따라 앞으로 갑니다.
- * 가구 자리는 임시이며, 작업대에서 3D로 보며 정합니다.
+ * 가구 배치는 임시이며, 작업대에서 3D로 보며 정합니다.
  */
 export const DEFAULT_ROOM: RoomLayout = {
   width: 12,

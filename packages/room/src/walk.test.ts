@@ -72,6 +72,12 @@ function expectAt(actual: FloorPoint, expected: FloorPoint): void {
 }
 
 describe("moveCharacter", () => {
+  // 반지름이 칸의 절반 이상이면 한 칸 너비의 틈을 지나가지 못하고, 시작 칸의 중심에 나타난
+  // 캐릭터가 벽과 겹치며, 양옆이 막힌 칸에서 한 번 밀어내는 계산으로는 겹침이 풀리지 않습니다.
+  it("캐릭터 원은 칸 하나 안에 들어간다", () => {
+    expect(CHARACTER_RADIUS).toBeLessThan(CELL_SIZE / 2);
+  });
+
   it("막힌 것이 없으면 걸음만큼 그대로 간다", () => {
     expectAt(
       moveCharacter(EMPTY_ROOM, { x: 1.5, z: 1.5 }, { x: 0.1, z: -0.05 }),
@@ -79,14 +85,14 @@ describe("moveCharacter", () => {
     );
   });
 
-  it("가구 앞에서는 반지름만큼 떨어진 자리에 멈춘다", () => {
+  it("가구 앞에서는 반지름만큼 떨어져 멈춘다", () => {
     expectAt(moveCharacter(WALLED_ROOM, { x: 1.0, z: 1.5 }, { x: 0.4, z: 0 }), {
       x: SHELF_FACE - CHARACTER_RADIUS,
       z: 1.5,
     });
   });
 
-  it("방의 벽 앞에서도 반지름만큼 떨어진 자리에 멈춘다", () => {
+  it("방의 벽 앞에서도 반지름만큼 떨어져 멈춘다", () => {
     expectAt(moveCharacter(EMPTY_ROOM, { x: 0.5, z: 1.5 }, { x: -0.4, z: 0 }), {
       x: CHARACTER_RADIUS,
       z: 1.5,
