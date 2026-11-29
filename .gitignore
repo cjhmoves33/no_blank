@@ -15,5 +15,4 @@ out/
 .DS_Store
 coverage/
 
-.claude/*
-!.claude/skills/
+.claude/

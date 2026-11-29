@@ -15,7 +15,7 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const PAGE = { background: LATE_AFTERNOON.background };
 
-export function HomeScene() {
+export function GymScene() {
   const reducedMotion = usePrefersReducedMotion();
   const gym = useRef<HTMLDivElement>(null);
 
