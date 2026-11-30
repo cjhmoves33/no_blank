@@ -43,6 +43,8 @@ curl -sf -o /dev/null http://localhost:3201/ && echo ready
 
 ### 2. 드라이버로 움직이고 찍습니다
 
+주소의 포트는 1단계에서 고른 서버의 포트입니다. 3201 에 직접 띄웠다면 `http://localhost:3201/room` 으로 바꿉니다.
+
 ```bash
 node .claude/skills/run-workbench/driver.mjs http://localhost:3200/room "${TMPDIR:-/tmp}/run-workbench" shot:room click:'input[type=checkbox]' wait:1000 shot:room-no-cells click-text:'자유 시점'
 ```
@@ -57,7 +59,12 @@ click-text 자유 시점
 console errors: none
 ```
 
-드라이버는 페이지를 열고 `<canvas>` 가 생길 때까지 최대 60초 기다린 뒤, 첫 프레임과 그림자를 위해 3초 더 기다리고 나서 단계를 차례로 실행합니다. 브라우저 콘솔에 오류가 있으면 끝에 출력하고 종료 코드 1 로 끝납니다.
+드라이버는 페이지를 열고 `<canvas>` 가 생길 때까지 최대 60초 기다린 뒤, 첫 프레임과 그림자를 위해 3초 더 기다리고 나서 단계를 차례로 실행합니다. 마지막 단계 뒤에는 1초 더 기다려서 그 단계가 다음 프레임이나 effect 에서 일으킨 오류까지 모읍니다.
+
+- 브라우저 콘솔에 오류가 있으면 끝에 출력하고 종료 코드 1 로 끝납니다. 404 같은 리소스 오류와 `console.assert` 실패도 셉니다. 브라우저가 스스로 요청하는 `favicon.ico` 의 404 는 세지 않습니다.
+- 단계가 실패하거나(클릭할 대상이 없음, `eval` 식이 예외를 던짐), 서버가 응답하지 않거나, Chrome 이나 탭이 죽으면 `Error: ...` 를 출력하고 종료 코드 1 로 끝납니다. 실패한 단계 뒤의 단계는 실행하지 않습니다.
+- 단계 이름이나 `wait` 의 인자가 틀리면 Chrome 을 띄우기 전에 종료 코드 2 로 끝납니다.
+- `kill -9` 가 아니라면 어떻게 끝나든 Chrome 과 그 profile 폴더를 지웁니다.
 
 | 단계                 | 하는 일                                                                         |
 | -------------------- | ------------------------------------------------------------------------------- |
@@ -67,7 +74,7 @@ console errors: none
 | `click-text:<글자>`  | 글자가 들어 있는 첫 `button` 을 클릭합니다.                                     |
 | `eval:<JS 식>`       | 페이지에서 식을 계산해 값을 출력합니다.                                         |
 
-환경 변수로 `SIZE`(기본 `1280x800`), `PORT`(Chrome 디버깅 포트, 기본 9333), `CHROME` 을 바꿀 수 있습니다.
+환경 변수로 `SIZE`(기본 `1280x800`)와 `CHROME` 을 바꿀 수 있습니다. Chrome 디버깅 포트는 Chrome 이 빈 포트를 고르므로, 여러 worktree 에서 동시에 돌려도 서로의 Chrome 에 붙지 않습니다.
 
 ### 3. 끕니다
 
@@ -104,4 +111,5 @@ pnpm --filter @no-blank/room-scene test
 
 ## 문제 해결
 
-- **`Error: no <canvas> on <주소> after 60s`**: 서버가 떠 있지 않거나, 주소가 틀렸거나, 캔버스가 없는 페이지입니다. 1단계로 서버를 확인하고 주소의 경로를 확인합니다.
+- **`Error: no <canvas> on <주소> after 60s`**: 서버가 떠 있지 않거나, 주소가 틀렸거나, 캔버스가 없는 페이지입니다. 1단계로 서버를 확인하고 주소의 경로를 확인합니다. 페이지가 서버에서 그리다가 오류를 던졌다면 바로 위 `console errors:` 에 그 오류가 나옵니다.
+- **`Error: <주소> did not answer in 60s`**: 서버가 연결은 받지만 답하지 않습니다. 터미널에서 Ctrl-Z 로 멈춘 서버가 아닌지 확인합니다.
