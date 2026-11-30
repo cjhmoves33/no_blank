@@ -3,6 +3,7 @@ export const SUBJECTS = [
   { slug: "wrecking-ball", name: "레킹볼" },
   { slug: "heavy-bags", name: "샌드백" },
   { slug: "wall-clock", name: "벽시계" },
+  { slug: "room", name: "방" },
 ] as const;
 
 export type Subject = (typeof SUBJECTS)[number]["slug"];

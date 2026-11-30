@@ -184,6 +184,12 @@ importers:
       '@no-blank/gym':
         specifier: workspace:*
         version: link:../../packages/gym
+      '@no-blank/room-rules':
+        specifier: workspace:*
+        version: link:../../packages/room-rules
+      '@no-blank/room-scene':
+        specifier: workspace:*
+        version: link:../../packages/room-scene
       '@react-three/fiber':
         specifier: 'catalog:'
         version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(three@0.187.0)
