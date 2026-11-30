@@ -13,7 +13,7 @@ export interface RoomCanvasProps {
 
 // 파스텔 색이 그대로 나오도록 톤 매핑을 하지 않습니다.
 const RENDERER = { toneMapping: NoToneMapping };
-// 작업대의 자유 시점으로 가구에 바짝 다가가도 잘리지 않도록 near 를 짧게 둡니다.
+// 작업대의 자유 시점 카메라로 가구에 바짝 다가가도 잘리지 않도록 near 를 짧게 둡니다.
 const CAMERA = { fov: DIORAMA.fov, near: 0.05, far: 500 };
 const SHADOW_MAP: [number, number] = [2048, 2048];
 
@@ -32,7 +32,7 @@ export function RoomCanvas({ room, children }: RoomCanvasProps) {
   }, [width, depth]);
 
   return (
-    <Canvas dpr={[1, 2]} shadows="soft" gl={RENDERER} camera={CAMERA}>
+    <Canvas dpr={[1, 2]} shadows="percentage" gl={RENDERER} camera={CAMERA}>
       <color attach="background" args={[PALETTE.background]} />
       <hemisphereLight args={[LIGHT.sky, LIGHT.ground, LIGHT.skyIntensity]} />
       <directionalLight
