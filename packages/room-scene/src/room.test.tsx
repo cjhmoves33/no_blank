@@ -1,12 +1,13 @@
 import {
   buildRoom,
   CELL_SIZE,
+  cellCenter,
   type CellRect,
   DEFAULT_ROOM,
   type FurnitureShape,
   type RoomLayout,
 } from "@no-blank/room-rules";
-import { Box3, type Object3D, Raycaster, Vector3 } from "three";
+import { Box3, Mesh, type Object3D, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { dioramaView } from "./diorama-view";
@@ -21,6 +22,13 @@ const BED: FurnitureShape = {
   kind: "bed",
   width: 2,
   depth: 4,
+  walkable: false,
+};
+
+const CHAIR: FurnitureShape = {
+  kind: "chair",
+  width: 1,
+  depth: 1,
   walkable: false,
 };
 
@@ -48,6 +56,27 @@ function boxNamed(scene: Object3D, name: string): Box3 {
   }
 
   return new Box3().setFromObject(object);
+}
+
+/** 이름이 name 인 물체를 이루는 부분 가운데 가장 높이 솟은 부분의 상자입니다. */
+function highestPartOf(scene: Object3D, name: string): Box3 {
+  const parts: Box3[] = [];
+
+  for (const object of named(scene, name)) {
+    object.traverse((part) => {
+      if (part instanceof Mesh) {
+        parts.push(new Box3().setFromObject(part));
+      }
+    });
+  }
+
+  const [highest] = parts.toSorted((a, b) => b.max.y - a.max.y);
+
+  if (!highest) {
+    throw new Error(`${name} 이(가) 없습니다.`);
+  }
+
+  return highest;
 }
 
 function layoutWith(
@@ -106,6 +135,32 @@ describe("Room", () => {
       metersOf({ x: 1, z: 1, width: 4, depth: 2 }),
     );
   });
+
+  // 의자의 등받이는 회전 0°에서 -z 쪽에 있고, 의자에서 가장 높이 솟은 부분입니다.
+  it.each([
+    { rotation: 0, back: { x: 0, z: -1 } },
+    { rotation: 90, back: { x: -1, z: 0 } },
+    { rotation: 180, back: { x: 0, z: 1 } },
+    { rotation: 270, back: { x: 1, z: 0 } },
+  ])(
+    "가구는 위에서 내려다볼 때 시계 반대 방향으로 돈다: $rotation°",
+    async ({ rotation, back }) => {
+      const cell = { x: 2, z: 2 };
+      const scene = await renderRoom(
+        layoutWith([{ shape: CHAIR, cell, rotation }]),
+      );
+      const center = cellCenter(cell);
+      const backrest = highestPartOf(scene, "chair").getCenter(new Vector3());
+      const toBack = new Vector3(
+        backrest.x - center.x,
+        0,
+        backrest.z - center.z,
+      ).normalize();
+
+      expect(toBack.x).toBeCloseTo(back.x, 5);
+      expect(toBack.z).toBeCloseTo(back.z, 5);
+    },
+  );
 
   it("기본 방의 가구는 종류마다 하나씩 그려진다", async () => {
     const scene = await renderRoom(DEFAULT_ROOM);

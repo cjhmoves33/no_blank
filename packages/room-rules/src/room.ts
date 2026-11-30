@@ -34,7 +34,11 @@ export interface PlacedFurniture {
   readonly shape: FurnitureShape;
   /** 가구가 차지한 칸들 가운데 원점에 가장 가까운 칸입니다. */
   readonly cell: Cell;
-  /** y 축 둘레의 회전(도)입니다. 지금은 90의 배수만 받습니다. */
+  /**
+   * 가구의 회전(도)입니다. 위에서 내려다볼 때 각도가 커질수록 시계 반대 방향으로 돌아서,
+   * 0°에서 +z 쪽을 향하던 방향이 90°에서는 +x 쪽을 향합니다. 지금은 90의 배수만 받습니다.
+   * 꾸미기에서 배치를 저장할 때 이 각도를 그대로 저장하므로(ADR 0005) 방향을 바꾸지 않습니다.
+   */
   readonly rotation: number;
 }
 
