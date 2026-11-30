@@ -1,24 +1,15 @@
 import { buildRoom, CELL_SIZE, type RoomLayout } from "@no-blank/room-rules";
-import ReactThreeTestRenderer from "@react-three/test-renderer";
 import {
   BufferAttribute,
   BufferGeometry,
   LineSegments,
-  Object3D,
+  type Object3D,
   Vector3,
 } from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { CellOverlay } from "./cell-overlay";
-
-type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
-
-let mounted: Renderer | undefined;
-
-afterEach(async () => {
-  await mounted?.unmount();
-  mounted = undefined;
-});
+import { renderScene } from "./test-scene";
 
 // 침대가 (1..2, 1..4)를 막고, 러그는 (4..5, 0..1)에 깔려 있습니다.
 const LAYOUT: RoomLayout = {
@@ -40,20 +31,8 @@ const LAYOUT: RoomLayout = {
   wallFurniture: [],
 };
 
-async function renderOverlay(): Promise<Object3D> {
-  mounted = await ReactThreeTestRenderer.create(
-    <CellOverlay room={buildRoom(LAYOUT)} />,
-  );
-
-  const scene: unknown = mounted.scene.instance;
-
-  if (!(scene instanceof Object3D)) {
-    throw new Error("장면이 없습니다.");
-  }
-
-  scene.updateMatrixWorld(true);
-
-  return scene;
+function renderOverlay(): Promise<Object3D> {
+  return renderScene(<CellOverlay room={buildRoom(LAYOUT)} />);
 }
 
 /** 이름이 name 인 물체마다, 그 물체가 놓인 칸을 "x,z" 로 돌려줍니다. */

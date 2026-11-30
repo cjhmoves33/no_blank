@@ -6,15 +6,13 @@ import {
   type FurnitureShape,
   type RoomLayout,
 } from "@no-blank/room-rules";
-import ReactThreeTestRenderer from "@react-three/test-renderer";
-import { Box3, Object3D, Raycaster, Vector3 } from "three";
-import { afterEach, describe, expect, it } from "vitest";
+import { Box3, type Object3D, Raycaster, Vector3 } from "three";
+import { describe, expect, it } from "vitest";
 
 import { dioramaView } from "./diorama-view";
 import { WALL_HEIGHT } from "./measurements";
 import { Room } from "./room";
-
-type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
+import { renderScene } from "./test-scene";
 
 // 모델을 칸 경계에서 살짝 띄워 그리므로, 그만큼은 칸을 덜 채워도 됩니다.
 const EDGE = 0.05;
@@ -26,27 +24,8 @@ const BED: FurnitureShape = {
   walkable: false,
 };
 
-let mounted: Renderer | undefined;
-
-afterEach(async () => {
-  await mounted?.unmount();
-  mounted = undefined;
-});
-
-async function renderRoom(layout: RoomLayout): Promise<Object3D> {
-  mounted = await ReactThreeTestRenderer.create(
-    <Room room={buildRoom(layout)} />,
-  );
-
-  const scene: unknown = mounted.scene.instance;
-
-  if (!(scene instanceof Object3D)) {
-    throw new Error("장면이 없습니다.");
-  }
-
-  scene.updateMatrixWorld(true);
-
-  return scene;
+function renderRoom(layout: RoomLayout): Promise<Object3D> {
+  return renderScene(<Room room={buildRoom(layout)} />);
 }
 
 function named(scene: Object3D, name: string): Object3D[] {
