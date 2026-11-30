@@ -14,6 +14,6 @@ export default {
   "apps/server/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/server"),
   "packages/shared/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/shared"),
   "packages/gym/**/*.{js,mjs,cjs,ts,tsx}": eslintIn("@no-blank/gym"),
-  "packages/room/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/room"),
+  "packages/room-rules/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/room-rules"),
   "*": "prettier --write --ignore-unknown",
 };
