@@ -1,0 +1,391 @@
+// headless Chrome 을 띄워 작업대(또는 web) 페이지를 DevTools 프로토콜로 움직이고 화면을 찍습니다.
+// chromium-cli 나 Playwright 없이 Node 내장 fetch, WebSocket 만 씁니다.
+//
+// 사용법: node .claude/skills/run-workbench/driver.mjs <주소> <저장 폴더> [단계 ...]
+// 단계:
+//   shot:<이름>        <저장 폴더>/<이름>.png 로 찍습니다.
+//   wait:<밀리초>      기다립니다.
+//   click:<CSS 선택자> 그 요소를 클릭합니다. React 의 onChange 도 불립니다.
+//   click-text:<글자>  글자가 들어 있는 첫 button 을 클릭합니다.
+//   eval:<JS 식>       페이지에서 식을 계산하고 값을 출력합니다.
+// 단계를 주지 않으면 shot:page 하나만 합니다.
+// 클릭할 대상이 없거나 식이 예외를 던지면 그 단계에서 실패합니다.
+// 환경 변수: CHROME(Chrome 실행 파일), SIZE(예: 1280x800)
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { constants, tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [url, outDir, ...args] = process.argv.slice(2);
+
+if (!url || !outDir) {
+  console.error("usage: node driver.mjs <url> <out-dir> [step ...]");
+  process.exit(2);
+}
+
+const steps = (args.length > 0 ? args : ["shot:page"]).map(parseStep);
+const CHROME =
+  process.env.CHROME ??
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const [width, height] = (process.env.SIZE ?? "1280x800").split("x").map(Number);
+// Chrome 이 요청 하나에 이보다 오래 답하지 않으면 페이지가 멈춘 것으로 봅니다.
+const ANSWER_TIMEOUT_MS = 30_000;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+mkdirSync(outDir, { recursive: true });
+
+const profile = mkdtempSync(join(tmpdir(), "run-workbench-"));
+// 디버깅 포트를 0 으로 주면 Chrome 이 빈 포트를 골라 profile 에 적습니다. 고정 포트를 쓰면 동시에
+// 돌린 드라이버나 남은 Chrome 에 붙습니다. WebGL 이 headless 에서 그려지려면 SwiftShader 가 필요합니다.
+const chrome = spawn(
+  CHROME,
+  [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+    "--disable-gpu-sandbox",
+    "--hide-scrollbars",
+    `--window-size=${width},${height}`,
+    "about:blank",
+  ],
+  { stdio: "ignore" },
+);
+let chromeError;
+
+chrome.on("error", (error) => {
+  chromeError = error;
+});
+
+let stopping = false;
+let closing;
+
+// node 만 신호를 받으면 finally 가 돌지 않아 Chrome 이 남으므로, 신호를 받아도 Chrome 을 닫고 끝냅니다.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.once(signal, () => {
+    stopping = true;
+    closeChrome().then(() => process.exit(128 + constants.signals[signal]));
+  });
+}
+
+let socket;
+let page;
+let failure;
+
+try {
+  // 서버가 꺼져 있으면 바로, 연결만 받고 답하지 않으면 60초 뒤 실패합니다.
+  // next dev 는 처음 여는 경로를 이 요청에서 컴파일하므로 짧게 자르지 않습니다.
+  await fetch(url, { signal: AbortSignal.timeout(60_000) }).catch((error) => {
+    throw new Error(
+      error.name === "TimeoutError"
+        ? `${url} did not answer in 60s`
+        : `no server answers ${url}`,
+    );
+  });
+
+  const port = await devToolsPort();
+  const target = await (
+    await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {
+      method: "PUT",
+    })
+  ).json();
+
+  socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true });
+    socket.addEventListener(
+      "error",
+      () => reject(new Error("cannot connect to Chrome")),
+      { once: true },
+    );
+  });
+
+  page = connect(socket);
+
+  const evaluate = async (expression) => {
+    const { result, exceptionDetails } = await page.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+
+    if (exceptionDetails) {
+      throw new Error(
+        (
+          exceptionDetails.exception?.description ?? exceptionDetails.text
+        ).split("\n")[0],
+      );
+    }
+
+    return result.value;
+  };
+
+  await page.send("Page.enable");
+  await page.send("Runtime.enable");
+  await page.send("Log.enable");
+  await page.send("Inspector.enable");
+  // --screenshot 로 찍으면 R3F 캔버스 아래에 검은 띠가 남으므로, 화면 크기를 프로토콜로 정합니다.
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await page.send("Page.navigate", { url });
+
+  // next dev 는 처음 여는 경로를 그때 컴파일하므로, 캔버스가 생길 때까지 최대 60초 기다립니다.
+  for (
+    let i = 0;
+    i < 120 && !(await evaluate("Boolean(document.querySelector('canvas'))"));
+    i++
+  ) {
+    await wait(500);
+  }
+
+  if (!(await evaluate("Boolean(document.querySelector('canvas'))"))) {
+    throw new Error(`no <canvas> on ${url} after 60s`);
+  }
+
+  // 그림자와 첫 프레임이 자리 잡을 때까지 기다립니다.
+  await wait(3000);
+
+  for (const step of steps) {
+    await runStep(step, evaluate).catch((error) => {
+      throw new Error(`${step.text}: ${error.message}`);
+    });
+  }
+
+  // 마지막 단계가 다음 프레임(useFrame)이나 effect 에서 일으킨 오류까지 모읍니다.
+  await wait(1000);
+} catch (error) {
+  failure = error;
+} finally {
+  if (!stopping) {
+    if (page) {
+      if (page.problems.length > 0) {
+        console.log("console errors:");
+        page.problems.forEach((problem) => console.log("  ", problem));
+      } else {
+        console.log("console errors: none");
+      }
+    }
+
+    if (failure) {
+      console.error(`Error: ${failure.message}`);
+    }
+
+    process.exitCode = failure || page?.problems.length > 0 ? 1 : 0;
+    await closeChrome();
+  }
+}
+
+function parseStep(text) {
+  const [command, ...rest] = text.split(":");
+  const argument = rest.join(":");
+  const known = ["shot", "wait", "click", "click-text", "eval"];
+
+  if (!known.includes(command)) {
+    console.error(`Error: unknown step: ${text}`);
+    process.exit(2);
+  }
+
+  if (command === "wait" && !/^\d+$/.test(argument)) {
+    console.error(`Error: ${text}: wait takes milliseconds, like wait:1000`);
+    process.exit(2);
+  }
+
+  return { text, command, argument };
+}
+
+async function runStep({ command, argument }, evaluate) {
+  if (command === "shot") {
+    const { data } = await page.send("Page.captureScreenshot", {
+      format: "png",
+    });
+    const file = join(outDir, `${argument}.png`);
+
+    writeFileSync(file, Buffer.from(data, "base64"));
+    console.log("shot", file);
+  } else if (command === "wait") {
+    await wait(Number(argument));
+  } else if (command === "click") {
+    const clicked = await evaluate(
+      `(() => { const element = document.querySelector(${JSON.stringify(argument)}); element?.click(); return Boolean(element); })()`,
+    );
+
+    if (!clicked) {
+      throw new Error("no element matches the selector");
+    }
+
+    console.log("click", argument);
+  } else if (command === "click-text") {
+    const clicked = await evaluate(
+      `(() => { const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(argument)})); button?.click(); return Boolean(button); })()`,
+    );
+
+    if (!clicked) {
+      throw new Error("no button contains the text");
+    }
+
+    console.log("click-text", argument);
+  } else {
+    console.log("eval", JSON.stringify(await evaluate(argument)));
+  }
+}
+
+// Chrome 이 고른 디버깅 포트는 profile 의 DevToolsActivePort 첫 줄에 적힙니다.
+async function devToolsPort() {
+  const file = join(profile, "DevToolsActivePort");
+
+  for (let i = 0; i < 100; i++) {
+    if (chromeError) {
+      throw new Error(
+        `cannot start Chrome (${CHROME}): ${chromeError.message}`,
+      );
+    }
+
+    if (chrome.exitCode !== null || chrome.signalCode !== null) {
+      throw new Error("Chrome exited before it opened DevTools");
+    }
+
+    const port = existsSync(file) && readFileSync(file, "utf8").split("\n")[0];
+
+    if (/^\d+$/.test(port)) {
+      return port;
+    }
+
+    await wait(100);
+  }
+
+  throw new Error("Chrome did not open DevTools in 10s");
+}
+
+function closeChrome() {
+  closing ??= (async () => {
+    socket?.close();
+
+    if (
+      chrome.pid !== undefined &&
+      chrome.exitCode === null &&
+      chrome.signalCode === null
+    ) {
+      const exited = once(chrome, "exit");
+      const forceKill = setTimeout(() => chrome.kill("SIGKILL"), 5000);
+
+      chrome.kill();
+      await exited;
+      clearTimeout(forceKill);
+    }
+
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+  })();
+
+  return closing;
+}
+
+function connect(ws) {
+  let nextId = 1;
+  let broken;
+  const pending = new Map();
+  const problems = [];
+
+  // 연결이 끊기거나 탭이 죽으면 기다리던 요청은 답을 받지 못하므로 모두 실패로 끝냅니다.
+  const breakWith = (error) => {
+    broken ??= error;
+
+    for (const request of pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(broken);
+    }
+
+    pending.clear();
+  };
+
+  ws.addEventListener("close", () =>
+    breakWith(new Error("Chrome closed the DevTools connection")),
+  );
+
+  ws.addEventListener("message", ({ data }) => {
+    const message = JSON.parse(data);
+    const request = pending.get(message.id);
+
+    if (request) {
+      pending.delete(message.id);
+      clearTimeout(request.timer);
+
+      if (message.error) {
+        request.reject(
+          new Error(`${request.method}: ${message.error.message}`),
+        );
+      } else {
+        request.resolve(message.result);
+      }
+    }
+
+    if (message.method === "Inspector.targetCrashed") {
+      breakWith(new Error("the page crashed"));
+    }
+
+    if (message.method === "Runtime.exceptionThrown") {
+      const details = message.params.exceptionDetails;
+
+      problems.push(details.exception?.description ?? details.text);
+    }
+
+    if (
+      message.method === "Runtime.consoleAPICalled" &&
+      ["error", "assert"].includes(message.params.type)
+    ) {
+      const text = message.params.args
+        .map((arg) => arg.value ?? arg.description)
+        .join(" ");
+
+      problems.push(
+        message.params.type === "assert" ? `Assertion failed: ${text}` : text,
+      );
+    }
+
+    // 404 같은 리소스 오류는 Runtime 이 아니라 Log 로 옵니다. 브라우저가 스스로 요청하는
+    // favicon.ico 의 404 는 앱의 오류가 아니므로 세지 않습니다.
+    if (message.method === "Log.entryAdded") {
+      const { level, text, url: source } = message.params.entry;
+
+      if (level === "error" && !source?.endsWith("/favicon.ico")) {
+        problems.push(source ? `${text} ${source}` : text);
+      }
+    }
+  });
+
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      if (broken) {
+        reject(broken);
+
+        return;
+      }
+
+      const id = nextId++;
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(
+          new Error(
+            `${method}: Chrome did not answer in ${ANSWER_TIMEOUT_MS / 1000}s`,
+          ),
+        );
+      }, ANSWER_TIMEOUT_MS);
+
+      pending.set(id, { method, resolve, reject, timer });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+
+  return { send, problems };
+}

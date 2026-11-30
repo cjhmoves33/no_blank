@@ -28,6 +28,11 @@
   },
   "knip": {
     "workspaces": {
+      ".": {
+        "entry": [
+          ".claude/skills/*/*.mjs"
+        ]
+      },
       "packages/gym": {
         "includeEntryExports": true
       }
