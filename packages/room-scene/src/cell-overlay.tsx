@@ -1,9 +1,9 @@
 import {
+  blockedCells,
   type Cell,
   CELL_SIZE,
   cellCenter,
   floorSize,
-  isBlocked,
   type Room as BuiltRoom,
   type RoomLayout,
 } from "@no-blank/room-rules";
@@ -24,21 +24,9 @@ const ON_TOP = {
 
 /** 작업대에서 바닥 위에 칸을 그리고, 막힌 칸과 시작 칸을 표시합니다. */
 export function CellOverlay({ room }: CellOverlayProps) {
-  const { width, depth, start } = room.layout;
+  const { start } = room.layout;
   const lines = useMemo(() => cellLines(room.layout), [room.layout]);
-  const blocked = useMemo(() => {
-    const cells: Cell[] = [];
-
-    for (let z = 0; z < depth; z++) {
-      for (let x = 0; x < width; x++) {
-        if (isBlocked(room, { x, z })) {
-          cells.push({ x, z });
-        }
-      }
-    }
-
-    return cells;
-  }, [room, width, depth]);
+  const blocked = useMemo(() => blockedCells(room), [room]);
 
   return (
     <group renderOrder={10}>

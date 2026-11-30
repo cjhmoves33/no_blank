@@ -165,6 +165,11 @@ export function isBlocked(room: Room, cell: Cell): boolean {
   );
 }
 
+/** 방 안의 막힌 칸들입니다. 뒤쪽 벽에 붙은 줄(z = 0)부터, 각 줄은 x 가 작은 칸부터 돌려줍니다. */
+export function blockedCells(room: Room): Cell[] {
+  return [...cellsOf(room.layout)].filter((cell) => isBlocked(room, cell));
+}
+
 export function cellsOf(layout: RoomLayout): Generator<Cell> {
   return cellsIn({ x: 0, z: 0, width: layout.width, depth: layout.depth });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  blockedCells,
   buildRoom,
   type Cell,
   floorSize,
@@ -156,18 +157,9 @@ describe("buildRoom", () => {
   });
 });
 
-function blockedCells(room: Room): string[] {
-  const cells: string[] = [];
-
-  for (let z = 0; z < room.layout.depth; z++) {
-    for (let x = 0; x < room.layout.width; x++) {
-      if (isBlocked(room, { x, z })) {
-        cells.push(`${x},${z}`);
-      }
-    }
-  }
-
-  return cells;
+/** 막힌 칸들을 "x,z" 로 적어, 기대값을 한눈에 읽을 수 있게 합니다. */
+function blockedNames(room: Room): string[] {
+  return blockedCells(room).map(({ x, z }) => `${x},${z}`);
 }
 
 describe("isBlocked", () => {
@@ -176,7 +168,7 @@ describe("isBlocked", () => {
       layout([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 0 }]),
     );
 
-    expect(blockedCells(room)).toEqual([
+    expect(blockedNames(room)).toEqual([
       "1,1",
       "2,1",
       "1,2",
@@ -191,7 +183,7 @@ describe("isBlocked", () => {
       layout([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 90 }]),
     );
 
-    expect(blockedCells(room)).toEqual([
+    expect(blockedNames(room)).toEqual([
       "1,1",
       "2,1",
       "3,1",
@@ -206,7 +198,7 @@ describe("isBlocked", () => {
       layout([{ shape: RUG, cell: { x: 1, z: 1 }, rotation: 0 }]),
     );
 
-    expect(blockedCells(room)).toEqual([]);
+    expect(blockedNames(room)).toEqual([]);
   });
 
   it.each([
@@ -290,7 +282,7 @@ describe("buildRoom: 벽에 거는 가구", () => {
   it("벽에 거는 가구는 바닥 칸을 막지 않는다", () => {
     const room = buildRoom(hang({ shape: WINDOW, wall: "back", along: 0 }));
 
-    expect(blockedCells(room)).toEqual([]);
+    expect(blockedNames(room)).toEqual([]);
   });
 });
 
