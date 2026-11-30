@@ -71,7 +71,7 @@ function boxNamed(scene: Object3D, name: string): Box3 {
   return new Box3().setFromObject(object);
 }
 
-function room(
+function layoutWith(
   furniture: RoomLayout["furniture"],
   wallFurniture: RoomLayout["wallFurniture"] = [],
 ): RoomLayout {
@@ -108,7 +108,7 @@ function expectToFill(box: Box3, area: ReturnType<typeof metersOf>): void {
 describe("Room", () => {
   it("가구는 차지한 칸 묶음을 채우고 그 밖으로 나가지 않는다", async () => {
     const scene = await renderRoom(
-      room([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 0 }]),
+      layoutWith([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 0 }]),
     );
 
     expectToFill(
@@ -119,7 +119,7 @@ describe("Room", () => {
 
   it("90도 돌린 가구는 가로와 세로가 바뀐 칸 묶음을 채운다", async () => {
     const scene = await renderRoom(
-      room([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 90 }]),
+      layoutWith([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 90 }]),
     );
 
     expectToFill(
@@ -132,7 +132,7 @@ describe("Room", () => {
     const scene = await renderRoom(DEFAULT_ROOM);
     const kinds = [
       ...DEFAULT_ROOM.furniture.map(({ shape }) => shape.kind),
-      ...(DEFAULT_ROOM.wallFurniture ?? []).map(({ shape }) => shape.kind),
+      ...DEFAULT_ROOM.wallFurniture.map(({ shape }) => shape.kind),
     ];
 
     const drawn = (kind: string) =>
@@ -146,7 +146,9 @@ describe("Room", () => {
   it("왼쪽 벽의 창은 그 벽에 맞닿은 칸들의 범위에서 벽 높이 안에 걸린다", async () => {
     const window = { kind: "window", width: 4 } as const;
     const box = boxNamed(
-      await renderRoom(room([], [{ shape: window, wall: "left", along: 1 }])),
+      await renderRoom(
+        layoutWith([], [{ shape: window, wall: "left", along: 1 }]),
+      ),
       "window",
     );
 
@@ -161,7 +163,9 @@ describe("Room", () => {
   it("뒤쪽 벽의 창은 x 방향으로 걸린다", async () => {
     const window = { kind: "window", width: 4 } as const;
     const box = boxNamed(
-      await renderRoom(room([], [{ shape: window, wall: "back", along: 1 }])),
+      await renderRoom(
+        layoutWith([], [{ shape: window, wall: "back", along: 1 }]),
+      ),
       "window",
     );
 

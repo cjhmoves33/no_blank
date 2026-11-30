@@ -37,6 +37,7 @@ const LAYOUT: RoomLayout = {
       rotation: 0,
     },
   ],
+  wallFurniture: [],
 };
 
 async function renderOverlay(): Promise<Object3D> {

@@ -1,11 +1,13 @@
 import {
   CELL_SIZE,
+  floorSize,
   footprintOf,
   type PlacedFurniture,
   type Room as BuiltRoom,
+  type Wall,
   type WallFurniture,
 } from "@no-blank/room-rules";
-import { MathUtils } from "three";
+import { MathUtils, type Vector3Tuple } from "three";
 
 import { Block } from "./block";
 import { FURNITURE_MODELS, WindowModel } from "./furniture-models";
@@ -16,18 +18,33 @@ export interface RoomProps {
   readonly room: BuiltRoom;
 }
 
+// 이웃한 가구와 맞붙어 보이지 않도록, 차지한 칸의 가장자리에서 이만큼 안쪽에 그립니다.
+const GAP = 0.02;
+
+/** 벽을 따라 middle(미터)만큼 간 곳에 거는 가구의 자리와 회전입니다. 가구 모델의 +z 가 방 안쪽을 보게 됩니다. */
+const WALL_MOUNTS: Record<
+  Wall,
+  (middle: number) => { readonly position: Vector3Tuple; readonly turn: number }
+> = {
+  back: (middle) => ({ position: [middle, 0, 0], turn: 0 }),
+  left: (middle) => ({ position: [0, 0, middle], turn: Math.PI / 2 }),
+};
+
 /** 바닥, 뒤쪽 벽 두 면, 가구입니다. 카메라 쪽 벽과 천장은 없습니다. */
 export function Room({ room }: RoomProps) {
-  const { layout } = room;
-  const width = layout.width * CELL_SIZE;
-  const depth = layout.depth * CELL_SIZE;
+  const { width, depth } = floorSize(room.layout);
 
   return (
     <group>
+      {/* 바닥판을 벽 아래까지 넓혀야 벽의 앞쪽 끝 아래가 비어 보이지 않습니다. */}
       <Block
         name="floor"
-        size={[width, FLOOR_THICKNESS, depth]}
-        position={[width / 2, -FLOOR_THICKNESS / 2, depth / 2]}
+        size={[width + WALL_THICKNESS, FLOOR_THICKNESS, depth + WALL_THICKNESS]}
+        position={[
+          (width - WALL_THICKNESS) / 2,
+          -FLOOR_THICKNESS / 2,
+          (depth - WALL_THICKNESS) / 2,
+        ]}
         color={PALETTE.floor}
         radius={0.03}
       />
@@ -49,13 +66,13 @@ export function Room({ room }: RoomProps) {
         color={PALETTE.leftWall}
         radius={0.03}
       />
-      {layout.furniture.map((furniture) => (
+      {room.layout.furniture.map((furniture) => (
         <FurnitureInPlace
           key={`${furniture.cell.x},${furniture.cell.z}`}
           furniture={furniture}
         />
       ))}
-      {layout.wallFurniture?.map((furniture) => (
+      {room.layout.wallFurniture.map((furniture) => (
         <WallFurnitureInPlace
           key={`${furniture.wall}:${furniture.along}`}
           furniture={furniture}
@@ -84,8 +101,8 @@ function FurnitureInPlace({
       rotation-y={MathUtils.degToRad(furniture.rotation)}
     >
       <Model
-        width={furniture.shape.width * CELL_SIZE}
-        depth={furniture.shape.depth * CELL_SIZE}
+        width={furniture.shape.width * CELL_SIZE - GAP * 2}
+        depth={furniture.shape.depth * CELL_SIZE - GAP * 2}
       />
     </group>
   );
@@ -96,16 +113,14 @@ function WallFurnitureInPlace({
 }: {
   readonly furniture: WallFurniture;
 }) {
-  const middle = (furniture.along + furniture.shape.width / 2) * CELL_SIZE;
-  const onBackWall = furniture.wall === "back";
+  const { shape, wall, along } = furniture;
+  const { position, turn } = WALL_MOUNTS[wall](
+    (along + shape.width / 2) * CELL_SIZE,
+  );
 
   return (
-    <group
-      name={furniture.shape.kind}
-      position={onBackWall ? [middle, 0, 0] : [0, 0, middle]}
-      rotation-y={onBackWall ? 0 : Math.PI / 2}
-    >
-      <WindowModel width={furniture.shape.width * CELL_SIZE} />
+    <group name={shape.kind} position={position} rotation-y={turn}>
+      <WindowModel width={shape.width * CELL_SIZE - GAP * 2} />
     </group>
   );
 }

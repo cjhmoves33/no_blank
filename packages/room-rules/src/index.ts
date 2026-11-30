@@ -3,9 +3,11 @@ export { CELL_SIZE, CHARACTER_RADIUS } from "./measurements.ts";
 export {
   buildRoom,
   type Cell,
+  cellCenter,
   type CellRect,
   type FloorPoint,
   type FloorStep,
+  floorSize,
   footprintOf,
   type FurnitureKind,
   type FurnitureShape,

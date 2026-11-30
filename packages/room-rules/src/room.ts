@@ -62,7 +62,7 @@ export interface RoomLayout {
   readonly depth: number;
   readonly start: Cell;
   readonly furniture: readonly PlacedFurniture[];
-  readonly wallFurniture?: readonly WallFurniture[];
+  readonly wallFurniture: readonly WallFurniture[];
 }
 
 export interface Room {
@@ -142,11 +142,14 @@ function placeFurniture(layout: RoomLayout): Map<number, PlacedFurniture> {
   return taken;
 }
 
-function checkWallFurniture(layout: RoomLayout): void {
-  for (const { shape, wall, along } of layout.wallFurniture ?? []) {
-    const length = wall === "back" ? layout.width : layout.depth;
+const WALL_LENGTH: Record<Wall, (layout: RoomLayout) => number> = {
+  back: (layout) => layout.width,
+  left: (layout) => layout.depth,
+};
 
-    if (along < 0 || along + shape.width > length) {
+function checkWallFurniture(layout: RoomLayout): void {
+  for (const { shape, wall, along } of layout.wallFurniture) {
+    if (along < 0 || along + shape.width > WALL_LENGTH[wall](layout)) {
       throw new Error(
         `${shape.kind} at ${along} on the ${wall} wall is outside the wall`,
       );
@@ -189,6 +192,14 @@ export function cellAt(point: FloorPoint): Cell {
   };
 }
 
+/** 바닥의 크기(미터)입니다. 너비는 x 방향, 깊이는 z 방향입니다. */
+export function floorSize(layout: RoomLayout): {
+  readonly width: number;
+  readonly depth: number;
+} {
+  return { width: layout.width * CELL_SIZE, depth: layout.depth * CELL_SIZE };
+}
+
 export function cellCenter(cell: Cell): FloorPoint {
   return { x: (cell.x + 0.5) * CELL_SIZE, z: (cell.z + 0.5) * CELL_SIZE };
 }
@@ -215,7 +226,7 @@ function checkWholeCells(layout: RoomLayout): void {
   }
 
   layout.furniture.forEach(checkFurnitureCells);
-  layout.wallFurniture?.forEach(checkWallFurnitureCells);
+  layout.wallFurniture.forEach(checkWallFurnitureCells);
 }
 
 function checkFurnitureCells({ shape, cell }: PlacedFurniture): void {
@@ -266,7 +277,6 @@ function* cellsIn(rect: CellRect): Generator<Cell> {
   }
 }
 
-/** 가구가 차지하는 칸 묶음입니다. */
 export function footprintOf({
   shape,
   cell,

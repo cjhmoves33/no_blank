@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildRoom,
   type Cell,
+  floorSize,
   footprintOf,
   type FurnitureShape,
   isBlocked,
@@ -30,7 +31,7 @@ function layout(
   furniture: PlacedFurniture[],
   start: Cell = { x: 5, z: 5 },
 ): RoomLayout {
-  return { width: 6, depth: 6, start, furniture };
+  return { width: 6, depth: 6, start, furniture, wallFurniture: [] };
 }
 
 describe("buildRoom", () => {
@@ -112,7 +113,13 @@ describe("buildRoom", () => {
 
   it.each([0, 6.5])("너비 %s칸처럼 칸 수가 아닌 방은 받지 않는다", (width) => {
     expect(() =>
-      buildRoom({ width, depth: 6, start: { x: 0, z: 0 }, furniture: [] }),
+      buildRoom({
+        width,
+        depth: 6,
+        start: { x: 0, z: 0 },
+        furniture: [],
+        wallFurniture: [],
+      }),
     ).toThrow(/whole cells/);
   });
 
@@ -234,6 +241,7 @@ describe("buildRoom: 벽에 거는 가구", () => {
     depth: 4,
     start: { x: 5, z: 3 },
     furniture: [],
+    wallFurniture: [],
   };
   const hang = (...wallFurniture: WallFurniture[]): RoomLayout => ({
     ...NARROW,
@@ -283,5 +291,19 @@ describe("buildRoom: 벽에 거는 가구", () => {
     const room = buildRoom(hang({ shape: WINDOW, wall: "back", along: 0 }));
 
     expect(blockedCells(room)).toEqual([]);
+  });
+});
+
+describe("floorSize", () => {
+  it("바닥의 크기는 칸 수에 칸 한 변(0.5m)을 곱한 미터다", () => {
+    expect(
+      floorSize({
+        width: 12,
+        depth: 8,
+        start: { x: 0, z: 0 },
+        furniture: [],
+        wallFurniture: [],
+      }),
+    ).toEqual({ width: 6, depth: 4 });
   });
 });

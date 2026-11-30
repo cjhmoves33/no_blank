@@ -10,6 +10,7 @@ describe("startPosition", () => {
       depth: 6,
       start: { x: 2, z: 3 },
       furniture: [],
+      wallFurniture: [],
     });
 
     expect(startPosition(room, [])).toEqual({ x: 1.25, z: 1.75 });
@@ -21,6 +22,7 @@ describe("startPosition", () => {
       depth: 6,
       start: { x: 0, z: 0 },
       furniture: [],
+      wallFurniture: [],
     });
     // 시작 칸 (0, 0)과 옆 칸 (1, 0)에 서 있어서, 거리가 같은 이웃 가운데 (0, 1)만 비어 있습니다.
     const others = [
@@ -45,6 +47,7 @@ describe("startPosition", () => {
           rotation: 0,
         },
       ],
+      wallFurniture: [],
     });
     const others = [
       { x: 1.25, z: 0.25 },

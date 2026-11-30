@@ -1,8 +1,11 @@
 import {
   type Cell,
   CELL_SIZE,
+  cellCenter,
+  floorSize,
   isBlocked,
   type Room as BuiltRoom,
+  type RoomLayout,
 } from "@no-blank/room-rules";
 import { useMemo } from "react";
 
@@ -22,7 +25,7 @@ const ON_TOP = {
 /** 작업대에서 바닥 위에 칸을 그리고, 막힌 칸과 시작 칸을 표시합니다. */
 export function CellOverlay({ room }: CellOverlayProps) {
   const { width, depth, start } = room.layout;
-  const lines = useMemo(() => cellLines(width, depth), [width, depth]);
+  const lines = useMemo(() => cellLines(room.layout), [room.layout]);
   const blocked = useMemo(() => {
     const cells: Cell[] = [];
 
@@ -65,10 +68,12 @@ interface CellMarkProps {
 }
 
 function CellMark({ name, cell, color }: CellMarkProps) {
+  const center = cellCenter(cell);
+
   return (
     <mesh
       name={name}
-      position={[(cell.x + 0.5) * CELL_SIZE, LIFT, (cell.z + 0.5) * CELL_SIZE]}
+      position={[center.x, LIFT, center.z]}
       rotation-x={-Math.PI / 2}
       renderOrder={11}
     >
@@ -79,10 +84,10 @@ function CellMark({ name, cell, color }: CellMarkProps) {
 }
 
 /** 바닥을 칸 간격으로 나누는 선분들의 양 끝점(x, y, z 를 이어 붙인 배열)입니다. */
-function cellLines(width: number, depth: number): Float32Array {
+function cellLines(layout: RoomLayout): Float32Array {
+  const { width, depth } = layout;
   const points: number[] = [];
-  const right = width * CELL_SIZE;
-  const front = depth * CELL_SIZE;
+  const { width: right, depth: front } = floorSize(layout);
 
   for (let x = 0; x <= width; x++) {
     points.push(x * CELL_SIZE, LIFT, 0, x * CELL_SIZE, LIFT, front);

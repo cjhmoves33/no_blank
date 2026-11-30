@@ -1,4 +1,4 @@
-import { CELL_SIZE, type RoomLayout } from "@no-blank/room-rules";
+import { floorSize, type Room as BuiltRoom } from "@no-blank/room-rules";
 import { Canvas } from "@react-three/fiber";
 import { type ReactNode, useMemo } from "react";
 import { NoToneMapping, Object3D } from "three";
@@ -7,20 +7,20 @@ import { DIORAMA } from "./measurements";
 import { LIGHT, PALETTE } from "./palette";
 
 export interface RoomCanvasProps {
-  readonly layout: RoomLayout;
+  readonly room: BuiltRoom;
   readonly children: ReactNode;
 }
 
 // 파스텔 색이 그대로 나오도록 톤 매핑을 하지 않습니다.
 const RENDERER = { toneMapping: NoToneMapping };
-const CAMERA = { fov: DIORAMA.fov, near: 1, far: 500 };
+// 작업대의 자유 시점으로 가구에 바짝 다가가도 잘리지 않도록 near 를 짧게 둡니다.
+const CAMERA = { fov: DIORAMA.fov, near: 0.05, far: 500 };
 const SHADOW_MAP: [number, number] = [2048, 2048];
 
 /** 방을 그리는 캔버스입니다. 배경, 빛, 그림자를 담고, 카메라는 자식이 정합니다. */
-export function RoomCanvas({ layout, children }: RoomCanvasProps) {
-  const width = layout.width * CELL_SIZE;
-  const depth = layout.depth * CELL_SIZE;
-  const reach = Math.max(width, depth);
+export function RoomCanvas({ room, children }: RoomCanvasProps) {
+  const { width, depth } = floorSize(room.layout);
+  const shadowReach = Math.max(width, depth);
   // 햇빛의 target 은 장면 밖에 있어 three 가 위치를 갱신하지 않으므로, 만들 때 직접 갱신합니다.
   const center = useMemo(() => {
     const target = new Object3D();
@@ -46,10 +46,10 @@ export function RoomCanvas({ layout, children }: RoomCanvasProps) {
         ]}
         target={center}
         shadow-mapSize={SHADOW_MAP}
-        shadow-camera-left={-reach}
-        shadow-camera-right={reach}
-        shadow-camera-top={reach}
-        shadow-camera-bottom={-reach}
+        shadow-camera-left={-shadowReach}
+        shadow-camera-right={shadowReach}
+        shadow-camera-top={shadowReach}
+        shadow-camera-bottom={-shadowReach}
         shadow-camera-far={60}
       />
       {children}

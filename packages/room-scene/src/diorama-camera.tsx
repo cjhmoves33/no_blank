@@ -1,4 +1,4 @@
-import type { RoomLayout } from "@no-blank/room-rules";
+import type { Room as BuiltRoom } from "@no-blank/room-rules";
 import { useThree } from "@react-three/fiber";
 import { useLayoutEffect } from "react";
 import { PerspectiveCamera } from "three";
@@ -6,11 +6,11 @@ import { PerspectiveCamera } from "three";
 import { type CameraView, dioramaView } from "./diorama-view";
 
 export interface DioramaCameraProps {
-  readonly layout: RoomLayout;
+  readonly room: BuiltRoom;
 }
 
 /** 캔버스의 카메라를 디오라마 시점에 둡니다. 화면 크기가 바뀌면 방이 다시 화면에 꼭 맞게 거리를 고칩니다. */
-export function DioramaCamera({ layout }: DioramaCameraProps) {
+export function DioramaCamera({ room }: DioramaCameraProps) {
   const camera = useThree((state) => state.camera);
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
@@ -20,8 +20,8 @@ export function DioramaCamera({ layout }: DioramaCameraProps) {
       return;
     }
 
-    aim(camera, dioramaView(layout, width / height));
-  }, [camera, layout, width, height]);
+    aim(camera, dioramaView(room.layout, width / height));
+  }, [camera, room, width, height]);
 
   return null;
 }

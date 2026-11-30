@@ -1,4 +1,4 @@
-import { CELL_SIZE, type RoomLayout } from "@no-blank/room-rules";
+import { floorSize, type RoomLayout } from "@no-blank/room-rules";
 import {
   MathUtils,
   PerspectiveCamera,
@@ -17,15 +17,14 @@ export interface CameraView {
 
 /** 방 전체가 화면에 담기는 디오라마 시점입니다. aspect 는 화면의 가로 ÷ 세로입니다. */
 export function dioramaView(layout: RoomLayout, aspect: number): CameraView {
-  const width = layout.width * CELL_SIZE;
-  const depth = layout.depth * CELL_SIZE;
+  const { width, depth } = floorSize(layout);
   const target = new Vector3(width / 2, WALL_HEIGHT / 2, depth / 2);
   const corners = [0, WALL_HEIGHT].flatMap((y) =>
     [0, width].flatMap((x) => [0, depth].map((z) => new Vector3(x, y, z))),
   );
   const toCamera = direction();
   const camera = new PerspectiveCamera(DIORAMA.fov, aspect);
-  const reach = (distance: number) => {
+  const fillAt = (distance: number) => {
     camera.position.copy(target).addScaledVector(toCamera, distance);
     camera.lookAt(target);
     camera.updateMatrixWorld();
@@ -46,7 +45,7 @@ export function dioramaView(layout: RoomLayout, aspect: number): CameraView {
   for (let i = 0; i < 50; i++) {
     const middle = (near + far) / 2;
 
-    if (reach(middle) > DIORAMA.fill) {
+    if (fillAt(middle) > DIORAMA.fill) {
       near = middle;
     } else {
       far = middle;

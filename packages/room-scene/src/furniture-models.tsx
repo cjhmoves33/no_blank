@@ -5,14 +5,11 @@ import { Block } from "./block";
 import { WINDOW } from "./measurements";
 import { PALETTE } from "./palette";
 
-/** 회전하지 않았을 때 가구가 차지하는 바닥의 크기(미터)입니다. */
+/** 회전하지 않았을 때 가구 모델이 바닥에서 차지할 크기(미터)입니다. */
 export interface ModelSize {
   readonly width: number;
   readonly depth: number;
 }
-
-// 이웃한 가구와 맞붙어 보이지 않도록, 차지한 칸의 가장자리에서 이만큼 안쪽에 그립니다.
-const GAP = 0.02;
 
 /**
  * 가구 모델은 바닥 가운데를 원점에 두고, 앞면이 +z(방의 앞쪽)를 보게 그립니다.
@@ -22,10 +19,7 @@ export const FURNITURE_MODELS: Record<
   FurnitureKind,
   (size: ModelSize) => ReactNode
 > = {
-  bed: ({ width, depth }) => {
-    const w = width - GAP * 2;
-    const d = depth - GAP * 2;
-
+  bed: ({ width: w, depth: d }) => {
     return (
       <>
         <Block
@@ -46,10 +40,7 @@ export const FURNITURE_MODELS: Record<
       </>
     );
   },
-  desk: ({ width, depth }) => {
-    const w = width - GAP * 2;
-    const d = depth - GAP * 2;
-
+  desk: ({ width: w, depth: d }) => {
     return (
       <>
         <Block
@@ -74,8 +65,8 @@ export const FURNITURE_MODELS: Record<
     );
   },
   chair: ({ width, depth }) => {
-    const w = width - GAP * 2 - 0.06;
-    const d = depth - GAP * 2 - 0.06;
+    const w = width - 0.06;
+    const d = depth - 0.06;
 
     return (
       <>
@@ -102,34 +93,35 @@ export const FURNITURE_MODELS: Record<
   },
   rug: ({ width, depth }) => (
     <Block
-      size={[width - GAP * 2, 0.02, depth - GAP * 2]}
+      size={[width, 0.02, depth]}
       position={[0, 0.01, 0]}
       color={PALETTE.rug}
       radius={0.01}
     />
   ),
   plant: ({ width, depth }) => {
-    const reach = Math.min(width, depth) / 2 - GAP;
+    const leafRadius = Math.min(width, depth) / 2;
 
     return (
       <>
         <Block
-          size={[reach * 1.3, 0.34, reach * 1.3]}
+          size={[leafRadius * 1.3, 0.34, leafRadius * 1.3]}
           position={[0, 0.17, 0]}
           color={PALETTE.pot}
           radius={0.04}
         />
-        <mesh position={[0, 0.34 + reach * 0.9, 0]} castShadow receiveShadow>
-          <sphereGeometry args={[reach, 24, 16]} />
+        <mesh
+          position={[0, 0.34 + leafRadius * 0.9, 0]}
+          castShadow
+          receiveShadow
+        >
+          <sphereGeometry args={[leafRadius, 24, 16]} />
           <meshStandardMaterial color={PALETTE.leaves} roughness={0.9} />
         </mesh>
       </>
     );
   },
-  shelf: ({ width, depth }) => {
-    const w = width - GAP * 2;
-    const d = depth - GAP * 2;
-
+  shelf: ({ width: w, depth: d }) => {
     return (
       <>
         <Block
@@ -152,9 +144,7 @@ export const FURNITURE_MODELS: Record<
 };
 
 /** 창은 벽 안쪽 면의 아래쪽 가운데를 원점에 두고, x 가 벽을 따라, +z 가 방 안쪽을 보게 그립니다. */
-export function WindowModel({ width }: { readonly width: number }) {
-  const w = width - GAP * 2;
-
+export function WindowModel({ width: w }: { readonly width: number }) {
   return (
     <>
       <Block

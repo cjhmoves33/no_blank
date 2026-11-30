@@ -12,6 +12,7 @@ const EMPTY_ROOM = buildRoom({
   depth: 6,
   start: { x: 0, z: 0 },
   furniture: [],
+  wallFurniture: [],
 });
 
 // x = 3 칸 줄(1.5m ~ 2.0m)을 앞뒤로 가로막는 한 칸 두께의 선반입니다.
@@ -26,6 +27,7 @@ const WALLED_ROOM = buildRoom({
       rotation: 0,
     },
   ],
+  wallFurniture: [],
 });
 const SHELF_FACE = 1.5;
 
@@ -131,6 +133,7 @@ describe("moveCharacter", () => {
           rotation: 0,
         },
       ],
+      wallFurniture: [],
     });
 
     expectAt(moveCharacter(room, { x: 1.0, z: 1.25 }, { x: 1.5, z: 0 }), {
@@ -151,6 +154,7 @@ describe("moveCharacter", () => {
           rotation: 0,
         },
       ],
+      wallFurniture: [],
     });
 
     expectAt(moveCharacter(room, { x: 0.75, z: 1.25 }, { x: 1.5, z: 0 }), {

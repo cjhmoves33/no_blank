@@ -81,7 +81,6 @@ function GymBench({ subject }: { readonly subject: GymSubject }) {
   );
 }
 
-/** 방은 디오라마 시점으로 보고, 칸 겹쳐 보기를 켜고 끌 수 있습니다. */
 function RoomBench() {
   const [shown, setShown] = useState<Group | null>(null);
   const [freeView, setFreeView] = useState(false);
@@ -89,7 +88,7 @@ function RoomBench() {
 
   return (
     <div style={SCREEN}>
-      <RoomCanvas layout={DEFAULT_ROOM}>
+      <RoomCanvas room={ROOM}>
         <group ref={setShown}>
           <Room room={ROOM} />
         </group>
@@ -97,7 +96,7 @@ function RoomBench() {
         {freeView && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
         ) : null}
-        {freeView ? null : <DioramaCamera layout={DEFAULT_ROOM} />}
+        {freeView ? null : <DioramaCamera room={ROOM} />}
       </RoomCanvas>
       <Link href="/" style={BACK}>
         목록
