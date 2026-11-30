@@ -1,5 +1,7 @@
 pnpm-lock.yaml
-.claude/
+# 프로젝트 스킬만 저장소에 둡니다.
+.claude/*
+!.claude/skills/
 
 # next dev 가 다시 생성하는 파일
 apps/web/AGENTS.md
