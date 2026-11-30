@@ -1,4 +1,4 @@
-import type { FurnitureKind } from "@no-blank/room-rules";
+import type { FurnitureKind, WallFurnitureKind } from "@no-blank/room-rules";
 import type { ReactNode } from "react";
 
 import { Block } from "./block";
@@ -143,22 +143,30 @@ export const FURNITURE_MODELS: Record<
   },
 };
 
-/** 창은 벽 안쪽 면의 아래쪽 가운데를 원점에 두고, x 가 벽을 따라, +z 가 방 안쪽을 보게 그립니다. */
-export function WindowModel({ width: w }: { readonly width: number }) {
-  return (
-    <>
-      <Block
-        size={[w, WINDOW.height, 0.06]}
-        position={[0, WINDOW.sill + WINDOW.height / 2, 0.03]}
-        color={PALETTE.windowFrame}
-        radius={0.03}
-      />
-      <Block
-        size={[w - 0.14, WINDOW.height - 0.14, 0.07]}
-        position={[0, WINDOW.sill + WINDOW.height / 2, 0.035]}
-        color={PALETTE.windowGlass}
-        radius={0.02}
-      />
-    </>
-  );
-}
+/**
+ * 벽에 거는 가구 모델은 벽 안쪽 면의 아래쪽 가운데를 원점에 두고, x 가 벽을 따라, +z 가 방 안쪽을 보게 그립니다.
+ * width 는 벽을 따라 차지할 너비(미터)입니다.
+ */
+export const WALL_FURNITURE_MODELS: Record<
+  WallFurnitureKind,
+  (size: { readonly width: number }) => ReactNode
+> = {
+  window: ({ width: w }) => {
+    return (
+      <>
+        <Block
+          size={[w, WINDOW.height, 0.06]}
+          position={[0, WINDOW.sill + WINDOW.height / 2, 0.03]}
+          color={PALETTE.windowFrame}
+          radius={0.03}
+        />
+        <Block
+          size={[w - 0.14, WINDOW.height - 0.14, 0.07]}
+          position={[0, WINDOW.sill + WINDOW.height / 2, 0.035]}
+          color={PALETTE.windowGlass}
+          radius={0.02}
+        />
+      </>
+    );
+  },
+};

@@ -10,7 +10,7 @@ import {
 import { MathUtils, type Vector3Tuple } from "three";
 
 import { Block } from "./block";
-import { FURNITURE_MODELS, WindowModel } from "./furniture-models";
+import { FURNITURE_MODELS, WALL_FURNITURE_MODELS } from "./furniture-models";
 import { FLOOR_THICKNESS, WALL_HEIGHT, WALL_THICKNESS } from "./measurements";
 import { PALETTE } from "./palette";
 
@@ -117,10 +117,11 @@ function WallFurnitureInPlace({
   const { position, turn } = WALL_MOUNTS[wall](
     (along + shape.width / 2) * CELL_SIZE,
   );
+  const Model = WALL_FURNITURE_MODELS[shape.kind];
 
   return (
     <group name={shape.kind} position={position} rotation-y={turn}>
-      <WindowModel width={shape.width * CELL_SIZE - GAP * 2} />
+      <Model width={shape.width * CELL_SIZE - GAP * 2} />
     </group>
   );
 }

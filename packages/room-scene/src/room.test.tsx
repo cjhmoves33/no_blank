@@ -128,7 +128,7 @@ describe("Room", () => {
     );
   });
 
-  it("기본 방에는 가구와 창이 하나씩 놓인다", async () => {
+  it("기본 방의 가구는 종류마다 하나씩 그려진다", async () => {
     const scene = await renderRoom(DEFAULT_ROOM);
     const kinds = [
       ...DEFAULT_ROOM.furniture.map(({ shape }) => shape.kind),
