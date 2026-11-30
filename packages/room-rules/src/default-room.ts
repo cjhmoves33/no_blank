@@ -1,4 +1,10 @@
-import type { FurnitureKind, FurnitureShape, RoomLayout } from "./room.ts";
+import type {
+  FurnitureKind,
+  FurnitureShape,
+  RoomLayout,
+  WallFurnitureKind,
+  WallFurnitureShape,
+} from "./room.ts";
 
 /** 가구 종류마다의 모양입니다. 크기는 칸 수입니다. */
 export const FURNITURE = {
@@ -9,6 +15,13 @@ export const FURNITURE = {
   plant: { kind: "plant", width: 1, depth: 1, walkable: false },
   shelf: { kind: "shelf", width: 2, depth: 1, walkable: false },
 } as const satisfies { [K in FurnitureKind]: FurnitureShape & { kind: K } };
+
+/** 벽에 거는 가구 종류마다의 모양입니다. 너비는 벽을 따라 잰 칸 수입니다. */
+export const WALL_FURNITURE = {
+  window: { kind: "window", width: 4 },
+} as const satisfies {
+  [K in WallFurnitureKind]: WallFurnitureShape & { kind: K };
+};
 
 /**
  * 모든 홈이 놓이는 기본 방입니다. x 는 뒤쪽 벽을 따라, z 는 왼쪽 벽을 따라 앞으로 갑니다.
@@ -26,4 +39,5 @@ export const DEFAULT_ROOM: RoomLayout = {
     { shape: FURNITURE.plant, cell: { x: 11, z: 0 }, rotation: 0 },
     { shape: FURNITURE.rug, cell: { x: 4, z: 5 }, rotation: 0 },
   ],
+  wallFurniture: [{ shape: WALL_FURNITURE.window, wall: "left", along: 6 }],
 };

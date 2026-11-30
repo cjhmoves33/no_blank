@@ -34,8 +34,30 @@ export interface PlacedFurniture {
   readonly shape: FurnitureShape;
   /** 가구가 차지한 칸들 가운데 원점에 가장 가까운 칸입니다. */
   readonly cell: Cell;
-  /** y 축 둘레의 회전(도)입니다. 지금은 90의 배수만 받습니다. */
+  /**
+   * 가구의 회전(도)입니다. 위에서 내려다볼 때 각도가 커질수록 시계 반대 방향으로 돌아서,
+   * 0°에서 +z 쪽을 향하던 방향이 90°에서는 +x 쪽을 향합니다. 지금은 90의 배수만 받습니다.
+   * 꾸미기에서 배치를 저장할 때 이 각도를 그대로 저장하므로(ADR 0005) 방향을 바꾸지 않습니다.
+   */
   readonly rotation: number;
+}
+
+export type WallFurnitureKind = "window";
+
+/** 벽에 거는 가구의 모양입니다. 너비는 벽을 따라 잰 칸 수입니다. */
+export interface WallFurnitureShape {
+  readonly kind: WallFurnitureKind;
+  readonly width: number;
+}
+
+/** 방의 벽 두 면입니다. 뒤쪽 벽은 x 방향으로, 왼쪽 벽은 z 방향으로 원점에서 뻗어 나갑니다. */
+export type Wall = "back" | "left";
+
+export interface WallFurniture {
+  readonly shape: WallFurnitureShape;
+  readonly wall: Wall;
+  /** 그 벽에 맞닿은 바닥 칸들을 원점부터 셌을 때, 가구가 시작하는 칸의 번호입니다. */
+  readonly along: number;
 }
 
 /** 방의 크기는 칸 수입니다. 너비는 x 방향, 깊이는 z 방향입니다. */
@@ -44,6 +66,7 @@ export interface RoomLayout {
   readonly depth: number;
   readonly start: Cell;
   readonly furniture: readonly PlacedFurniture[];
+  readonly wallFurniture: readonly WallFurniture[];
 }
 
 export interface Room {
@@ -52,7 +75,8 @@ export interface Room {
   readonly blocked: ReadonlySet<number>;
 }
 
-interface CellRect {
+/** 직사각형 모양의 칸 묶음입니다. (x, z)는 원점에 가장 가까운 칸이고, 너비와 깊이는 칸 수입니다. */
+export interface CellRect {
   readonly x: number;
   readonly z: number;
   readonly width: number;
@@ -62,6 +86,28 @@ interface CellRect {
 export function buildRoom(layout: RoomLayout): Room {
   checkWholeCells(layout);
 
+  const taken = placeFurniture(layout);
+
+  checkWallFurniture(layout);
+
+  const blocked = new Set(
+    [...taken]
+      .filter(([, furniture]) => !furniture.shape.walkable)
+      .map(([number]) => number),
+  );
+  const room = { layout, blocked };
+
+  if (isBlocked(room, layout.start)) {
+    throw new Error(
+      `start cell (${layout.start.x}, ${layout.start.z}) is blocked or outside the room`,
+    );
+  }
+
+  return room;
+}
+
+/** 바닥 가구를 칸에 놓고, 칸 번호마다 그 칸을 차지한 가구를 돌려줍니다. */
+function placeFurniture(layout: RoomLayout): Map<number, PlacedFurniture> {
   const taken = new Map<number, PlacedFurniture>();
 
   for (const furniture of layout.furniture) {
@@ -71,7 +117,7 @@ export function buildRoom(layout: RoomLayout): Room {
       );
     }
 
-    const rect = occupiedRect(furniture);
+    const rect = footprintOf(furniture);
     const farCorner = {
       x: rect.x + rect.width - 1,
       z: rect.z + rect.depth - 1,
@@ -97,20 +143,22 @@ export function buildRoom(layout: RoomLayout): Room {
     }
   }
 
-  const blocked = new Set(
-    [...taken]
-      .filter(([, furniture]) => !furniture.shape.walkable)
-      .map(([number]) => number),
-  );
-  const room = { layout, blocked };
+  return taken;
+}
 
-  if (isBlocked(room, layout.start)) {
-    throw new Error(
-      `start cell (${layout.start.x}, ${layout.start.z}) is blocked or outside the room`,
-    );
+const WALL_LENGTH: Record<Wall, (layout: RoomLayout) => number> = {
+  back: (layout) => layout.width,
+  left: (layout) => layout.depth,
+};
+
+function checkWallFurniture(layout: RoomLayout): void {
+  for (const { shape, wall, along } of layout.wallFurniture) {
+    if (along < 0 || along + shape.width > WALL_LENGTH[wall](layout)) {
+      throw new Error(
+        `${shape.kind} at ${along} on the ${wall} wall is outside the wall`,
+      );
+    }
   }
-
-  return room;
 }
 
 /** 방 밖의 칸도 막힌 칸입니다. */
@@ -119,6 +167,11 @@ export function isBlocked(room: Room, cell: Cell): boolean {
     !isInRoom(room.layout, cell) ||
     room.blocked.has(cellNumber(room.layout, cell))
   );
+}
+
+/** 방 안의 막힌 칸들입니다. 뒤쪽 벽에 붙은 줄(z = 0)부터, 각 줄은 x 가 작은 칸부터 돌려줍니다. */
+export function blockedCells(room: Room): Cell[] {
+  return [...cellsOf(room.layout)].filter((cell) => isBlocked(room, cell));
 }
 
 export function cellsOf(layout: RoomLayout): Generator<Cell> {
@@ -148,6 +201,14 @@ export function cellAt(point: FloorPoint): Cell {
   };
 }
 
+/** 바닥의 크기(미터)입니다. 너비는 x 방향, 깊이는 z 방향입니다. */
+export function floorSize(layout: RoomLayout): {
+  readonly width: number;
+  readonly depth: number;
+} {
+  return { width: layout.width * CELL_SIZE, depth: layout.depth * CELL_SIZE };
+}
+
 export function cellCenter(cell: Cell): FloorPoint {
   return { x: (cell.x + 0.5) * CELL_SIZE, z: (cell.z + 0.5) * CELL_SIZE };
 }
@@ -160,7 +221,9 @@ export function nearestPointInCell(cell: Cell, point: FloorPoint): FloorPoint {
   };
 }
 
-function checkWholeCells({ width, depth, start, furniture }: RoomLayout): void {
+function checkWholeCells(layout: RoomLayout): void {
+  const { width, depth, start } = layout;
+
   if (!isCellCount(width) || !isCellCount(depth)) {
     throw new Error(`room size must be whole cells, got ${width}×${depth}`);
   }
@@ -171,18 +234,29 @@ function checkWholeCells({ width, depth, start, furniture }: RoomLayout): void {
     );
   }
 
-  for (const { shape, cell } of furniture) {
-    if (!isCellCount(shape.width) || !isCellCount(shape.depth)) {
-      throw new Error(
-        `${shape.kind} size must be whole cells, got ${shape.width}×${shape.depth}`,
-      );
-    }
+  layout.furniture.forEach(checkFurnitureCells);
+  layout.wallFurniture.forEach(checkWallFurnitureCells);
+}
 
-    if (!isWholeCell(cell)) {
-      throw new Error(
-        `${shape.kind} cell must be on whole cells, got (${cell.x}, ${cell.z})`,
-      );
-    }
+function checkFurnitureCells({ shape, cell }: PlacedFurniture): void {
+  if (!isCellCount(shape.width) || !isCellCount(shape.depth)) {
+    throw new Error(
+      `${shape.kind} size must be whole cells, got ${shape.width}×${shape.depth}`,
+    );
+  }
+
+  if (!isWholeCell(cell)) {
+    throw new Error(
+      `${shape.kind} cell must be on whole cells, got (${cell.x}, ${cell.z})`,
+    );
+  }
+}
+
+function checkWallFurnitureCells({ shape, along }: WallFurniture): void {
+  if (!isCellCount(shape.width) || !Number.isInteger(along)) {
+    throw new Error(
+      `${shape.kind} must be on whole cells, got ${shape.width} cells from ${along}`,
+    );
   }
 }
 
@@ -212,7 +286,11 @@ function* cellsIn(rect: CellRect): Generator<Cell> {
   }
 }
 
-function occupiedRect({ shape, cell, rotation }: PlacedFurniture): CellRect {
+export function footprintOf({
+  shape,
+  cell,
+  rotation,
+}: PlacedFurniture): CellRect {
   const sideways = Math.abs((rotation / 90) % 2) === 1;
 
   return {
