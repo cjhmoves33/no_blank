@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   buildRoom,
   type Cell,
+  footprintOf,
   type FurnitureShape,
   isBlocked,
   type PlacedFurniture,
   type Room,
   type RoomLayout,
+  type WallFurniture,
 } from "./room.ts";
 
 const BED: FurnitureShape = {
@@ -207,5 +209,79 @@ describe("isBlocked", () => {
     { x: 0, z: 6 },
   ])("방 밖의 칸($x, $z)은 막혀 있다", (cell) => {
     expect(isBlocked(buildRoom(layout([])), cell)).toBe(true);
+  });
+});
+
+describe("footprintOf", () => {
+  it("돌리지 않은 가구는 놓인 칸에서 가로와 세로만큼 차지한다", () => {
+    expect(
+      footprintOf({ shape: BED, cell: { x: 1, z: 2 }, rotation: 0 }),
+    ).toEqual({ x: 1, z: 2, width: 2, depth: 3 });
+  });
+
+  it("90도 돌린 가구는 가로와 세로가 바뀐 칸 묶음을 차지한다", () => {
+    expect(
+      footprintOf({ shape: BED, cell: { x: 1, z: 2 }, rotation: 90 }),
+    ).toEqual({ x: 1, z: 2, width: 3, depth: 2 });
+  });
+});
+
+describe("buildRoom: 벽에 거는 가구", () => {
+  const WINDOW = { kind: "window", width: 4 } as const;
+  // 너비 6칸, 깊이 4칸이라 뒤쪽 벽은 6칸, 왼쪽 벽은 4칸 길이입니다.
+  const NARROW: RoomLayout = {
+    width: 6,
+    depth: 4,
+    start: { x: 5, z: 3 },
+    furniture: [],
+  };
+  const hang = (...wallFurniture: WallFurniture[]): RoomLayout => ({
+    ...NARROW,
+    wallFurniture,
+  });
+
+  it("뒤쪽 벽에서는 방의 너비 안에 걸린 창을 받는다", () => {
+    expect(() =>
+      buildRoom(hang({ shape: WINDOW, wall: "back", along: 2 })),
+    ).not.toThrow();
+  });
+
+  it("벽 길이를 넘는 창은 받지 않는다", () => {
+    expect(() =>
+      buildRoom(hang({ shape: WINDOW, wall: "back", along: 3 })),
+    ).toThrow(/outside the wall/);
+  });
+
+  it("왼쪽 벽의 길이는 방의 깊이다", () => {
+    expect(() =>
+      buildRoom(hang({ shape: WINDOW, wall: "left", along: 1 })),
+    ).toThrow(/outside the wall/);
+  });
+
+  it("벽의 시작보다 앞에서 걸린 창은 받지 않는다", () => {
+    expect(() =>
+      buildRoom(hang({ shape: WINDOW, wall: "back", along: -1 })),
+    ).toThrow(/outside the wall/);
+  });
+
+  it.each([
+    { along: 0.5, width: 4 },
+    { along: 0, width: 0 },
+    { along: 0, width: 1.5 },
+  ])(
+    "위치 $along, 너비 $width: 칸 수가 아닌 창은 받지 않는다",
+    ({ along, width }) => {
+      expect(() =>
+        buildRoom(
+          hang({ shape: { kind: "window", width }, wall: "back", along }),
+        ),
+      ).toThrow(/whole cells/);
+    },
+  );
+
+  it("벽에 거는 가구는 바닥 칸을 막지 않는다", () => {
+    const room = buildRoom(hang({ shape: WINDOW, wall: "back", along: 0 }));
+
+    expect(blockedCells(room)).toEqual([]);
   });
 });
