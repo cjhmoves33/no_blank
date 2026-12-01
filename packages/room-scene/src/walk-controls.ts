@@ -16,7 +16,7 @@ const CONTROL_KEYS = {
   mouseLock: "KeyC",
 } as const;
 
-const RIGHT_BUTTON = 2;
+const SECONDARY_HELD = 2;
 // 글을 쓰는 input 의 type 입니다. 체크박스나 버튼에 포커스가 남아도 걷기와 시점 돌리기는 그대로 됩니다.
 const TEXT_INPUTS = new Set([
   "text",
@@ -81,34 +81,25 @@ export function useViewTurning(surface: HTMLElement): RefObject<ViewAngle> {
   const angle = useRef(ENTRY_VIEW_ANGLE);
 
   useEffect(() => {
-    let dragging = false;
     const locked = () => document.pointerLockElement === surface;
     const turn = (event: MouseEvent) => {
       angle.current = turnView(angle.current, event.movementX, event.movementY);
     };
 
-    const press = (event: PointerEvent) => {
-      if (event.button === RIGHT_BUTTON && !locked()) {
-        dragging = true;
-        surface.setPointerCapture(event.pointerId);
-      }
-    };
-
+    // 다른 버튼이 이미 눌려 있으면 브라우저는 오른쪽 버튼을 누르고 뗀 것을 pointerdown, pointerup 이 아니라
+    // pointermove 로 알리므로, 움직일 때마다 지금 눌린 버튼을 봅니다.
     // 마우스 잠금 중에는 turnWithLockedMouse 가 돌리므로, 끌던 중에 잠가도 두 번 돌리지 않습니다.
     const drag = (event: PointerEvent) => {
-      if (dragging && !locked()) {
-        turn(event);
+      if ((event.buttons & SECONDARY_HELD) === 0 || locked()) {
+        return;
       }
-    };
 
-    const release = (event: PointerEvent) => {
-      if (event.button === RIGHT_BUTTON) {
-        dragging = false;
+      // 끄는 동안 마우스가 캔버스를 벗어나도 계속 돌도록 붙잡습니다.
+      if (!surface.hasPointerCapture(event.pointerId)) {
+        surface.setPointerCapture(event.pointerId);
       }
-    };
 
-    const cancel = () => {
-      dragging = false;
+      turn(event);
     };
 
     const turnWithLockedMouse = (event: MouseEvent) => {
@@ -141,19 +132,13 @@ export function useViewTurning(surface: HTMLElement): RefObject<ViewAngle> {
       event.preventDefault();
     };
 
-    surface.addEventListener("pointerdown", press);
     surface.addEventListener("pointermove", drag);
-    surface.addEventListener("pointerup", release);
-    surface.addEventListener("pointercancel", cancel);
     surface.addEventListener("contextmenu", noMenu);
     document.addEventListener("mousemove", turnWithLockedMouse);
     window.addEventListener("keydown", toggleLock);
 
     return () => {
-      surface.removeEventListener("pointerdown", press);
       surface.removeEventListener("pointermove", drag);
-      surface.removeEventListener("pointerup", release);
-      surface.removeEventListener("pointercancel", cancel);
       surface.removeEventListener("contextmenu", noMenu);
       document.removeEventListener("mousemove", turnWithLockedMouse);
       window.removeEventListener("keydown", toggleLock);
