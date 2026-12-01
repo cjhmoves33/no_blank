@@ -7,6 +7,7 @@ import {
   AnimationMixer,
   Box3,
   type Group,
+  MathUtils,
   Mesh,
   type Object3D,
 } from "three";
@@ -42,7 +43,7 @@ interface Rig {
   readonly mixer: AnimationMixer;
   readonly idle: AnimationAction;
   readonly walk: AnimationAction;
-  playing: AnimationAction;
+  walking: boolean;
 }
 
 /** CHARACTER_HEIGHT 의 키로 맞춘 캐릭터입니다. 모델을 불러오는 동안은 Suspense 로 기다립니다. */
@@ -78,7 +79,7 @@ export function Character({ ref }: CharacterProps) {
         body.current?.rotation.set(0, stance.facing, 0);
 
         if (rig.current) {
-          play(rig.current, walking ? rig.current.walk : rig.current.idle);
+          rig.current.walking = walking;
         }
       },
     }),
@@ -86,7 +87,14 @@ export function Character({ ref }: CharacterProps) {
   );
 
   useFrame((_state, delta) => {
-    rig.current?.mixer.update(Math.min(delta, LONGEST_FRAME));
+    if (!rig.current) {
+      return;
+    }
+
+    const seconds = Math.min(delta, LONGEST_FRAME);
+
+    blend(rig.current, seconds);
+    rig.current.mixer.update(seconds);
   });
 
   return <group ref={body} />;
@@ -104,6 +112,7 @@ function rigOf(gltf: GLTF): Rig {
   );
 
   idle.play();
+  walk.setEffectiveWeight(0).play();
   mixer.update(0);
   model.updateMatrixWorld(true);
 
@@ -119,7 +128,7 @@ function rigOf(gltf: GLTF): Rig {
     }
   });
 
-  return { model, mixer, idle, walk, playing: idle };
+  return { model, mixer, idle, walk, walking: false };
 }
 
 function clipNamed(
@@ -135,12 +144,17 @@ function clipNamed(
   return clip;
 }
 
-function play(rig: Rig, next: AnimationAction): void {
-  if (rig.playing === next) {
-    return;
+// crossFadeTo 는 섞는 도중에 방향을 바꾸면 무게를 처음부터 다시 섞어서 자세가 튀므로, 지금 무게에서 이어 갑니다.
+function blend(rig: Rig, seconds: number): void {
+  const before = rig.walk.getEffectiveWeight();
+  const step = seconds / BLEND_SECONDS;
+  const after = MathUtils.clamp(before + (rig.walking ? step : -step), 0, 1);
+
+  // 서 있기만 하다가 걷기 시작하면 걷기 동작을 처음부터 보여 줍니다.
+  if (before === 0 && after > 0) {
+    rig.walk.time = 0;
   }
 
-  next.reset().play();
-  rig.playing.crossFadeTo(next, BLEND_SECONDS, false);
-  rig.playing = next;
+  rig.walk.setEffectiveWeight(after);
+  rig.idle.setEffectiveWeight(1 - after);
 }
