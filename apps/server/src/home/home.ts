@@ -12,21 +12,17 @@ const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
 /** 홈에 연결한 사람 하나입니다. 다시 연결하면 새 ConnectionId 를 받습니다. */
 export type ConnectionId = string;
 
-/** 방문자 자리 하나를 차지한, 입장한 사람입니다. */
 interface Seat {
   readonly connection: ConnectionId;
   readonly id: VisitorId;
   readonly name: string;
   readonly at: FloorPoint;
   readonly facing: Facing;
-  /** 자리를 비우기 시작한 시각(밀리초)입니다. 자리에 있으면 null 입니다. */
   readonly awaySince: number | null;
 }
 
 export interface Home {
-  /** 연결해 있는 모든 사람입니다. 입장하지 않은 사람은 관중입니다. */
   readonly connections: readonly ConnectionId[];
-  /** 먼저 입장한 사람이 앞에 있습니다. */
   readonly seats: readonly Seat[];
   readonly nextId: VisitorId;
 }
@@ -161,7 +157,6 @@ function move(
   };
 }
 
-/** 입장한 사람을 관중으로 돌립니다. 본인도 알 수 있도록 본인을 포함한 모두에게 알립니다. */
 function leave(home: Home, connection: ConnectionId): Stepped {
   const seat = seatOf(home, connection);
 
@@ -182,24 +177,26 @@ function changeAway(
 ): Stepped {
   const seat = seatOf(home, connection);
 
-  // 이미 같은 상태이면 처음 자리를 비운 시각을 그대로 둡니다.
-  if (
-    seat === undefined ||
-    (seat.awaySince === null) === (awaySince === null)
-  ) {
+  if (seat === undefined) {
+    return { home, deliveries: [] };
+  }
+
+  const wasAway = seat.awaySince !== null;
+  const goesAway = awaySince !== null;
+
+  if (wasAway === goesAway) {
     return { home, deliveries: [] };
   }
 
   return {
     home: reseat(home, { ...seat, awaySince }),
     deliveries: send(everyoneBut(home, connection), {
-      kind: awaySince === null ? "cameBack" : "wentAway",
+      kind: goesAway ? "wentAway" : "cameBack",
       id: seat.id,
     }),
   };
 }
 
-/** 자리를 비운 지 AWAY_LIMIT_MILLISECONDS 가 지난 사람들을 나가기를 누른 것처럼 관중으로 돌립니다. */
 function leaveLongAway(home: Home, now: number): Stepped {
   const expired = home.seats.filter(
     ({ awaySince }) =>

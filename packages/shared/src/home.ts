@@ -13,7 +13,6 @@ export type VisitorId = number;
 /** 한 홈에 함께 입장해 있을 수 있는 사람 수입니다. 계정이 생기기 전인 지금은 주인도 이 자리 하나를 씁니다. */
 export const VISITOR_SEATS = 4;
 
-/** 홈 안에 입장해 있는 사람 한 명입니다. */
 export interface Visitor {
   readonly id: VisitorId;
   readonly name: string;
@@ -111,8 +110,7 @@ export function parseServerMessage(input: unknown): ServerMessage {
 
 const LONGEST_NAME = 12;
 
-// 형식 문자 가운데 ZWJ 만 허용하는 것은 가족 이모지처럼 이어 붙인 이모지를 쓸 수 있게 하려는 것입니다.
-const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!‍)\p{Cf}/u;
+const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
 const VISIBLE = /[\p{L}\p{N}\p{S}\p{P}]/u;
 
 /**

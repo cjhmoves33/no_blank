@@ -70,20 +70,20 @@ export const homeRoutes: FastifyPluginAsync = async (app) => {
  * 그래서 PING_MILLISECONDS 마다 ping 을 보내고, 다음 ping 때까지 pong 이 없으면 연결을 끊습니다.
  */
 function keepAlive(socket: WebSocket): void {
-  let answered = true;
+  let awaitingPong = false;
   const pinger = setInterval(() => {
-    if (!answered) {
+    if (awaitingPong) {
       socket.terminate();
 
       return;
     }
 
-    answered = false;
+    awaitingPong = true;
     socket.ping();
   }, PING_MILLISECONDS);
 
   socket.on("pong", () => {
-    answered = true;
+    awaitingPong = false;
   });
   socket.on("close", () => {
     clearInterval(pinger);

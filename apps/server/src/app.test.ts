@@ -48,7 +48,6 @@ describe("API", () => {
       vi.useRealTimers();
     });
 
-    /** autoPong 이 false 면 서버의 ping 에 답하지 않는, 신호 없이 끊긴 연결처럼 굽니다. */
     async function connect({ autoPong = true } = {}) {
       const url = new URL("/api/home", origin);
 
@@ -59,10 +58,11 @@ describe("API", () => {
       const closes: number[] = [];
 
       socket.addEventListener("message", ({ data }) => {
-        // 서버는 늘 텍스트 메시지를 보내므로, ws 는 data 를 문자열로 줍니다.
-        if (typeof data === "string") {
-          inbox.push(JSON.parse(data));
+        if (typeof data !== "string") {
+          throw new Error("서버는 텍스트 메시지만 보내야 합니다");
         }
+
+        inbox.push(JSON.parse(data));
       });
       socket.addEventListener("close", (event) => {
         closes.push(event.code);
@@ -79,7 +79,6 @@ describe("API", () => {
 
     type Client = Awaited<ReturnType<typeof connect>>;
 
-    /** 입장하고, 서버가 준 번호를 돌려줍니다. */
     async function enter({ socket, inbox }: Client, name: string) {
       socket.send(
         JSON.stringify({ kind: "enter", name, at: AT, facing: FACING }),
@@ -219,7 +218,6 @@ describe("API", () => {
 
         vi.advanceTimersByTime(PING_INTERVAL);
 
-        // 막 연결한 사람은 아직 ping 을 받은 적이 없으므로 다음 ping 때 끊기지 않습니다.
         const listener = await connect();
 
         vi.advanceTimersByTime(PING_INTERVAL);

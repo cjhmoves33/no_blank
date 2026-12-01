@@ -26,7 +26,6 @@ function enter(connection: ConnectionId, name: string): HomeEvent {
   return { kind: "enter", connection, name, at: AT, facing: FACING };
 }
 
-/** 입장한 사람이 받은 번호입니다. */
 function idOf(
   deliveries: ReturnType<typeof step>["deliveries"],
   connection: ConnectionId,
