@@ -111,7 +111,9 @@ export function parseServerMessage(input: unknown): ServerMessage {
 const LONGEST_NAME = 12;
 
 const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
-const VISIBLE = /[\p{L}\p{N}\p{S}\p{P}]/u;
+// 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.
+const VISIBLE =
+  /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
 
 /**
  * 입장할 때 적은 이름을 앞뒤 공백을 지우고 NFC 로 맞춰 돌려줍니다. 코드 포인트로 12자 이하여야 하고,
