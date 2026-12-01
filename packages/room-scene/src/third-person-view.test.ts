@@ -1,9 +1,14 @@
-import { DEFAULT_ROOM, type FloorPoint } from "@no-blank/room-rules";
+import {
+  CHARACTER_RADIUS,
+  DEFAULT_ROOM,
+  type FloorPoint,
+} from "@no-blank/room-rules";
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { dioramaView } from "./diorama-view";
+import { type CameraView, dioramaView } from "./diorama-view";
 import {
+  characterOpacity,
   ENTRY_VIEW_ANGLE,
   follow,
   thirdPersonView,
@@ -127,5 +132,35 @@ describe("follow", () => {
 
     expect(stepped.x).toBeCloseTo(once.x, 9);
     expect(stepped.z).toBeCloseTo(once.z, 9);
+  });
+});
+
+describe("characterOpacity", () => {
+  it("2.6m 떨어진 카메라로는 캐릭터를 또렷하게 보여 준다", () => {
+    const view = thirdPersonView(MIDDLE, ENTRY_VIEW_ANGLE);
+
+    expect(characterOpacity(view, MIDDLE)).toBe(1);
+  });
+
+  it("벽에 붙어 방 쪽을 보면, 벽 앞까지 당긴 카메라를 가리지 않게 캐릭터를 감춘다", () => {
+    // 왼쪽 벽(x = 0)에 붙어 +x 를 보면, 카메라는 벽 앞까지 당겨져 캐릭터 머리 안에 놓입니다.
+    const atWall: FloorPoint = { x: CHARACTER_RADIUS, z: 3 };
+    const view = thirdPersonView(atWall, {
+      yaw: Math.PI / 2,
+      pitch: ENTRY_VIEW_ANGLE.pitch,
+    });
+
+    expect(characterOpacity(view, atWall)).toBe(0);
+  });
+
+  it("그 사이에서는 카메라가 가까울수록 흐려진다", () => {
+    // 보는 점(0.6m 높이)에서 0.75m 떨어진 카메라는, 흐려지기 시작하는 1m 와 다 감추는 0.5m 의 가운데에 있습니다.
+    const view: CameraView = {
+      position: [3, 0.6, 3.75],
+      target: [3, 0.6, 3],
+      fov: 45,
+    };
+
+    expect(characterOpacity(view, MIDDLE)).toBeCloseTo(0.5, 9);
   });
 });

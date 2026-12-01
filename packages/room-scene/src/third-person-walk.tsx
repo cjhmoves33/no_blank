@@ -12,7 +12,12 @@ import { PerspectiveCamera } from "three";
 import { aimCamera } from "./aim-camera";
 import { Character, type CharacterHandle } from "./character";
 import { LONGEST_FRAME } from "./measurements";
-import { ENTRY_VIEW_ANGLE, follow, thirdPersonView } from "./third-person-view";
+import {
+  characterOpacity,
+  ENTRY_VIEW_ANGLE,
+  follow,
+  thirdPersonView,
+} from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
 
 export interface ThirdPersonWalkProps {
@@ -46,10 +51,14 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
 
     stance.current = walked.stance;
     focus.current = follow(focus.current ?? from.at, walked.stance.at, seconds);
+
+    const view = thirdPersonView(focus.current, angle.current);
+
     character.current?.pose(walked.stance, walked.walking);
+    character.current?.setOpacity(characterOpacity(view, walked.stance.at));
 
     if (camera instanceof PerspectiveCamera) {
-      aimCamera(camera, thirdPersonView(focus.current, angle.current));
+      aimCamera(camera, view);
     }
   });
 

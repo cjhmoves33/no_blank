@@ -7,6 +7,7 @@ import {
   AnimationMixer,
   Box3,
   type Group,
+  type Material,
   MathUtils,
   Mesh,
   type Object3D,
@@ -32,6 +33,8 @@ const BLEND_SECONDS = 0.2;
 export interface CharacterHandle {
   /** 캐릭터를 stance 에 세우고, walking 이면 걷기를, 아니면 서 있기를 보여 줍니다. */
   readonly pose: (stance: Stance, walking: boolean) => void;
+  /** 캐릭터를 opacity 로 보여 줍니다. 0 이면 보이지 않고 1 이면 또렷합니다. */
+  readonly setOpacity: (opacity: number) => void;
 }
 
 export interface CharacterProps {
@@ -43,6 +46,7 @@ interface Rig {
   readonly mixer: AnimationMixer;
   readonly idle: AnimationAction;
   readonly walk: AnimationAction;
+  readonly materials: readonly Material[];
   walking: boolean;
 }
 
@@ -67,6 +71,9 @@ export function Character({ ref }: CharacterProps) {
     return () => {
       group.remove(built.model);
       built.mixer.stopAllAction();
+      built.materials.forEach((material) => {
+        material.dispose();
+      });
       rig.current = null;
     };
   }, [gltf]);
@@ -80,6 +87,11 @@ export function Character({ ref }: CharacterProps) {
 
         if (rig.current) {
           rig.current.walking = walking;
+        }
+      },
+      setOpacity: (opacity) => {
+        if (rig.current) {
+          fade(rig.current, opacity);
         }
       },
     }),
@@ -122,13 +134,48 @@ function rigOf(gltf: GLTF): Rig {
 
   model.scale.setScalar(scale);
   model.position.y = -box.min.y * scale;
+
+  const materials: Material[] = [];
+
   model.traverse((object) => {
-    if (object instanceof Mesh) {
+    if (isMesh(object)) {
       object.castShadow = true;
+      materials.push(...ownMaterials(object));
     }
   });
 
-  return { model, mixer, idle, walk, walking: false };
+  return { model, mixer, idle, walk, materials, walking: false };
+}
+
+function isMesh(object: Object3D): object is Mesh {
+  return object instanceof Mesh;
+}
+
+// 복제한 모델은 머티리얼을 원본과 함께 쓰므로, 같은 모델로 세운 다른 캐릭터까지 흐려지지 않게 캐릭터마다 복제합니다.
+function ownMaterials(mesh: Mesh): Material[] {
+  if (Array.isArray(mesh.material)) {
+    mesh.material = mesh.material.map((material) => material.clone());
+
+    return mesh.material;
+  }
+
+  mesh.material = mesh.material.clone();
+
+  return [mesh.material];
+}
+
+function fade(rig: Rig, opacity: number): void {
+  // 또렷할 때는 투명하게 그리지 않아서, 평소에는 다른 물체와 그리는 순서가 바뀌지 않습니다.
+  const transparent = opacity < 1;
+
+  for (const material of rig.materials) {
+    if (material.transparent !== transparent) {
+      material.transparent = transparent;
+      material.needsUpdate = true;
+    }
+
+    material.opacity = opacity;
+  }
 }
 
 function clipNamed(

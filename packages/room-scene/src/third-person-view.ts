@@ -92,3 +92,23 @@ function reach(target: Vector3, back: Vector3): number {
 
   return distance;
 }
+
+/**
+ * 캐릭터가 at 에 있을 때 view 의 카메라로 볼 캐릭터의 불투명도입니다. 0 이면 보이지 않고 1 이면 또렷합니다.
+ * 벽 앞까지 당긴 카메라가 캐릭터 몸 안에 들어가 화면을 가리지 않도록, 카메라가 가까울수록 흐리게 합니다.
+ */
+export function characterOpacity(view: CameraView, at: FloorPoint): number {
+  const [x, y, z] = view.position;
+  const distance = Math.hypot(
+    x - at.x,
+    y - CHARACTER_HEIGHT * THIRD_PERSON.lookHeight,
+    z - at.z,
+  );
+
+  return MathUtils.clamp(
+    (distance - THIRD_PERSON.hideWithin) /
+      (THIRD_PERSON.fadeWithin - THIRD_PERSON.hideWithin),
+    0,
+    1,
+  );
+}

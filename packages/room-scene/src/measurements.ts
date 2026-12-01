@@ -30,6 +30,7 @@ export const LONGEST_FRAME = 0.1;
  * - turnPerPixel 은 오른쪽 버튼으로 끌거나 마우스 잠금 중에 마우스를 1px 움직일 때 도는 각도입니다.
  * - followTime 은 보는 점이 캐릭터를 늦게 따라가는 정도로, 남은 거리가 1/e 로 줄어드는 시간(초)입니다.
  * - wallGap 은 카메라가 뒤쪽 벽 밖으로 나가지 않도록 당길 때 벽과 남겨 두는 거리(미터)입니다.
+ * - 카메라가 캐릭터의 보는 점에서 fadeWithin 미터 안으로 들어오면 캐릭터가 흐려지기 시작하고, hideWithin 미터 안에서는 보이지 않습니다.
  */
 export const THIRD_PERSON = {
   distance: 2.6,
@@ -41,4 +42,6 @@ export const THIRD_PERSON = {
   turnPerPixel: 0.3,
   followTime: 0.12,
   wallGap: 0.12,
+  fadeWithin: 1,
+  hideWithin: 0.5,
 } as const;
