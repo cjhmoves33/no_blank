@@ -38,12 +38,12 @@ no_blank는 3D 그래픽과 음악·효과음을 쓸 데스크톱 웹 사이드 
 // 하지 않습니다: 파서 하나를 위해 범용 검증 도구를 새로 만듭니다.
 export function createParser(schema: ParserSchema) { ... }
 
-// 합니다: 새 파서가 home.ts에 이미 있는 parsePoint를 그대로 씁니다.
-function parseSwing(input: unknown): BallMotion["swing"] {
+// 합니다: 새 파서가 home.ts에 이미 있는 parseFloorPoint를 그대로 씁니다.
+function parseAtAndFacing(input: unknown): { at: FloorPoint; facing: Facing } {
   ...
   return {
-    fromPivot: parsePoint(input.fromPivot),
-    velocity: parsePoint(input.velocity),
+    at: parseFloorPoint(input.at),
+    facing: parseFinite(input.facing),
   };
 }
 ```
@@ -58,7 +58,7 @@ function parseSwing(input: unknown): BallMotion["swing"] {
 expect(parseServerMessageSpy).toHaveBeenCalledTimes(1);
 
 // 합니다: 사용하는 쪽이 받는 결과를 검증합니다.
-expect(received).toEqual([{ kind: "visitorArrived", color: "blue" }]);
+expect(received).toEqual([{ kind: "visitorLeft", id: 3 }]);
 ```
 
 ## 그 밖의 약속

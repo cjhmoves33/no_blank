@@ -1,90 +1,89 @@
-import type {
-  BallMotion as SimulatedBall,
-  Blow as SimulatedBlow,
-} from "@no-blank/ball-motion";
-import type { Vector3 } from "three";
-
-/** x, y, z 세 축의 값입니다. 위치는 미터, 속도는 초당 미터입니다. */
-export interface Point {
+/** 방 바닥 위의 점입니다. 미터이며, 원점은 뒤쪽 두 벽이 만나는 모서리입니다. */
+export interface FloorPoint {
   readonly x: number;
-  readonly y: number;
   readonly z: number;
 }
 
-type OnWire<T> = T extends Vector3
-  ? Point
-  : T extends object
-    ? { readonly [K in keyof T]: OnWire<T[K]> }
-    : T;
+/** 캐릭터가 바라보는 방향입니다. y축 회전 라디안이며, 0이면 +z 를 보고 커질수록 +x 쪽으로 돕니다(three 의 rotation.y 와 같습니다). */
+export type Facing = number;
 
-export type Blow = OnWire<SimulatedBlow>;
+/** 입장할 때마다 서버가 새로 주는 번호입니다. 나갔다가 다시 입장하면 새 번호를 받습니다. */
+export type VisitorId = number;
 
-export type BallMotion = OnWire<SimulatedBall>;
+/** 한 홈에 함께 입장해 있을 수 있는 사람 수입니다. 계정이 생기기 전인 지금은 주인도 이 자리 하나를 씁니다. */
+export const VISITOR_SEATS = 4;
 
-export type GloveColor = "red" | "blue" | "yellow" | "green";
+export interface Visitor {
+  readonly id: VisitorId;
+  readonly name: string;
+  readonly at: FloorPoint;
+  readonly facing: Facing;
+  readonly away: boolean;
+}
 
 export type ClientMessage =
-  | { readonly kind: "gloveMoved"; readonly at: Point }
+  | {
+      readonly kind: "enter";
+      readonly name: string;
+      /** 웹이 시작 칸에서 정한, 캐릭터가 나타날 위치입니다. */
+      readonly at: FloorPoint;
+      readonly facing: Facing;
+    }
+  | { readonly kind: "leave" }
+  | {
+      readonly kind: "moved";
+      readonly at: FloorPoint;
+      readonly facing: Facing;
+    }
   | { readonly kind: "wentAway" }
-  | { readonly kind: "cameBack" }
-  | { readonly kind: "struck"; readonly blow: Blow };
+  | { readonly kind: "cameBack" };
 
 export type ServerMessage =
   | {
       readonly kind: "welcome";
-      readonly you:
-        | { readonly as: "visitor"; readonly color: GloveColor }
-        | { readonly as: "spectator" };
-      readonly visitors: readonly {
-        readonly color: GloveColor;
-        /** 아직 움직이지 않았거나 다른 탭에 가 있으면 null 입니다. */
-        readonly glove: Point | null;
-      }[];
-      readonly ball: BallMotion;
+      /** 연결한 사람은 모두 관중으로 시작하므로, 지금 홈 안에 있는 사람들만 담습니다. */
+      readonly visitors: readonly Visitor[];
     }
-  | { readonly kind: "promoted"; readonly color: GloveColor }
-  | { readonly kind: "visitorArrived"; readonly color: GloveColor }
-  | { readonly kind: "visitorLeft"; readonly color: GloveColor }
+  | { readonly kind: "entered"; readonly id: VisitorId }
+  | { readonly kind: "entryRefused" }
   | {
-      readonly kind: "gloveMoved";
-      readonly color: GloveColor;
-      /** 그 방문자가 다른 탭으로 가면 null 입니다. */
-      readonly at: Point | null;
+      readonly kind: "visitorArrived";
+      readonly id: VisitorId;
+      readonly name: string;
+      readonly at: FloorPoint;
+      readonly facing: Facing;
     }
+  | { readonly kind: "visitorLeft"; readonly id: VisitorId }
   | {
-      readonly kind: "struck";
-      readonly color: GloveColor;
-      readonly blow: Blow;
+      readonly kind: "moved";
+      readonly id: VisitorId;
+      readonly at: FloorPoint;
+      readonly facing: Facing;
     }
-  | { readonly kind: "ball"; readonly ball: BallMotion };
+  | { readonly kind: "wentAway"; readonly id: VisitorId }
+  | { readonly kind: "cameBack"; readonly id: VisitorId };
 
 /** 네트워크로 받은 값을 ClientMessage 로 검증합니다. 수는 유한해야 하고, 알 수 없는 필드는 버립니다. */
 export function parseClientMessage(input: unknown): ClientMessage {
-  if (typeof input === "object" && input !== null && "kind" in input) {
-    switch (input.kind) {
-      case "wentAway":
-        return { kind: "wentAway" };
-      case "cameBack":
-        return { kind: "cameBack" };
-      case "gloveMoved":
-        if ("at" in input) {
-          return { kind: "gloveMoved", at: parsePoint(input.at) };
-        }
-
-        break;
-      case "struck":
-        if ("blow" in input) {
-          return { kind: "struck", blow: parseBlow(input.blow) };
-        }
-
-        break;
-    }
+  switch (kindOf(input)) {
+    case "enter":
+      return {
+        kind: "enter",
+        name: parseNameOf(input),
+        ...parseAtAndFacing(input),
+      };
+    case "leave":
+      return { kind: "leave" };
+    case "moved":
+      return { kind: "moved", ...parseAtAndFacing(input) };
+    case "wentAway":
+      return { kind: "wentAway" };
+    case "cameBack":
+      return { kind: "cameBack" };
   }
 
   throw invalid("a ClientMessage");
 }
-
-type Welcome = Extract<ServerMessage, { kind: "welcome" }>;
 
 /** 서버가 보낸 값을 ServerMessage 로 검증합니다. 수는 유한해야 하고, 알 수 없는 필드는 버립니다. */
 export function parseServerMessage(input: unknown): ServerMessage {
@@ -93,19 +92,47 @@ export function parseServerMessage(input: unknown): ServerMessage {
   switch (kind) {
     case "welcome":
       return parseWelcome(input);
-    case "promoted":
-    case "visitorArrived":
+    case "entered":
     case "visitorLeft":
-      return { kind, color: parseColorOf(input) };
-    case "gloveMoved":
-      return parseGloveMoved(input);
-    case "struck":
-      return parseStruck(input);
-    case "ball":
-      return parseBallMessage(input);
+    case "wentAway":
+    case "cameBack":
+      return { kind, id: parseIdOf(input) };
+    case "entryRefused":
+      return { kind };
+    case "visitorArrived":
+      return { kind, ...parseArrival(input) };
+    case "moved":
+      return { kind, id: parseIdOf(input), ...parseAtAndFacing(input) };
   }
 
   throw invalid("a ServerMessage");
+}
+
+const LONGEST_NAME = 12;
+
+const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
+// 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.
+const VISIBLE =
+  /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
+
+/**
+ * 입장할 때 적은 이름을 앞뒤 공백을 지우고 NFC 로 맞춰 돌려줍니다. 코드 포인트로 12자 이하여야 하고,
+ * 눈에 보이는 글자가 하나 이상 있어야 하며, 줄바꿈이나 폭 없는 공백 같은 보이지 않는 문자는 거부합니다.
+ */
+export function parseName(input: unknown): string {
+  if (typeof input === "string") {
+    const name = input.normalize("NFC").trim();
+
+    if (
+      [...name].length <= LONGEST_NAME &&
+      VISIBLE.test(name) &&
+      !INVISIBLE.test(name)
+    ) {
+      return name;
+    }
+  }
+
+  throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
 }
 
 function kindOf(input: unknown): unknown {
@@ -114,209 +141,83 @@ function kindOf(input: unknown): unknown {
     : undefined;
 }
 
-function parseWelcome(input: unknown): Welcome {
+function parseWelcome(input: unknown): ServerMessage {
   if (
     typeof input === "object" &&
     input !== null &&
-    "you" in input &&
     "visitors" in input &&
-    Array.isArray(input.visitors) &&
-    "ball" in input
+    Array.isArray(input.visitors)
   ) {
-    return {
-      kind: "welcome",
-      you: parseYou(input.you),
-      visitors: input.visitors.map(parseVisitor),
-      ball: parseBall(input.ball),
-    };
+    return { kind: "welcome", visitors: input.visitors.map(parseVisitor) };
   }
 
   throw invalid("a welcome");
 }
 
-function parseYou(input: unknown): Welcome["you"] {
-  if (typeof input === "object" && input !== null && "as" in input) {
-    if (input.as === "spectator") {
-      return { as: "spectator" };
-    }
-
-    if (input.as === "visitor") {
-      return { as: "visitor", color: parseColorOf(input) };
-    }
-  }
-
-  throw invalid("a visitor or a spectator");
-}
-
-function parseVisitor(input: unknown): Welcome["visitors"][number] {
-  if (typeof input === "object" && input !== null && "glove" in input) {
-    return { color: parseColorOf(input), glove: parsePointOrNull(input.glove) };
-  }
-
-  throw invalid("{ color, glove }");
-}
-
-function parseGloveMoved(input: unknown): ServerMessage {
-  if (typeof input === "object" && input !== null && "at" in input) {
-    return {
-      kind: "gloveMoved",
-      color: parseColorOf(input),
-      at: parsePointOrNull(input.at),
-    };
-  }
-
-  throw invalid("a gloveMoved");
-}
-
-function parseStruck(input: unknown): ServerMessage {
-  if (typeof input === "object" && input !== null && "blow" in input) {
-    return {
-      kind: "struck",
-      color: parseColorOf(input),
-      blow: parseBlow(input.blow),
-    };
-  }
-
-  throw invalid("a struck");
-}
-
-function parseBallMessage(input: unknown): ServerMessage {
-  if (typeof input === "object" && input !== null && "ball" in input) {
-    return { kind: "ball", ball: parseBall(input.ball) };
-  }
-
-  throw invalid("a ball");
-}
-
-function parseColorOf(input: unknown): GloveColor {
-  if (typeof input === "object" && input !== null && "color" in input) {
-    switch (input.color) {
-      case "red":
-      case "blue":
-      case "yellow":
-      case "green":
-        return input.color;
-    }
-  }
-
-  throw invalid("a glove color");
-}
-
-function parseBall(input: unknown): BallMotion {
+function parseVisitor(input: unknown): Visitor {
   if (
     typeof input === "object" &&
     input !== null &&
-    "swing" in input &&
-    "twist" in input &&
-    "lean" in input &&
-    "hitStopLeft" in input &&
-    "unsimulatedSeconds" in input
+    "away" in input &&
+    typeof input.away === "boolean"
   ) {
-    return {
-      swing: parseSwing(input.swing),
-      twist: parseSpring(input.twist),
-      lean: parseLean(input.lean),
-      hitStopLeft: parseFinite(input.hitStopLeft),
-      unsimulatedSeconds: parseFinite(input.unsimulatedSeconds),
-    };
+    return { ...parseArrival(input), away: input.away };
   }
 
-  throw invalid("a BallMotion");
+  throw invalid("{ id, name, at, facing, away }");
 }
 
-function parseSwing(input: unknown): BallMotion["swing"] {
+function parseArrival(input: unknown): Omit<Visitor, "away"> {
+  return {
+    id: parseIdOf(input),
+    name: parseNameOf(input),
+    ...parseAtAndFacing(input),
+  };
+}
+
+function parseNameOf(input: unknown): string {
+  if (typeof input === "object" && input !== null && "name" in input) {
+    return parseName(input.name);
+  }
+
+  throw invalid("a name");
+}
+
+function parseAtAndFacing(input: unknown): {
+  readonly at: FloorPoint;
+  readonly facing: Facing;
+} {
   if (
     typeof input === "object" &&
     input !== null &&
-    "fromPivot" in input &&
-    "velocity" in input
+    "at" in input &&
+    "facing" in input
   ) {
-    return {
-      fromPivot: parsePoint(input.fromPivot),
-      velocity: parsePoint(input.velocity),
-    };
+    return { at: parseFloorPoint(input.at), facing: parseFinite(input.facing) };
   }
 
-  throw invalid("{ fromPivot, velocity }");
+  throw invalid("{ at, facing }");
 }
 
-function parseLean(input: unknown): BallMotion["lean"] {
-  if (
-    typeof input === "object" &&
-    input !== null &&
-    "aboutX" in input &&
-    "aboutZ" in input
-  ) {
-    return {
-      aboutX: parseSpring(input.aboutX),
-      aboutZ: parseSpring(input.aboutZ),
-    };
+function parseIdOf(input: unknown): VisitorId {
+  if (typeof input === "object" && input !== null && "id" in input) {
+    return parseFinite(input.id);
   }
 
-  throw invalid("{ aboutX, aboutZ }");
+  throw invalid("an id");
 }
 
-function parseSpring(input: unknown): BallMotion["twist"] {
-  if (
-    typeof input === "object" &&
-    input !== null &&
-    "angle" in input &&
-    "rate" in input
-  ) {
-    return { angle: parseFinite(input.angle), rate: parseFinite(input.rate) };
-  }
-
-  throw invalid("{ angle, rate }");
-}
-
-function parseBlow(input: unknown): Blow {
-  if (
-    typeof input === "object" &&
-    input !== null &&
-    "kind" in input &&
-    "hitFromCenter" in input &&
-    "fist" in input
-  ) {
-    const hitFromCenter = parsePoint(input.hitFromCenter);
-    const fist = parsePoint(input.fist);
-
-    if (input.kind === "jab") {
-      return { kind: "jab", hitFromCenter, fist };
-    }
-
-    if (input.kind === "swipe" && "speed" in input) {
-      return {
-        kind: "swipe",
-        hitFromCenter,
-        fist,
-        speed: parseFinite(input.speed),
-      };
-    }
-  }
-
-  throw invalid("a jab or a swipe");
-}
-
-function parsePoint(input: unknown): Point {
+function parseFloorPoint(input: unknown): FloorPoint {
   if (
     typeof input === "object" &&
     input !== null &&
     "x" in input &&
-    "y" in input &&
     "z" in input
   ) {
-    return {
-      x: parseFinite(input.x),
-      y: parseFinite(input.y),
-      z: parseFinite(input.z),
-    };
+    return { x: parseFinite(input.x), z: parseFinite(input.z) };
   }
 
-  throw invalid("{ x, y, z }");
-}
-
-function parsePointOrNull(input: unknown): Point | null {
-  return input === null ? null : parsePoint(input);
+  throw invalid("{ x, z }");
 }
 
 function parseFinite(input: unknown): number {

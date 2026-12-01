@@ -1,10 +1,3 @@
-import {
-  advanceBall,
-  type Blow,
-  restingBall,
-  strikeBall,
-} from "@no-blank/ball-motion";
-import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -22,280 +15,473 @@ const fourth = "fourth";
 const fifth = "fifth";
 const sixth = "sixth";
 
-const JAB: Blow = {
-  kind: "jab",
-  hitFromCenter: new Vector3(0, 0, 0.3),
-  fist: new Vector3(0, 0, -1),
-};
+const AT = { x: 2.25, z: 4.75 };
+const FACING = -2.4;
 
-const GLOVE = { x: 0.2, y: 1.6, z: 0.5 };
-const ELSEWHERE = { x: -0.4, y: 1.2, z: 0.3 };
+function connect(connection: ConnectionId): HomeEvent {
+  return { kind: "connected", connection };
+}
+
+function enter(connection: ConnectionId, name: string): HomeEvent {
+  return { kind: "enter", connection, name, at: AT, facing: FACING };
+}
+
+function idOf(
+  deliveries: ReturnType<typeof step>["deliveries"],
+  connection: ConnectionId,
+) {
+  const entered = inbox(deliveries, connection).find(
+    (message) => message.kind === "entered",
+  );
+
+  if (entered === undefined) {
+    throw new Error(`${connection} 는 입장하지 못했습니다`);
+  }
+
+  return entered.id;
+}
 
 function inbox(
   deliveries: ReturnType<typeof step>["deliveries"],
-  id: ConnectionId,
+  connection: ConnectionId,
 ) {
-  return deliveries.filter(({ to }) => to === id).map(({ message }) => message);
+  return deliveries
+    .filter(({ to }) => to === connection)
+    .map(({ message }) => message);
 }
 
-function arrive(home: Home, id: ConnectionId) {
-  const stepped = step(home, { kind: "arrived", id });
-  const welcome = inbox(stepped.deliveries, id).find(
-    (message) => message.kind === "welcome",
-  );
+/** home 에서 events 를 차례로 일으킨 뒤의 홈과, 마지막 사건이 보낸 메시지들입니다. */
+function play(events: readonly HomeEvent[], home: Home = emptyHome()) {
+  let stepped: ReturnType<typeof step> = { home, deliveries: [] };
 
-  return {
-    ...stepped,
-    welcome,
-    color: welcome?.you.as === "visitor" ? welcome.you.color : undefined,
-  };
-}
-
-/** 빈 홈에 ids 가 차례로 들어온 홈과, 방문자가 된 사람의 글러브 색입니다. */
-function homeWith(...ids: ConnectionId[]) {
-  let home = emptyHome();
-  const colors = new Map<ConnectionId, string>();
-
-  for (const id of ids) {
-    const arrived = arrive(home, id);
-
-    home = arrived.home;
-
-    if (arrived.color !== undefined) {
-      colors.set(id, arrived.color);
-    }
+  for (const event of events) {
+    stepped = step(stepped.home, event);
   }
 
-  return { home, colors };
+  return stepped;
 }
 
-describe("들어오기", () => {
-  it("네 명까지는 서로 다른 색의 글러브를 받은 방문자가 되고, 다섯째는 아무에게도 보이지 않는 관중이 된다", () => {
-    const { home, colors } = homeWith(first, second, third, fourth);
+describe("연결", () => {
+  it("연결한 사람은 관중으로 시작해, 아무도 없는 홈의 welcome 을 받는다", () => {
+    const { deliveries } = play([{ kind: "connected", connection: first }]);
 
-    expect(new Set(colors.values()).size).toBe(4);
-    expect(step(home, { kind: "arrived", id: fifth }).deliveries).toEqual([
+    expect(inbox(deliveries, first)).toEqual([
+      { kind: "welcome", visitors: [] },
+    ]);
+    expect(inbox(deliveries, second)).toEqual([]);
+  });
+});
+
+describe("입장", () => {
+  it("입장한 사람은 번호를 받고, 다른 모두는 그 사람이 어디에서 어느 쪽을 보고 나타났는지 듣는다", () => {
+    const { deliveries } = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(deliveries, first);
+
+    expect(inbox(deliveries, first)).toEqual([{ kind: "entered", id }]);
+
+    for (const other of [second, third]) {
+      expect(inbox(deliveries, other)).toEqual([
+        { kind: "visitorArrived", id, name: "민수", at: AT, facing: FACING },
+      ]);
+    }
+  });
+
+  it("나중에 연결한 사람의 welcome 에는 안에 있는 사람들이 들어 있다", () => {
+    const firstIn = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const bothIn = play([enter(second, "지우")], firstIn.home);
+    const { deliveries } = play([connect(third)], bothIn.home);
+
+    expect(inbox(deliveries, third)).toEqual([
       {
-        to: fifth,
-        message: {
-          kind: "welcome",
-          you: { as: "spectator" },
-          visitors: [first, second, third, fourth].map((id) => ({
-            color: colors.get(id),
-            glove: null,
-          })),
-          ball: restingBall(),
-        },
+        kind: "welcome",
+        visitors: [
+          {
+            id: idOf(firstIn.deliveries, first),
+            name: "민수",
+            at: AT,
+            facing: FACING,
+            away: false,
+          },
+          {
+            id: idOf(bothIn.deliveries, second),
+            name: "지우",
+            at: AT,
+            facing: FACING,
+            away: false,
+          },
+        ],
       },
     ]);
   });
 
-  it("새 방문자는 먼저 온 방문자의 글러브를 받고, 먼저 온 방문자는 새 색을 알게 된다", () => {
-    const { home, colors } = homeWith(first);
-    const moved = step(home, { kind: "gloveMoved", id: first, at: GLOVE });
-    const { deliveries, welcome, color } = arrive(moved.home, second);
-
-    expect(welcome).toEqual({
-      kind: "welcome",
-      you: { as: "visitor", color },
-      visitors: [{ color: colors.get(first), glove: GLOVE }],
-      ball: restingBall(),
-    });
-    expect(inbox(deliveries, first)).toEqual([
-      { kind: "visitorArrived", color },
+  it("같은 이름으로 입장한 두 사람은 서로 다른 번호를 받는다", () => {
+    const firstEntered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
     ]);
+    const secondEntered = play([enter(second, "민수")], firstEntered.home);
+
+    expect(idOf(secondEntered.deliveries, second)).not.toBe(
+      idOf(firstEntered.deliveries, first),
+    );
   });
 
-  it("나간 방문자의 색은 다음에 들어온 방문자가 받는다", () => {
-    const { home, colors } = homeWith(first, second, third, fourth);
-    const left = step(home, { kind: "left", id: second });
+  it("네 자리가 모두 차 있으면 입장하려는 사람만 거절을 듣고 관중으로 남는다", () => {
+    const full = play(
+      [first, second, third, fourth, fifth, sixth]
+        .map(connect)
+        .concat([
+          enter(first, "민수"),
+          enter(second, "지우"),
+          enter(third, "서연"),
+          enter(fourth, "하준"),
+        ]),
+    );
+    const refused = play([enter(fifth, "도윤")], full.home);
 
-    expect(arrive(left.home, fifth).color).toBe(colors.get(second));
+    expect(refused.deliveries).toEqual([
+      { to: fifth, message: { kind: "entryRefused" } },
+    ]);
+    expect(refused.home).toEqual(full.home);
+  });
+});
+
+describe("위치", () => {
+  const ELSEWHERE = { x: 3.1, z: 2.05 };
+
+  it("입장한 사람이 움직이면 그 사람을 뺀 모두가 새 위치와 방향을 듣는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(entered.deliveries, first);
+    const { deliveries } = play(
+      [{ kind: "moved", connection: first, at: ELSEWHERE, facing: 1.2 }],
+      entered.home,
+    );
+
+    expect(inbox(deliveries, first)).toEqual([]);
+
+    for (const other of [second, third]) {
+      expect(inbox(deliveries, other)).toEqual([
+        { kind: "moved", id, at: ELSEWHERE, facing: 1.2 },
+      ]);
+    }
+  });
+
+  it("나중에 연결한 사람은 welcome 에서 마지막으로 움직인 위치와 방향을 받는다", () => {
+    const entered = play([connect(first), enter(first, "민수")]);
+    const { deliveries } = play(
+      [
+        { kind: "moved", connection: first, at: ELSEWHERE, facing: 1.2 },
+        connect(second),
+      ],
+      entered.home,
+    );
+
+    expect(inbox(deliveries, second)).toEqual([
+      {
+        kind: "welcome",
+        visitors: [
+          {
+            id: idOf(entered.deliveries, first),
+            name: "민수",
+            at: ELSEWHERE,
+            facing: 1.2,
+            away: false,
+          },
+        ],
+      },
+    ]);
   });
 });
 
 describe("나가기", () => {
-  it("방문자가 나가면 남은 모두가 알게 되고, 맨 앞 관중이 그 색의 방문자가 된다", () => {
-    const { home, colors } = homeWith(
-      first,
-      second,
-      third,
-      fourth,
-      fifth,
-      sixth,
-    );
-    const color = colors.get(second);
-    const { deliveries } = step(home, { kind: "left", id: second });
-
-    expect(inbox(deliveries, second)).toEqual([]);
-    expect(inbox(deliveries, fifth)).toEqual([
-      { kind: "visitorLeft", color },
-      { kind: "promoted", color },
+  it("나가기를 누른 사람의 캐릭터는 사라지고, 그 사람을 포함한 모두가 듣는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      enter(first, "민수"),
     ]);
+    const id = idOf(entered.deliveries, first);
+    const left = play([{ kind: "leave", connection: first }], entered.home);
 
-    for (const id of [first, third, fourth, sixth]) {
-      expect(inbox(deliveries, id)).toEqual([
-        { kind: "visitorLeft", color },
-        { kind: "visitorArrived", color },
+    for (const everyone of [first, second, third]) {
+      expect(inbox(left.deliveries, everyone)).toEqual([
+        { kind: "visitorLeft", id },
       ]);
     }
+
+    expect(
+      inbox(play([connect(fourth)], left.home).deliveries, fourth),
+    ).toEqual([{ kind: "welcome", visitors: [] }]);
   });
 
-  it("관중이 나가면 아무에게도 알리지 않고 줄에서만 빠진다", () => {
-    const { home, colors } = homeWith(
-      first,
-      second,
-      third,
-      fourth,
-      fifth,
-      sixth,
+  it("나간 사람은 관중으로 남아 다른 사람의 움직임을 듣고, 다시 입장하면 새 번호를 받는다", () => {
+    const firstIn = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const bothIn = play([enter(second, "지우")], firstIn.home);
+    const left = play([{ kind: "leave", connection: first }], bothIn.home);
+    const moved = play(
+      [{ kind: "moved", connection: second, at: AT, facing: 0 }],
+      left.home,
     );
-    const left = step(home, { kind: "left", id: fifth });
-    const { deliveries } = step(left.home, { kind: "left", id: first });
+    const reentered = play([enter(first, "민수")], left.home);
 
-    expect(left.deliveries).toEqual([]);
-    expect(inbox(deliveries, fifth)).toEqual([]);
-    expect(inbox(deliveries, sixth)).toContainEqual({
-      kind: "promoted",
-      color: colors.get(first),
-    });
+    expect(inbox(moved.deliveries, first)).toEqual([
+      { kind: "moved", id: idOf(bothIn.deliveries, second), at: AT, facing: 0 },
+    ]);
+    expect(idOf(reentered.deliveries, first)).not.toBe(
+      idOf(firstIn.deliveries, first),
+    );
   });
 
-  it("홈에 없는 연결이 나가면 아무 일도 없다", () => {
-    const { home } = homeWith(first);
-    const left = step(home, { kind: "left", id: second });
+  it("꽉 찬 홈에서 한 사람이 나가면 그 자리에 다른 사람이 입장할 수 있다", () => {
+    const full = play(
+      [first, second, third, fourth, fifth]
+        .map(connect)
+        .concat([
+          enter(first, "민수"),
+          enter(second, "지우"),
+          enter(third, "서연"),
+          enter(fourth, "하준"),
+          { kind: "leave", connection: second },
+        ]),
+    );
+    const { deliveries } = play([enter(fifth, "도윤")], full.home);
 
-    expect(left.deliveries).toEqual([]);
-    expect(left.home).toEqual(home);
+    expect(inbox(deliveries, fifth).map(({ kind }) => kind)).toEqual([
+      "entered",
+    ]);
+  });
+});
+
+describe("연결 끊김", () => {
+  it("입장한 사람의 연결이 끊기면 남은 모두가 그 사람이 나갔다고 듣고, 자리가 빈다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(entered.deliveries, first);
+    const gone = play(
+      [{ kind: "disconnected", connection: first }],
+      entered.home,
+    );
+
+    expect(gone.deliveries).toEqual([
+      { to: second, message: { kind: "visitorLeft", id } },
+      { to: third, message: { kind: "visitorLeft", id } },
+    ]);
+    expect(
+      inbox(play([connect(fourth)], gone.home).deliveries, fourth),
+    ).toEqual([{ kind: "welcome", visitors: [] }]);
   });
 
-  it("모두 나가면 레킹볼은 처음 상태로 돌아간다", () => {
-    const { home } = homeWith(first, second);
-    const events: HomeEvent[] = [
-      { kind: "struck", id: first, blow: JAB },
-      { kind: "ticked", seconds: 0.3 },
-      { kind: "left", id: first },
-      { kind: "left", id: second },
-    ];
-    const empty = events.reduce(
-      (current, event) => step(current, event).home,
+  it("관중의 연결이 끊기면 아무에게도 알리지 않고, 그 뒤의 소식도 보내지 않는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const gone = play(
+      [{ kind: "disconnected", connection: second }],
+      entered.home,
+    );
+    const moved = play(
+      [{ kind: "moved", connection: first, at: AT, facing: 0 }],
+      gone.home,
+    );
+
+    expect(gone.deliveries).toEqual([]);
+    expect(moved.deliveries).toEqual([]);
+  });
+});
+
+describe("자리 비움", () => {
+  it("자리를 비우거나 돌아오면 그 사람을 뺀 모두가 듣는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(entered.deliveries, first);
+    const away = play(
+      [{ kind: "wentAway", connection: first, now: 0 }],
+      entered.home,
+    );
+    const back = play([{ kind: "cameBack", connection: first }], away.home);
+
+    expect(away.deliveries).toEqual([
+      { to: second, message: { kind: "wentAway", id } },
+      { to: third, message: { kind: "wentAway", id } },
+    ]);
+    expect(back.deliveries).toEqual([
+      { to: second, message: { kind: "cameBack", id } },
+      { to: third, message: { kind: "cameBack", id } },
+    ]);
+  });
+
+  it("나중에 연결한 사람은 welcome 에서 누가 자리를 비웠는지 안다", () => {
+    const { deliveries } = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+      enter(second, "지우"),
+      { kind: "wentAway", connection: second, now: 0 },
+      connect(third),
+    ]);
+
+    expect(inbox(deliveries, third)).toEqual([
+      {
+        kind: "welcome",
+        visitors: [
+          expect.objectContaining({ name: "민수", away: false }),
+          expect.objectContaining({ name: "지우", away: true }),
+        ],
+      },
+    ]);
+  });
+});
+
+describe("자리 비움 10분", () => {
+  const MINUTE = 60_000;
+
+  function awayFrom(now: number) {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+
+    return {
+      id: idOf(entered.deliveries, first),
+      home: play([{ kind: "wentAway", connection: first, now }], entered.home)
+        .home,
+    };
+  }
+
+  it("자리를 비운 지 10분이 지나면 저절로 나가고, 그 사람을 포함한 모두가 듣는다", () => {
+    const { id, home } = awayFrom(5_000);
+    const { deliveries } = play(
+      [{ kind: "ticked", now: 5_000 + 10 * MINUTE }],
       home,
     );
 
-    expect(arrive(empty, third).welcome?.ball).toEqual(restingBall());
-  });
-});
-
-describe("레킹볼", () => {
-  it("방문자의 타격은 레킹볼을 움직이고, 친 방문자를 뺀 모두에게 전해진다", () => {
-    const { home, colors } = homeWith(first, second, third, fourth, fifth);
-    const struck = step(home, { kind: "struck", id: first, blow: JAB });
-
-    expect(inbox(struck.deliveries, first)).toEqual([]);
-
-    for (const id of [second, third, fourth, fifth]) {
-      expect(inbox(struck.deliveries, id)).toEqual([
-        { kind: "struck", color: colors.get(first), blow: JAB },
-      ]);
-    }
-
-    expect(arrive(struck.home, sixth).welcome?.ball).toEqual(
-      strikeBall(restingBall(), JAB).motion,
-    );
+    expect(deliveries).toEqual([
+      { to: first, message: { kind: "visitorLeft", id } },
+      { to: second, message: { kind: "visitorLeft", id } },
+    ]);
   });
 
-  it("시간이 흐를 때마다 홈에 있는 모두가 이어서 움직인 레킹볼을 받는다", () => {
-    const { home } = homeWith(first, second, third, fourth, fifth);
-    const struck = step(home, { kind: "struck", id: first, blow: JAB });
-    const once = step(struck.home, { kind: "ticked", seconds: 0.25 });
-    const { deliveries } = step(once.home, { kind: "ticked", seconds: 0.25 });
-    const ball = advanceBall(
-      advanceBall(strikeBall(restingBall(), JAB).motion, 0.25).motion,
-      0.25,
-    ).motion;
-
-    for (const id of [first, second, third, fourth, fifth]) {
-      expect(inbox(deliveries, id)).toEqual([{ kind: "ball", ball }]);
-    }
-  });
-
-  it("아무도 없는 홈은 시간이 흘러도 아무에게도 보내지 않고, 레킹볼도 처음 상태 그대로다", () => {
-    const ticked = step(emptyHome(), { kind: "ticked", seconds: 0.001 });
+  it("자리를 비우지 않은 사람은 오래 있어도 나가지 않는다", () => {
+    const entered = play([connect(first), enter(first, "민수")]);
+    const ticked = play([{ kind: "ticked", now: 60 * MINUTE }], entered.home);
 
     expect(ticked.deliveries).toEqual([]);
-    expect(arrive(ticked.home, first).welcome?.ball).toEqual(restingBall());
+    expect(ticked.home).toEqual(entered.home);
   });
 
-  it("관중의 타격과 글러브는 아무것도 바꾸지 않고 아무에게도 보내지 않는다", () => {
-    const { home } = homeWith(first, second, third, fourth, fifth);
-    const events: HomeEvent[] = [
-      { kind: "struck", id: fifth, blow: JAB },
-      { kind: "gloveMoved", id: fifth, at: GLOVE },
-      { kind: "wentAway", id: fifth },
-      { kind: "cameBack", id: fifth },
-    ];
+  it("10분이 되기 전에는 그대로 있다", () => {
+    const { home } = awayFrom(5_000);
+    const ticked = play(
+      [{ kind: "ticked", now: 5_000 + 10 * MINUTE - 1 }],
+      home,
+    );
 
-    for (const event of events) {
-      const stepped = step(home, event);
+    expect(ticked.deliveries).toEqual([]);
+    expect(ticked.home).toEqual(home);
+  });
 
-      expect(stepped.deliveries).toEqual([]);
-      expect(stepped.home).toEqual(home);
-    }
+  it("자리를 비운 채로 wentAway 가 다시 와도 처음 자리를 비운 때부터 잰다", () => {
+    const { id, home } = awayFrom(0);
+    const again = play(
+      [{ kind: "wentAway", connection: first, now: 4 * MINUTE }],
+      home,
+    );
+
+    expect(again.deliveries).toEqual([]);
+    expect(
+      play([{ kind: "ticked", now: 10 * MINUTE }], again.home).deliveries,
+    ).toContainEqual({ to: second, message: { kind: "visitorLeft", id } });
+  });
+
+  it("돌아왔다가 다시 자리를 비우면 10분을 처음부터 다시 잰다", () => {
+    const { id, home } = awayFrom(0);
+    const awayAgain = play(
+      [
+        { kind: "cameBack", connection: first },
+        { kind: "wentAway", connection: first, now: 4 * MINUTE },
+      ],
+      home,
+    ).home;
+
+    expect(
+      play([{ kind: "ticked", now: 10 * MINUTE }], awayAgain).deliveries,
+    ).toEqual([]);
+    expect(
+      play([{ kind: "ticked", now: 14 * MINUTE }], awayAgain).deliveries,
+    ).toContainEqual({ to: second, message: { kind: "visitorLeft", id } });
   });
 });
 
-describe("글러브", () => {
-  it("글러브 움직임은 움직인 방문자를 뺀 모두에게 전해진다", () => {
-    const { home, colors } = homeWith(first, second, third, fourth, fifth);
-    const { deliveries } = step(home, {
-      kind: "gloveMoved",
-      id: first,
-      at: GLOVE,
-    });
+describe("무시하는 메시지", () => {
+  it.each<[string, HomeEvent]>([
+    ["움직임", { kind: "moved", connection: second, at: AT, facing: 0 }],
+    ["나가기", { kind: "leave", connection: second }],
+    ["자리 비움", { kind: "wentAway", connection: second, now: 0 }],
+    ["돌아옴", { kind: "cameBack", connection: second }],
+  ])("관중이 보낸 %s 은 아무것도 바꾸지 않는다", (_label, event) => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const ignored = play([event], entered.home);
 
-    expect(inbox(deliveries, first)).toEqual([]);
-
-    for (const id of [second, third, fourth, fifth]) {
-      expect(inbox(deliveries, id)).toEqual([
-        { kind: "gloveMoved", color: colors.get(first), at: GLOVE },
-      ]);
-    }
+    expect(ignored.deliveries).toEqual([]);
+    expect(ignored.home).toEqual(entered.home);
   });
 
-  it("다른 탭에 가 있는 방문자의 글러브는 다른 방문자에게도, 나중에 들어온 사람에게도 보이지 않는다", () => {
-    const { home, colors } = homeWith(first, second);
-    const color = colors.get(first);
-    const moved = step(home, { kind: "gloveMoved", id: first, at: GLOVE });
-    const away = step(moved.home, { kind: "wentAway", id: first });
-    const movedWhileAway = step(away.home, {
-      kind: "gloveMoved",
-      id: first,
-      at: ELSEWHERE,
-    });
-
-    expect(inbox(away.deliveries, second)).toEqual([
-      { kind: "gloveMoved", color, at: null },
+  it("이미 입장한 사람이 다시 보낸 enter 는 아무것도 바꾸지 않는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
     ]);
-    expect(movedWhileAway.deliveries).toEqual([]);
-    expect(arrive(movedWhileAway.home, third).welcome?.visitors).toContainEqual(
-      { color, glove: null },
-    );
+    const ignored = play([enter(first, "지우")], entered.home);
+
+    expect(ignored.deliveries).toEqual([]);
+    expect(ignored.home).toEqual(entered.home);
   });
 
-  it("다른 탭에 가 있어도 자리는 그대로라 칠 수 있고, 돌아와 움직이면 다시 보인다", () => {
-    const { home, colors } = homeWith(first, second);
-    const color = colors.get(first);
-    const away = step(home, { kind: "wentAway", id: first });
-    const struck = step(away.home, { kind: "struck", id: first, blow: JAB });
-    const back = step(struck.home, { kind: "cameBack", id: first });
-    const moved = step(back.home, { kind: "gloveMoved", id: first, at: GLOVE });
+  it("자리에 있는 사람의 cameBack 은 아무에게도 보내지 않는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
 
-    expect(inbox(struck.deliveries, second)).toEqual([
-      { kind: "struck", color, blow: JAB },
-    ]);
-    expect(back.deliveries).toEqual([]);
-    expect(inbox(moved.deliveries, second)).toEqual([
-      { kind: "gloveMoved", color, at: GLOVE },
-    ]);
+    expect(
+      play([{ kind: "cameBack", connection: first }], entered.home).deliveries,
+    ).toEqual([]);
   });
 });

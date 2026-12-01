@@ -128,10 +128,10 @@ describe("connectToHome", () => {
     accept(latestSocket());
     send(
       latestSocket(),
-      JSON.stringify({ kind: "visitorArrived", color: "blue", extra: 1 }),
+      JSON.stringify({ kind: "visitorLeft", id: 3, extra: 1 }),
     );
 
-    expect(received).toEqual([{ kind: "visitorArrived", color: "blue" }]);
+    expect(received).toEqual([{ kind: "visitorLeft", id: 3 }]);
   });
 
   it("읽지 못한 메시지는 건네지 않고 연결을 이어 간다", async () => {
@@ -143,11 +143,11 @@ describe("connectToHome", () => {
     accept(socket);
     send(socket, "{ not json");
     send(socket, new ArrayBuffer(8));
-    send(socket, JSON.stringify({ kind: "trophyAwarded", color: "red" }));
-    send(socket, JSON.stringify({ kind: "visitorLeft", color: "red" }));
+    send(socket, JSON.stringify({ kind: "trophyAwarded", id: 1 }));
+    send(socket, JSON.stringify({ kind: "visitorLeft", id: 1 }));
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(received).toEqual([{ kind: "visitorLeft", color: "red" }]);
+    expect(received).toEqual([{ kind: "visitorLeft", id: 1 }]);
     expect(socket.closedByPage).toBe(false);
     expect(sockets).toHaveLength(1);
   });
