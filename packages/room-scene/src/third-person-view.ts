@@ -1,21 +1,21 @@
-import type { FloorPoint } from "@no-blank/room-rules";
+import { CHARACTER_HEIGHT, type FloorPoint } from "@no-blank/room-rules";
 import { MathUtils, Vector3 } from "three";
 
 import type { CameraView } from "./diorama-view";
-import { CHARACTER_HEIGHT, DIORAMA, THIRD_PERSON } from "./measurements";
+import { DIORAMA, THIRD_PERSON } from "./measurements";
 
 /**
  * 3인칭 시점의 카메라 각도입니다. 라디안입니다.
  * - yaw 는 시점이 바라보는 방위로, 위에서 볼 때 +z 에서 +x 쪽으로 돈 각도입니다. room-rules 의 walk 가 앞으로 삼는 방위와 같습니다.
  * - pitch 는 내려다보는 각도입니다.
  */
-export interface Orbit {
+export interface ViewAngle {
   readonly yaw: number;
   readonly pitch: number;
 }
 
 /** 입장한 뒤의 첫 각도입니다. 디오라마 시점과 같은 방위를 봅니다. */
-export const START_ORBIT: Orbit = {
+export const ENTRY_VIEW_ANGLE: ViewAngle = {
   yaw: Math.atan2(
     -Math.sin(MathUtils.degToRad(DIORAMA.azimuth)),
     -Math.cos(MathUtils.degToRad(DIORAMA.azimuth)),
@@ -24,13 +24,13 @@ export const START_ORBIT: Orbit = {
 };
 
 /** 마우스를 오른쪽으로 dx, 아래로 dy 픽셀 움직였을 때의 각도입니다. 오른쪽으로 끌면 시점이 오른쪽으로 돌고, 아래로 끌면 더 높이서 내려다봅니다. */
-export function turnOrbit(orbit: Orbit, dx: number, dy: number): Orbit {
+export function turnView(angle: ViewAngle, dx: number, dy: number): ViewAngle {
   const step = MathUtils.degToRad(THIRD_PERSON.turnPerPixel);
 
   return {
-    yaw: orbit.yaw - dx * step,
+    yaw: angle.yaw - dx * step,
     pitch: MathUtils.clamp(
-      orbit.pitch + dy * step,
+      angle.pitch + dy * step,
       MathUtils.degToRad(THIRD_PERSON.lowest),
       MathUtils.degToRad(THIRD_PERSON.highest),
     ),
@@ -52,16 +52,19 @@ export function follow(
 }
 
 /** 캐릭터가 focus 에 있을 때 3인칭 시점의 카메라입니다. */
-export function thirdPersonView(focus: FloorPoint, orbit: Orbit): CameraView {
+export function thirdPersonView(
+  focus: FloorPoint,
+  angle: ViewAngle,
+): CameraView {
   const target = new Vector3(
     focus.x,
     CHARACTER_HEIGHT * THIRD_PERSON.lookHeight,
     focus.z,
   );
   const back = new Vector3(
-    -Math.sin(orbit.yaw) * Math.cos(orbit.pitch),
-    Math.sin(orbit.pitch),
-    -Math.cos(orbit.yaw) * Math.cos(orbit.pitch),
+    -Math.sin(angle.yaw) * Math.cos(angle.pitch),
+    Math.sin(angle.pitch),
+    -Math.cos(angle.yaw) * Math.cos(angle.pitch),
   );
 
   return {

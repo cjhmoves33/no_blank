@@ -11,11 +11,9 @@ import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
 import { Character, type CharacterHandle } from "./character";
-import { follow, START_ORBIT, thirdPersonView } from "./third-person-view";
-import { useMouseLook, useWalkKeys } from "./walk-controls";
-
-// 탭이 가려졌다 돌아오면 delta 가 몇 초가 되므로, 그동안의 걸음은 건너뜁니다.
-const LONGEST_FRAME = 0.1;
+import { LONGEST_FRAME } from "./measurements";
+import { ENTRY_VIEW_ANGLE, follow, thirdPersonView } from "./third-person-view";
+import { useViewTurning, useWalkKeys } from "./walk-controls";
 
 export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
@@ -29,7 +27,7 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const keys = useWalkKeys();
-  const orbit = useMouseLook(surface);
+  const angle = useViewTurning(surface);
   const character = useRef<CharacterHandle>(null);
   const stance = useRef<Stance | null>(null);
   const focus = useRef<FloorPoint | null>(null);
@@ -38,11 +36,11 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
     const seconds = Math.min(delta, LONGEST_FRAME);
     const from = stance.current ?? {
       at: startPosition(room, []),
-      facing: START_ORBIT.yaw,
+      facing: ENTRY_VIEW_ANGLE.yaw,
     };
     const walked = walk(room, from, {
       keys: keys.current,
-      ahead: orbit.current.yaw,
+      ahead: angle.current.yaw,
       seconds,
     });
 
@@ -51,7 +49,7 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
     character.current?.pose(walked.stance, walked.walking);
 
     if (camera instanceof PerspectiveCamera) {
-      aimCamera(camera, thirdPersonView(focus.current, orbit.current));
+      aimCamera(camera, thirdPersonView(focus.current, angle.current));
     }
   });
 

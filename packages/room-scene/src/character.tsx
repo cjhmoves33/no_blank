@@ -1,4 +1,4 @@
-import type { Stance } from "@no-blank/room-rules";
+import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import {
@@ -13,7 +13,7 @@ import {
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
-import { CHARACTER_HEIGHT } from "./measurements";
+import { LONGEST_FRAME } from "./measurements";
 
 /**
  * 캐릭터 모델과 그 클립 이름입니다. 모델은 +z 를 봅니다.
@@ -27,8 +27,6 @@ const CHARACTER_MODEL = {
 
 // 서 있기와 걷기를 이 시간에 걸쳐 섞어 바꿉니다.
 const BLEND_SECONDS = 0.2;
-// 탭이 가려졌다 돌아오면 delta 가 몇 초가 되므로, 그동안의 동작은 건너뜁니다.
-const LONGEST_FRAME = 0.1;
 
 export interface CharacterHandle {
   /** 캐릭터를 stance 에 세우고, walking 이면 걷기를, 아니면 서 있기를 보여 줍니다. */
@@ -47,7 +45,7 @@ interface Rig {
   playing: AnimationAction;
 }
 
-/** 키 0.8 m 의 캐릭터입니다. 모델을 불러오는 동안은 Suspense 로 기다립니다. */
+/** CHARACTER_HEIGHT 의 키로 맞춘 캐릭터입니다. 모델을 불러오는 동안은 Suspense 로 기다립니다. */
 export function Character({ ref }: CharacterProps) {
   const gltf = useLoader(GLTFLoader, CHARACTER_MODEL.url);
   const body = useRef<Group>(null);

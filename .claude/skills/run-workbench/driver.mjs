@@ -37,6 +37,20 @@ if (!url || !outDir) {
   process.exit(2);
 }
 
+// 키와 마우스를 보내는 단계입니다. argument 는 단계가 받는 인자의 종류입니다.
+const INPUT_STEPS = {
+  "key-down": { argument: "key", run: (code) => sendKey("rawKeyDown", code) },
+  "key-up": { argument: "key", run: (code) => sendKey("keyUp", code) },
+  press: {
+    argument: "key",
+    run: async (code) => {
+      await sendKey("rawKeyDown", code);
+      await sendKey("keyUp", code);
+    },
+  },
+  "drag-right": { argument: "pixels", run: dragRight },
+  "mouse-move": { argument: "pixels", run: (pixels) => moveMouse(pixels, 0) },
+};
 const steps = (args.length > 0 ? args : ["shot:page"]).map(parseStep);
 const CHROME =
   process.env.CHROME ??
@@ -203,7 +217,7 @@ function parseStep(text) {
   const argument = rest.join(":");
   const known = [
     ...["shot", "wait", "click", "click-text", "eval"],
-    ...["key-down", "key-up", "press", "drag-right", "mouse-move"],
+    ...Object.keys(INPUT_STEPS),
   ];
 
   if (!known.includes(command)) {
@@ -216,15 +230,14 @@ function parseStep(text) {
     process.exit(2);
   }
 
-  if (["key-down", "key-up", "press"].includes(command) && !keyOf(argument)) {
+  const input = INPUT_STEPS[command];
+
+  if (input?.argument === "key" && !keyOf(argument)) {
     console.error(`Error: ${text}: give a key code like KeyW or Escape`);
     process.exit(2);
   }
 
-  if (
-    ["drag-right", "mouse-move"].includes(command) &&
-    !/^-?\d+,-?\d+$/.test(argument)
-  ) {
+  if (input?.argument === "pixels" && !/^-?\d+,-?\d+$/.test(argument)) {
     console.error(`Error: ${text}: give pixels like ${command}:300,0`);
     process.exit(2);
   }
@@ -319,27 +332,11 @@ async function runStep({ command, argument }, evaluate) {
     }
 
     console.log("click-text", argument);
-  } else if (command === "key-down") {
-    await sendKey("rawKeyDown", argument);
-  } else if (command === "key-up") {
-    await sendKey("keyUp", argument);
-  } else if (command === "press") {
-    await sendKey("rawKeyDown", argument);
-    await sendKey("keyUp", argument);
-  } else if (command === "drag-right") {
-    await dragRight(argument);
-  } else if (command === "mouse-move") {
-    await moveMouse(argument, 0);
+  } else if (command in INPUT_STEPS) {
+    await INPUT_STEPS[command].run(argument);
+    console.log(command, argument);
   } else {
     console.log("eval", JSON.stringify(await evaluate(argument)));
-  }
-
-  if (
-    ["key-down", "key-up", "press", "drag-right", "mouse-move"].includes(
-      command,
-    )
-  ) {
-    console.log(command, argument);
   }
 }
 

@@ -1,7 +1,11 @@
 import type { WalkKeys } from "@no-blank/room-rules";
 import { type RefObject, useEffect, useRef } from "react";
 
-import { type Orbit, START_ORBIT, turnOrbit } from "./third-person-view";
+import {
+  ENTRY_VIEW_ANGLE,
+  turnView,
+  type ViewAngle,
+} from "./third-person-view";
 
 /** 걷기와 시점 돌리기에 쓰는 키입니다. 한/영 상태와 상관없도록 자판의 위치(KeyboardEvent.code)로 읽습니다. */
 const CONTROL_KEYS = {
@@ -13,6 +17,16 @@ const CONTROL_KEYS = {
 } as const;
 
 const RIGHT_BUTTON = 2;
+// 글을 쓰는 input 의 type 입니다. 체크박스나 버튼에 포커스가 남아도 걷기와 시점 돌리기는 그대로 됩니다.
+const TEXT_INPUTS = new Set([
+  "text",
+  "search",
+  "email",
+  "url",
+  "tel",
+  "password",
+  "number",
+]);
 const STILL: WalkKeys = { forward: 0, right: 0 };
 
 /** 지금 누르고 있는 걷는 키입니다. 글을 쓰는 칸에서 누른 키와 창을 떠난 뒤의 키는 걷기에 쓰지 않습니다. */
@@ -63,18 +77,14 @@ export function useWalkKeys(): RefObject<WalkKeys> {
  * 3인칭 시점의 각도입니다. 평소에는 오른쪽 버튼으로 끌어서 돌리고, C 로 마우스 잠금을 켜면 버튼 없이 마우스를 따라 돕니다.
  * 마우스 잠금은 C 를 다시 누르거나 Esc 로 풉니다.
  */
-export function useMouseLook(surface: HTMLElement): RefObject<Orbit> {
-  const orbit = useRef(START_ORBIT);
+export function useViewTurning(surface: HTMLElement): RefObject<ViewAngle> {
+  const angle = useRef(ENTRY_VIEW_ANGLE);
 
   useEffect(() => {
     let dragging = false;
     const locked = () => document.pointerLockElement === surface;
     const turn = (event: MouseEvent) => {
-      orbit.current = turnOrbit(
-        orbit.current,
-        event.movementX,
-        event.movementY,
-      );
+      angle.current = turnView(angle.current, event.movementX, event.movementY);
     };
 
     const press = (event: PointerEvent) => {
@@ -84,8 +94,9 @@ export function useMouseLook(surface: HTMLElement): RefObject<Orbit> {
       }
     };
 
+    // 마우스 잠금 중에는 turnWithLockedMouse 가 돌리므로, 끌던 중에 잠가도 두 번 돌리지 않습니다.
     const drag = (event: PointerEvent) => {
-      if (dragging) {
+      if (dragging && !locked()) {
         turn(event);
       }
     };
@@ -96,7 +107,11 @@ export function useMouseLook(surface: HTMLElement): RefObject<Orbit> {
       }
     };
 
-    const follow = (event: MouseEvent) => {
+    const cancel = () => {
+      dragging = false;
+    };
+
+    const turnWithLockedMouse = (event: MouseEvent) => {
       if (locked()) {
         turn(event);
       }
@@ -129,16 +144,18 @@ export function useMouseLook(surface: HTMLElement): RefObject<Orbit> {
     surface.addEventListener("pointerdown", press);
     surface.addEventListener("pointermove", drag);
     surface.addEventListener("pointerup", release);
+    surface.addEventListener("pointercancel", cancel);
     surface.addEventListener("contextmenu", noMenu);
-    document.addEventListener("mousemove", follow);
+    document.addEventListener("mousemove", turnWithLockedMouse);
     window.addEventListener("keydown", toggleLock);
 
     return () => {
       surface.removeEventListener("pointerdown", press);
       surface.removeEventListener("pointermove", drag);
       surface.removeEventListener("pointerup", release);
+      surface.removeEventListener("pointercancel", cancel);
       surface.removeEventListener("contextmenu", noMenu);
-      document.removeEventListener("mousemove", follow);
+      document.removeEventListener("mousemove", turnWithLockedMouse);
       window.removeEventListener("keydown", toggleLock);
 
       if (locked()) {
@@ -147,7 +164,7 @@ export function useMouseLook(surface: HTMLElement): RefObject<Orbit> {
     };
   }, [surface]);
 
-  return orbit;
+  return angle;
 }
 
 function axis(
@@ -166,9 +183,9 @@ function isTyping(event: KeyboardEvent): boolean {
   const { target } = event;
 
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type)) ||
+    (target instanceof HTMLElement && target.isContentEditable)
   );
 }
 

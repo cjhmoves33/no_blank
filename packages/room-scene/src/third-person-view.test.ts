@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { dioramaView } from "./diorama-view";
 import {
+  ENTRY_VIEW_ANGLE,
   follow,
-  START_ORBIT,
   thirdPersonView,
-  turnOrbit,
+  turnView,
 } from "./third-person-view";
 
 // 6m × 6m 기본 방의 가운데입니다.
@@ -26,14 +26,14 @@ function horizontalLook(view: {
 
 describe("thirdPersonView", () => {
   it("처음에는 디오라마 시점과 같은 방위에서 캐릭터를 바라본다", () => {
-    const look = horizontalLook(thirdPersonView(MIDDLE, START_ORBIT));
+    const look = horizontalLook(thirdPersonView(MIDDLE, ENTRY_VIEW_ANGLE));
     const dioramaLook = horizontalLook(dioramaView(DEFAULT_ROOM, 16 / 9));
 
     expect(look.angleTo(dioramaLook)).toBeCloseTo(0, 9);
   });
 
   it("캐릭터에서 2.6m 떨어져 18°로 내려다본다", () => {
-    const view = thirdPersonView(MIDDLE, START_ORBIT);
+    const view = thirdPersonView(MIDDLE, ENTRY_VIEW_ANGLE);
     const toCamera = new Vector3(...view.position).sub(
       new Vector3(...view.target),
     );
@@ -46,7 +46,7 @@ describe("thirdPersonView", () => {
   });
 
   it("키 0.8m 캐릭터의 0.6m 높이를 화각 45°로 본다", () => {
-    const view = thirdPersonView(MIDDLE, START_ORBIT);
+    const view = thirdPersonView(MIDDLE, ENTRY_VIEW_ANGLE);
 
     const [x, y, z] = view.target;
 
@@ -65,9 +65,9 @@ describe("thirdPersonView", () => {
     "$wall 밖으로 나가는 카메라는 벽 앞까지 캐릭터 쪽으로 당긴다",
     ({ focus, yaw, axis }) => {
       // 벽을 등지고 방 안쪽을 보면, 2.6m 뒤의 카메라는 벽 밖에 놓입니다.
-      const orbit = { yaw, pitch: START_ORBIT.pitch };
-      const view = thirdPersonView(focus, orbit);
-      const open = thirdPersonView({ x: 3, z: 3 }, orbit);
+      const angle = { yaw, pitch: ENTRY_VIEW_ANGLE.pitch };
+      const view = thirdPersonView(focus, angle);
+      const open = thirdPersonView({ x: 3, z: 3 }, angle);
 
       expect(view.position[axis]).toBeCloseTo(0.12, 9);
       expect(horizontalLook(view).angleTo(horizontalLook(open))).toBeCloseTo(
@@ -80,21 +80,30 @@ describe("thirdPersonView", () => {
 
 const degrees = (value: number) => (value * Math.PI) / 180;
 
-describe("turnOrbit", () => {
+describe("turnView", () => {
   it("오른쪽으로 끌면 1px 에 0.3°씩 시점이 오른쪽으로 돈다", () => {
     // +z 를 보다가 300px 끌면 90° 돌아, 원래 오른쪽이던 -x 를 봅니다.
-    const turned = turnOrbit({ yaw: 0, pitch: START_ORBIT.pitch }, 300, 0);
+    const turned = turnView({ yaw: 0, pitch: ENTRY_VIEW_ANGLE.pitch }, 300, 0);
 
     expect(turned.yaw).toBeCloseTo(degrees(-90), 9);
   });
 
   it("아래로 끌면 더 높이서 내려다보되 60°를 넘지 않는다", () => {
-    expect(turnOrbit(START_ORBIT, 0, 100).pitch).toBeCloseTo(degrees(48), 9);
-    expect(turnOrbit(START_ORBIT, 0, 1000).pitch).toBeCloseTo(degrees(60), 9);
+    expect(turnView(ENTRY_VIEW_ANGLE, 0, 100).pitch).toBeCloseTo(
+      degrees(48),
+      9,
+    );
+    expect(turnView(ENTRY_VIEW_ANGLE, 0, 1000).pitch).toBeCloseTo(
+      degrees(60),
+      9,
+    );
   });
 
   it("위로 끌면 낮게 보되 -5°보다 낮아지지 않는다", () => {
-    expect(turnOrbit(START_ORBIT, 0, -1000).pitch).toBeCloseTo(degrees(-5), 9);
+    expect(turnView(ENTRY_VIEW_ANGLE, 0, -1000).pitch).toBeCloseTo(
+      degrees(-5),
+      9,
+    );
   });
 });
 

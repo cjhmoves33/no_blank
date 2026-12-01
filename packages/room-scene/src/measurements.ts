@@ -20,8 +20,8 @@ export const WALL_THICKNESS = 0.12;
 /** 창의 아래 끝 높이와 창의 높이입니다. 창의 너비는 벽을 따라 차지한 칸 수로 정해집니다. */
 export const WINDOW = { sill: 0.9, height: 1.2 } as const;
 
-/** 캐릭터의 키입니다. 미터입니다. room-rules 의 CHARACTER_RADIUS 는 이 키에 맞춰 정했습니다. */
-export const CHARACTER_HEIGHT = 0.8;
+// 탭이 가려졌다 돌아오면 프레임 사이의 시간이 몇 초가 되므로, 한 프레임에서 그보다 긴 시간은 건너뜁니다.
+export const LONGEST_FRAME = 0.1;
 
 /**
  * 3인칭 시점입니다. 각도는 도입니다.
