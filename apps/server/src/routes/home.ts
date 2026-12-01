@@ -44,6 +44,11 @@ export const homeRoutes: FastifyPluginAsync = async (app) => {
     apply({ kind: "connected", connection });
 
     socket.on("message", (data) => {
+      // ws 는 닫기를 시작한 뒤에도 닫기 핸드셰이크가 끝날 때까지 메시지를 넘깁니다.
+      if (socket.readyState !== socket.OPEN) {
+        return;
+      }
+
       // binaryType 이 기본값(nodebuffer)이므로 ws 는 메시지를 늘 Buffer 하나로 줍니다.
       const message = Buffer.isBuffer(data)
         ? readMessage(data.toString())

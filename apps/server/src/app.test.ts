@@ -162,6 +162,26 @@ describe("API", () => {
       },
     );
 
+    it("1008 로 끊기는 연결이 그 뒤에 보낸 enter 는 무시하고, 다른 사람은 아무것도 듣지 않는다", async () => {
+      const offender = await connect();
+      const listener = await connect();
+
+      offender.socket.send("moved");
+      offender.socket.send(
+        JSON.stringify({ kind: "enter", name: "민수", at: AT, facing: FACING }),
+      );
+      await vi.waitFor(() => {
+        expect(offender.closes).toEqual([1008]);
+      });
+
+      const id = await enter(listener, "지수");
+
+      expect(listener.inbox).toEqual([
+        { kind: "welcome", visitors: [] },
+        { kind: "entered", id },
+      ]);
+    });
+
     it("1 KiB 를 넘는 메시지를 보낸 연결은 끊기고, 남은 사람은 그 사람이 나갔다고 듣는다", async () => {
       const first = await connect();
       const second = await connect();
