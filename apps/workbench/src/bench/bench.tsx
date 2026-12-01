@@ -16,11 +16,12 @@ import {
   RoomCanvas,
 } from "@no-blank/room-scene";
 import Link from "next/link";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import type { Group, Vector3Tuple } from "three";
 
 import { FreeOrbit } from "./free-orbit";
 import type { Subject } from "./subjects";
+import { WalkPrototypeBench } from "./walk-prototype";
 
 const SCREEN: CSSProperties = { position: "fixed", inset: 0 };
 
@@ -85,6 +86,27 @@ function RoomBench() {
   const [shown, setShown] = useState<Group | null>(null);
   const [freeView, setFreeView] = useState(false);
   const [showCells, setShowCells] = useState(true);
+  // PROTOTYPE: 3인칭 시점 프로토타입. ?variant= 가 있으면 바로 캐릭터로 걷기를 엽니다.
+  const [walking, setWalking] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("variant")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- PROTOTYPE: 버리는 프로토타입이라 주소의 ?variant= 를 처음 그릴 때 한 번 읽는 가장 짧은 방법을 씁니다.
+      setWalking(true);
+    }
+  }, []);
+
+  if (walking) {
+    return (
+      <WalkPrototypeBench
+        room={ROOM}
+        onExit={() => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setWalking(false);
+        }}
+      />
+    );
+  }
 
   return (
     <div style={SCREEN}>
@@ -109,6 +131,15 @@ function RoomBench() {
           }}
         >
           {freeView ? "디오라마 시점으로" : "자유 시점으로"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            window.history.replaceState(null, "", "?variant=A");
+            setWalking(true);
+          }}
+        >
+          캐릭터로 걷기 (프로토타입)
         </button>
         <label>
           <input
