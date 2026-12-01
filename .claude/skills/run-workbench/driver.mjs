@@ -8,6 +8,12 @@
 //   click:<CSS 선택자> 그 요소를 클릭합니다. React 의 onChange 도 불립니다.
 //   click-text:<글자>  글자가 들어 있는 첫 button 을 클릭합니다.
 //   eval:<JS 식>       페이지에서 식을 계산하고 값을 출력합니다.
+//   key-down:<키>      키를 누른 채로 둡니다. 키는 KeyboardEvent.code 로 적습니다(KeyW, Escape).
+//   key-up:<키>        누른 키를 뗍니다.
+//   press:<키>         키를 눌렀다 뗍니다.
+//   drag-right:<x>,<y> 화면 가운데에서 오른쪽 버튼을 누른 채 x, y 픽셀만큼 끌고 뗍니다.
+//   mouse-move:<x>,<y> 버튼을 누르지 않고 마우스를 x, y 픽셀만큼 움직입니다.
+// 키와 마우스는 DevTools 프로토콜의 실제 입력으로 보내므로, 브라우저가 사용자 동작으로 인정합니다.
 // 단계를 주지 않으면 shot:page 하나만 합니다.
 // 클릭할 대상이 없거나 식이 예외를 던지면 그 단계에서 실패합니다.
 // 환경 변수: CHROME(Chrome 실행 파일), SIZE(예: 1280x800)
@@ -39,6 +45,8 @@ const [width, height] = (process.env.SIZE ?? "1280x800").split("x").map(Number);
 // Chrome 이 요청 하나에 이보다 오래 답하지 않으면 페이지가 멈춘 것으로 봅니다.
 const ANSWER_TIMEOUT_MS = 30_000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// 마우스 단계가 이어서 움직일 수 있도록 마지막 마우스 위치를 기억합니다.
+let mouse = { x: width / 2, y: height / 2 };
 
 mkdirSync(outDir, { recursive: true });
 
@@ -141,6 +149,8 @@ try {
     mobile: false,
   });
   await page.send("Page.navigate", { url });
+  // headless 탭은 포커스가 없어서 마우스 잠금처럼 포커스가 필요한 기능을 브라우저가 거절합니다.
+  await page.send("Page.bringToFront");
 
   // next dev 는 처음 여는 경로를 그때 컴파일하므로, 캔버스가 생길 때까지 최대 60초 기다립니다.
   for (
@@ -191,7 +201,10 @@ try {
 function parseStep(text) {
   const [command, ...rest] = text.split(":");
   const argument = rest.join(":");
-  const known = ["shot", "wait", "click", "click-text", "eval"];
+  const known = [
+    ...["shot", "wait", "click", "click-text", "eval"],
+    ...["key-down", "key-up", "press", "drag-right", "mouse-move"],
+  ];
 
   if (!known.includes(command)) {
     console.error(`Error: unknown step: ${text}`);
@@ -203,7 +216,76 @@ function parseStep(text) {
     process.exit(2);
   }
 
+  if (["key-down", "key-up", "press"].includes(command) && !keyOf(argument)) {
+    console.error(`Error: ${text}: give a key code like KeyW or Escape`);
+    process.exit(2);
+  }
+
+  if (
+    ["drag-right", "mouse-move"].includes(command) &&
+    !/^-?\d+,-?\d+$/.test(argument)
+  ) {
+    console.error(`Error: ${text}: give pixels like ${command}:300,0`);
+    process.exit(2);
+  }
+
   return { text, command, argument };
+}
+
+function keyOf(code) {
+  const letter = /^Key([A-Z])$/.exec(code)?.[1];
+
+  if (letter) {
+    return {
+      code,
+      key: letter.toLowerCase(),
+      windowsVirtualKeyCode: letter.charCodeAt(0),
+    };
+  }
+
+  return code === "Escape"
+    ? { code, key: "Escape", windowsVirtualKeyCode: 27 }
+    : undefined;
+}
+
+async function sendKey(type, code) {
+  await page.send("Input.dispatchKeyEvent", { type, ...keyOf(code) });
+}
+
+// 한 번에 옮기면 움직임이 한 이벤트로 끝나므로, 열 번에 나눠 옮깁니다.
+async function moveMouse(argument, buttons) {
+  const [dx, dy] = argument.split(",").map(Number);
+  const from = mouse;
+
+  for (let i = 1; i <= 10; i++) {
+    mouse = { x: from.x + (dx * i) / 10, y: from.y + (dy * i) / 10 };
+    await page.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      ...mouse,
+      button: buttons === 0 ? "none" : "right",
+      buttons,
+    });
+    await wait(16);
+  }
+}
+
+async function dragRight(argument) {
+  const press = { button: "right", clickCount: 1 };
+
+  mouse = { x: width / 2, y: height / 2 };
+  await page.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    ...mouse,
+    ...press,
+    buttons: 2,
+  });
+  await moveMouse(argument, 2);
+  await page.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    ...mouse,
+    ...press,
+    buttons: 0,
+  });
 }
 
 async function runStep({ command, argument }, evaluate) {
@@ -237,8 +319,27 @@ async function runStep({ command, argument }, evaluate) {
     }
 
     console.log("click-text", argument);
+  } else if (command === "key-down") {
+    await sendKey("rawKeyDown", argument);
+  } else if (command === "key-up") {
+    await sendKey("keyUp", argument);
+  } else if (command === "press") {
+    await sendKey("rawKeyDown", argument);
+    await sendKey("keyUp", argument);
+  } else if (command === "drag-right") {
+    await dragRight(argument);
+  } else if (command === "mouse-move") {
+    await moveMouse(argument, 0);
   } else {
     console.log("eval", JSON.stringify(await evaluate(argument)));
+  }
+
+  if (
+    ["key-down", "key-up", "press", "drag-right", "mouse-move"].includes(
+      command,
+    )
+  ) {
+    console.log(command, argument);
   }
 }
 
