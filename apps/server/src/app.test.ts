@@ -1,8 +1,8 @@
 import { once } from "node:events";
 
-import { restingBall } from "@no-blank/ball-motion";
 import type { HealthResponse } from "@no-blank/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
 
 import { buildApp } from "./app.js";
 
@@ -33,12 +33,8 @@ describe("API", () => {
   });
 
   describe("GET /api/home WebSocket", () => {
-    const GLOVE = { x: 0.2, y: 1.6, z: 0.5 };
-    const JAB = {
-      kind: "jab",
-      hitFromCenter: { x: 0, y: 0, z: 0.3 },
-      fist: { x: 0, y: 0, z: -1 },
-    };
+    const AT = { x: 2.25, z: 4.75 };
+    const FACING = -2.4;
 
     let origin: string;
 
@@ -48,17 +44,25 @@ describe("API", () => {
       origin = await app.listen({ host: "127.0.0.1", port: 0 });
     });
 
-    async function connect() {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** autoPong 이 false 면 서버의 ping 에 답하지 않는, 신호 없이 끊긴 연결처럼 굽니다. */
+    async function connect({ autoPong = true } = {}) {
       const url = new URL("/api/home", origin);
 
       url.protocol = "ws:";
 
-      const socket = new WebSocket(url);
+      const socket = new WebSocket(url, { autoPong });
       const inbox: unknown[] = [];
       const closes: number[] = [];
 
-      socket.addEventListener("message", (event) => {
-        inbox.push(JSON.parse(String(event.data)));
+      socket.addEventListener("message", ({ data }) => {
+        // 서버는 늘 텍스트 메시지를 보내므로, ws 는 data 를 문자열로 줍니다.
+        if (typeof data === "string") {
+          inbox.push(JSON.parse(data));
+        }
       });
       socket.addEventListener("close", (event) => {
         closes.push(event.code);
@@ -73,142 +77,202 @@ describe("API", () => {
       return { socket, inbox, closes };
     }
 
-    function colorOf({ inbox }: Awaited<ReturnType<typeof connect>>) {
-      const [welcome] = inbox;
+    type Client = Awaited<ReturnType<typeof connect>>;
 
-      if (
-        typeof welcome === "object" &&
-        welcome !== null &&
-        "you" in welcome &&
-        typeof welcome.you === "object" &&
-        welcome.you !== null &&
-        "color" in welcome.you
-      ) {
-        return welcome.you.color;
-      }
+    /** 입장하고, 서버가 준 번호를 돌려줍니다. */
+    async function enter({ socket, inbox }: Client, name: string) {
+      socket.send(
+        JSON.stringify({ kind: "enter", name, at: AT, facing: FACING }),
+      );
 
-      throw new Error(`방문자 welcome 이 아닙니다: ${JSON.stringify(welcome)}`);
+      return vi.waitFor(() => {
+        const entered = inbox.find(
+          (message): message is { kind: "entered"; id: number } =>
+            typeof message === "object" &&
+            message !== null &&
+            "kind" in message &&
+            message.kind === "entered",
+        );
+
+        if (entered === undefined) {
+          throw new Error("아직 입장하지 못했습니다");
+        }
+
+        return entered.id;
+      });
     }
 
-    it("들어온 두 사람은 서로 다른 색의 방문자가 되고, 먼저 온 사람은 새 방문자의 색을 듣는다", async () => {
+    it("연결한 사람은 관중으로 시작하고, 입장하면 다른 사람이 그 이름과 위치를 듣는다", async () => {
       const first = await connect();
       const second = await connect();
 
-      expect(colorOf(first)).toEqual(expect.any(String));
-      expect(colorOf(second)).toEqual(expect.any(String));
-      expect(colorOf(second)).not.toBe(colorOf(first));
+      expect(first.inbox).toEqual([{ kind: "welcome", visitors: [] }]);
+
+      const id = await enter(first, "민수");
+
       await vi.waitFor(() => {
-        expect(first.inbox).toContainEqual({
+        expect(second.inbox).toContainEqual({
           kind: "visitorArrived",
-          color: colorOf(second),
+          id,
+          name: "민수",
+          at: AT,
+          facing: FACING,
         });
       });
     });
 
-    it("한 방문자의 타격은 다른 방문자에게 그 방문자의 색과 함께 전해진다", async () => {
+    it("입장한 사람의 움직임은 다른 사람에게 전해진다", async () => {
       const first = await connect();
       const second = await connect();
+      const id = await enter(first, "민수");
 
-      first.socket.send(JSON.stringify({ kind: "struck", blow: JAB }));
+      first.socket.send(
+        JSON.stringify({ kind: "moved", at: { x: 3, z: 1 }, facing: 0.5 }),
+      );
 
       await vi.waitFor(() => {
         expect(second.inbox).toContainEqual({
-          kind: "struck",
-          color: colorOf(first),
-          blow: JAB,
-        });
-      });
-    });
-
-    it("한 방문자의 글러브 움직임은 다른 방문자에게 전해진다", async () => {
-      const first = await connect();
-      const second = await connect();
-
-      first.socket.send(JSON.stringify({ kind: "gloveMoved", at: GLOVE }));
-
-      await vi.waitFor(() => {
-        expect(second.inbox).toContainEqual({
-          kind: "gloveMoved",
-          color: colorOf(first),
-          at: GLOVE,
+          kind: "moved",
+          id,
+          at: { x: 3, z: 1 },
+          facing: 0.5,
         });
       });
     });
 
     it.each([
-      ["JSON 이 아닌 메시지", "glove"],
-      ["모양이 맞지 않는 메시지", JSON.stringify({ kind: "struck" })],
+      ["JSON 이 아닌 메시지", "moved"],
+      ["모양이 맞지 않는 메시지", JSON.stringify({ kind: "moved" })],
+      [
+        "이름이 비어 있는 enter",
+        JSON.stringify({ kind: "enter", name: "", at: AT, facing: FACING }),
+      ],
     ])(
-      "%s 를 보낸 연결은 1008 로 끊기고, 남은 방문자는 그 방문자가 나갔다고 듣는다",
+      "%s 를 보낸 연결은 1008 로 끊기고, 남은 사람은 그 사람이 나갔다고 듣는다",
       async (_label, text) => {
         const first = await connect();
         const second = await connect();
+        const id = await enter(first, "민수");
 
         first.socket.send(text);
 
         await vi.waitFor(() => {
           expect(first.closes).toEqual([1008]);
-          expect(second.inbox).toContainEqual({
-            kind: "visitorLeft",
-            color: colorOf(first),
-          });
+          expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
         });
       },
     );
 
-    it("1 KiB 를 넘는 메시지를 보낸 연결은 끊기고, 남은 방문자는 그 방문자가 나갔다고 듣는다", async () => {
+    it("1 KiB 를 넘는 메시지를 보낸 연결은 끊기고, 남은 사람은 그 사람이 나갔다고 듣는다", async () => {
       const first = await connect();
       const second = await connect();
+      const id = await enter(first, "민수");
 
       first.socket.send(
         JSON.stringify({
-          kind: "gloveMoved",
-          at: GLOVE,
+          kind: "moved",
+          at: AT,
+          facing: FACING,
           note: "x".repeat(1024),
         }),
       );
 
       await vi.waitFor(() => {
         expect(first.closes).toHaveLength(1);
-        expect(second.inbox).toContainEqual({
-          kind: "visitorLeft",
-          color: colorOf(first),
-        });
+        expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
       });
     });
 
-    it("연결을 닫은 방문자는 나간 것이고, 남은 방문자는 그 색을 듣는다", async () => {
+    it("자리를 비운 지 10분이 지나면 저절로 나가고, 남은 사람은 그 사람이 나갔다고 듣는다", async () => {
+      vi.useFakeTimers({ toFake: ["performance"] });
+
       const first = await connect();
       const second = await connect();
+      const id = await enter(first, "민수");
+
+      first.socket.send(JSON.stringify({ kind: "wentAway" }));
+      await vi.waitFor(() => {
+        expect(second.inbox).toContainEqual({ kind: "wentAway", id });
+      });
+      vi.advanceTimersByTime(10 * 60 * 1000);
+
+      // 홈은 1초마다 자리 비움 시간을 확인하므로, 실제 시간으로 1초 남짓 기다립니다.
+      await vi.waitFor(
+        () => {
+          expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
+        },
+        { timeout: 2000 },
+      );
+    });
+
+    describe("신호 없이 끊긴 연결", () => {
+      const PING_INTERVAL = 30_000;
+
+      beforeEach(() => {
+        // 연결마다 ping 타이머를 걸므로, 연결하기 전에 setInterval 만 가짜로 바꿉니다.
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      });
+
+      it("ping 에 답하지 않는 연결은 다음 ping 때 끊기고, 남은 사람은 그 사람이 나갔다고 듣는다", async () => {
+        const silent = await connect({ autoPong: false });
+        const id = await enter(silent, "민수");
+
+        vi.advanceTimersByTime(PING_INTERVAL);
+
+        // 막 연결한 사람은 아직 ping 을 받은 적이 없으므로 다음 ping 때 끊기지 않습니다.
+        const listener = await connect();
+
+        vi.advanceTimersByTime(PING_INTERVAL);
+
+        await vi.waitFor(() => {
+          expect(silent.closes).toHaveLength(1);
+          expect(listener.inbox).toContainEqual({ kind: "visitorLeft", id });
+        });
+      });
+
+      it("ping 에 답하는 연결은 ping 이 몇 번 지나도 남는다", async () => {
+        const answering = await connect();
+        const id = await enter(answering, "민수");
+        const ping = once(answering.socket, "ping");
+
+        vi.advanceTimersByTime(PING_INTERVAL);
+        await ping;
+
+        // ws 는 ping 이벤트를 알리기 전에 pong 을 보냅니다. 그 뒤에 보낸 움직임이 다른 사람에게
+        // 닿았다면, 서버는 같은 연결의 pong 을 이미 받은 것입니다.
+        const listener = await connect();
+        const heard = async (facing: number) => {
+          answering.socket.send(
+            JSON.stringify({ kind: "moved", at: AT, facing }),
+          );
+          await vi.waitFor(() => {
+            expect(listener.inbox).toContainEqual({
+              kind: "moved",
+              id,
+              at: AT,
+              facing,
+            });
+          });
+        };
+
+        await heard(1);
+        vi.advanceTimersByTime(PING_INTERVAL);
+        await heard(2);
+
+        expect(answering.closes).toEqual([]);
+      });
+    });
+
+    it("연결을 닫은 사람은 나간 것이고, 남은 사람은 그 사람이 나갔다고 듣는다", async () => {
+      const first = await connect();
+      const second = await connect();
+      const id = await enter(second, "지우");
 
       second.socket.close();
 
       await vi.waitFor(() => {
-        expect(first.inbox).toContainEqual({
-          kind: "visitorLeft",
-          color: colorOf(second),
-        });
+        expect(first.inbox).toContainEqual({ kind: "visitorLeft", id });
       });
-    });
-
-    it("친 뒤 몇 틱 안에 모두가 제자리를 떠난 레킹볼을 받는다", async () => {
-      const first = await connect();
-      const second = await connect();
-      const restingPlace = { ...restingBall().swing.fromPivot };
-
-      first.socket.send(JSON.stringify({ kind: "struck", blow: JAB }));
-
-      for (const { inbox } of [first, second]) {
-        await vi.waitFor(() => {
-          const latest = inbox.at(-1);
-
-          expect(latest).toHaveProperty("kind", "ball");
-          expect(latest).not.toHaveProperty(
-            "ball.swing.fromPivot",
-            restingPlace,
-          );
-        });
-      }
     });
   });
 });

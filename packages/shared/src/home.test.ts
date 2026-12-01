@@ -1,114 +1,107 @@
-import { advanceBall, restingBall, strikeBall } from "@no-blank/ball-motion";
-import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
-import { parseClientMessage, parseServerMessage } from "./home.js";
+import { parseClientMessage, parseName, parseServerMessage } from "./home.js";
 
-const GLOVE = { x: 0.2, y: 1.6, z: 0.5 };
-const HIT = { x: 0, y: 0, z: 0.3 };
-const FIST = { x: 0, y: 0, z: -1 };
-const BALL = {
-  swing: {
-    fromPivot: { x: 0.1, y: -2.3, z: 0.05 },
-    velocity: { x: 0.4, y: 0.01, z: -0.2 },
-  },
-  twist: { angle: 0.3, rate: -1.2 },
-  lean: {
-    aboutX: { angle: 0.02, rate: 0.1 },
-    aboutZ: { angle: -0.01, rate: 0.5 },
-  },
-  hitStopLeft: 0.04,
-  unsimulatedSeconds: 0.002,
-};
+describe("parseName", () => {
+  it.each([
+    ["앞뒤 공백을 지운다", "  민수 \u3000", "민수"],
+    ["한 글자", "a", "a"],
+    ["열두 글자", "가나다라마바사아자차카타", "가나다라마바사아자차카타"],
+    [
+      "자모로 풀어 쓴 한글은 합쳐서 센다",
+      "가나다라마바사아자차카타".normalize("NFD"),
+      "가나다라마바사아자차카타",
+    ],
+    [
+      "UTF-16 으로 두 칸인 글자도 한 글자로 센다",
+      "👍".repeat(12),
+      "👍".repeat(12),
+    ],
+    ["가운데 공백은 남긴다", "김 민수", "김 민수"],
+    [
+      "ZWJ 로 이어 붙인 이모지는 남긴다",
+      "민수\u{1F468}\u200D\u{1F469}\u200D\u{1F467}",
+      "민수\u{1F468}\u200D\u{1F469}\u200D\u{1F467}",
+    ],
+  ])("%s", (_label, input, expected) => {
+    expect(parseName(input)).toBe(expected);
+  });
+
+  it.each([
+    ["빈 이름", ""],
+    ["공백뿐인 이름", "   "],
+    ["열세 글자", "가나다라마바사아자차카타파"],
+    ["줄바꿈이 든 이름", "민\n수"],
+    ["제어 문자가 든 이름", "민수\u0000"],
+    ["폭 없는 공백뿐인 이름", "\u200B"],
+    ["ZWJ 뿐인 이름", "\u200D"],
+    ["글자 방향을 바꾸는 문자가 든 이름", "\u202Eabc"],
+    ["결합 부호뿐인 이름", "\u0301"],
+    ["문자열이 아닌 값", 12],
+    ["null", null],
+  ])("%s 는 거부한다", (_label, input) => {
+    expect(() => parseName(input)).toThrow("Invalid home message");
+  });
+});
+
+const AT = { x: 2.25, z: 4.75 };
+const FACING = -2.4;
 
 describe("parseClientMessage", () => {
   it.each([
     [
-      "gloveMoved",
-      { kind: "gloveMoved", at: { ...GLOVE, w: 1 }, extra: 1 },
-      { kind: "gloveMoved", at: GLOVE },
-    ],
-    ["wentAway", { kind: "wentAway", at: GLOVE }, { kind: "wentAway" }],
-    ["cameBack", { kind: "cameBack", extra: 1 }, { kind: "cameBack" }],
-    [
-      "잽을 담은 struck",
+      "이름을 다듬은 enter",
       {
-        kind: "struck",
-        blow: { kind: "jab", hitFromCenter: HIT, fist: FIST, speed: 3 },
-      },
-      { kind: "struck", blow: { kind: "jab", hitFromCenter: HIT, fist: FIST } },
-    ],
-    [
-      "휘두르기를 담은 struck",
-      {
-        kind: "struck",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST, speed: 2.5 },
+        kind: "enter",
+        name: " 민수 ",
+        at: { ...AT, y: 1 },
+        facing: FACING,
         extra: 1,
       },
-      {
-        kind: "struck",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST, speed: 2.5 },
-      },
+      { kind: "enter", name: "민수", at: AT, facing: FACING },
     ],
-  ])(
-    "%s 메시지는 알 수 없는 필드를 버리고 읽는다",
-    (_label, input, expected) => {
-      expect(parseClientMessage(input)).toEqual(expected);
-    },
-  );
+    ["leave", { kind: "leave", extra: 1 }, { kind: "leave" }],
+    [
+      "moved",
+      { kind: "moved", at: { ...AT, y: 0 }, facing: 0, extra: 1 },
+      { kind: "moved", at: AT, facing: 0 },
+    ],
+    ["wentAway", { kind: "wentAway", at: AT }, { kind: "wentAway" }],
+    ["cameBack", { kind: "cameBack", extra: 1 }, { kind: "cameBack" }],
+  ])("%s 메시지를 읽고 알 수 없는 필드는 버린다", (_label, input, expected) => {
+    expect(parseClientMessage(input)).toEqual(expected);
+  });
 
   it.each([
     ["null", null],
-    ["문자열", "gloveMoved"],
-    ["kind 가 없음", { at: GLOVE }],
-    ["알 수 없는 kind", { kind: "teleported", at: GLOVE }],
-    ["위치가 없는 글러브 움직임", { kind: "gloveMoved" }],
-    ["위치가 null", { kind: "gloveMoved", at: null }],
-    ["z 가 없는 위치", { kind: "gloveMoved", at: { x: 0, y: 0 } }],
-    ["좌표가 문자열", { kind: "gloveMoved", at: { ...GLOVE, x: "0.2" } }],
-    ["좌표가 NaN", { kind: "gloveMoved", at: { ...GLOVE, y: Number.NaN } }],
+    ["문자열", "moved"],
+    ["kind 가 없음", { at: AT, facing: FACING }],
+    ["알 수 없는 kind", { kind: "teleported", at: AT, facing: FACING }],
+    ["서버가 보내는 kind", { kind: "entered", id: 1 }],
+    ["이름이 없는 enter", { kind: "enter", at: AT, facing: FACING }],
     [
-      "JSON 에서 Infinity 가 된 좌표",
+      "이름이 열세 글자인 enter",
+      {
+        kind: "enter",
+        name: "가나다라마바사아자차카타파",
+        at: AT,
+        facing: FACING,
+      },
+    ],
+    ["위치가 없는 enter", { kind: "enter", name: "민수", facing: FACING }],
+    ["방향이 없는 enter", { kind: "enter", name: "민수", at: AT }],
+    ["위치가 없는 moved", { kind: "moved", facing: FACING }],
+    ["위치가 null", { kind: "moved", at: null, facing: FACING }],
+    ["z 가 없는 위치", { kind: "moved", at: { x: 1 }, facing: FACING }],
+    ["좌표가 문자열", { kind: "moved", at: { ...AT, x: "2" }, facing: FACING }],
+    ["좌표가 NaN", { kind: "moved", at: { ...AT, z: Number.NaN }, facing: 0 }],
+    ["방향이 없는 moved", { kind: "moved", at: AT }],
+    ["방향이 문자열", { kind: "moved", at: AT, facing: "0" }],
+    [
+      "JSON 에서 Infinity 가 된 방향",
       JSON.parse(
-        '{ "kind": "gloveMoved", "at": { "x": 1e400, "y": 0, "z": 0 } }',
+        '{ "kind": "moved", "at": { "x": 1, "z": 2 }, "facing": 1e400 }',
       ),
-    ],
-    ["타격이 없는 struck", { kind: "struck" }],
-    [
-      "알 수 없는 타격",
-      {
-        kind: "struck",
-        blow: { kind: "hook", hitFromCenter: HIT, fist: FIST },
-      },
-    ],
-    [
-      "주먹 방향이 없는 잽",
-      { kind: "struck", blow: { kind: "jab", hitFromCenter: HIT } },
-    ],
-    [
-      "맞은 자리가 유한하지 않은 잽",
-      {
-        kind: "struck",
-        blow: {
-          kind: "jab",
-          hitFromCenter: { ...HIT, z: Number.POSITIVE_INFINITY },
-          fist: FIST,
-        },
-      },
-    ],
-    [
-      "빠르기가 없는 휘두르기",
-      {
-        kind: "struck",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST },
-      },
-    ],
-    [
-      "빠르기가 문자열인 휘두르기",
-      {
-        kind: "struck",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST, speed: "2" },
-      },
     ],
   ])("%s 는 거부한다", (_label, input) => {
     expect(() => parseClientMessage(input)).toThrow("Invalid home message");
@@ -116,202 +109,127 @@ describe("parseClientMessage", () => {
 });
 
 describe("parseServerMessage", () => {
+  const MINSU = { id: 1, name: "민수", at: AT, facing: FACING, away: false };
+  const JIWOO = {
+    id: 3,
+    name: "지우",
+    at: { x: 0.5, z: 1 },
+    facing: 0,
+    away: true,
+  };
+
   it.each([
     [
-      "방문자에게 보낸 welcome",
+      "안에 있는 사람들을 담은 welcome",
       {
         kind: "welcome",
-        you: { as: "visitor", color: "blue", extra: 1 },
         visitors: [
-          { color: "red", glove: { ...GLOVE, w: 1 }, away: false },
-          { color: "yellow", glove: null },
+          { ...MINSU, at: { ...AT, y: 1 }, extra: 1 },
+          { ...JIWOO, name: " 지우 " },
         ],
-        ball: {
-          ...BALL,
-          swing: { ...BALL.swing, extra: 1 },
-          lean: { ...BALL.lean, aboutZ: { ...BALL.lean.aboutZ, extra: 1 } },
-          extra: 1,
-        },
         extra: 1,
       },
-      {
-        kind: "welcome",
-        you: { as: "visitor", color: "blue" },
-        visitors: [
-          { color: "red", glove: GLOVE },
-          { color: "yellow", glove: null },
-        ],
-        ball: BALL,
-      },
+      { kind: "welcome", visitors: [MINSU, JIWOO] },
     ],
     [
-      "관중에게 보낸 welcome",
-      {
-        kind: "welcome",
-        you: { as: "spectator", color: "green" },
-        visitors: [],
-        ball: BALL,
-      },
-      { kind: "welcome", you: { as: "spectator" }, visitors: [], ball: BALL },
+      "아무도 없는 welcome",
+      { kind: "welcome", visitors: [] },
+      { kind: "welcome", visitors: [] },
     ],
     [
-      "promoted",
-      { kind: "promoted", color: "green", extra: 1 },
-      { kind: "promoted", color: "green" },
+      "entered",
+      { kind: "entered", id: 7, extra: 1 },
+      { kind: "entered", id: 7 },
+    ],
+    [
+      "entryRefused",
+      { kind: "entryRefused", extra: 1 },
+      { kind: "entryRefused" },
     ],
     [
       "visitorArrived",
-      { kind: "visitorArrived", color: "blue", at: GLOVE },
-      { kind: "visitorArrived", color: "blue" },
+      {
+        kind: "visitorArrived",
+        id: 1,
+        name: "민수",
+        at: AT,
+        facing: FACING,
+        away: true,
+      },
+      { kind: "visitorArrived", id: 1, name: "민수", at: AT, facing: FACING },
     ],
     [
       "visitorLeft",
-      { kind: "visitorLeft", color: "red", extra: 1 },
-      { kind: "visitorLeft", color: "red" },
+      { kind: "visitorLeft", id: 1, extra: 1 },
+      { kind: "visitorLeft", id: 1 },
     ],
     [
-      "위치가 있는 gloveMoved",
-      { kind: "gloveMoved", color: "yellow", at: { ...GLOVE, w: 1 } },
-      { kind: "gloveMoved", color: "yellow", at: GLOVE },
+      "moved",
+      { kind: "moved", id: 1, at: { ...AT, y: 0 }, facing: FACING },
+      { kind: "moved", id: 1, at: AT, facing: FACING },
     ],
     [
-      "위치가 null 인 gloveMoved",
-      { kind: "gloveMoved", color: "green", at: null },
-      { kind: "gloveMoved", color: "green", at: null },
+      "wentAway",
+      { kind: "wentAway", id: 1, extra: 1 },
+      { kind: "wentAway", id: 1 },
     ],
     [
-      "struck",
-      {
-        kind: "struck",
-        color: "red",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST, speed: 2.5 },
-        extra: 1,
-      },
-      {
-        kind: "struck",
-        color: "red",
-        blow: { kind: "swipe", hitFromCenter: HIT, fist: FIST, speed: 2.5 },
-      },
+      "cameBack",
+      { kind: "cameBack", id: 1, extra: 1 },
+      { kind: "cameBack", id: 1 },
     ],
-    [
-      "ball",
-      { kind: "ball", ball: { ...BALL, extra: 1 } },
-      { kind: "ball", ball: BALL },
-    ],
-  ])(
-    "%s 메시지는 알 수 없는 필드를 버리고 읽는다",
-    (_label, input, expected) => {
-      expect(parseServerMessage(input)).toEqual(expected);
-    },
-  );
+  ])("%s 메시지를 읽고 알 수 없는 필드는 버린다", (_label, input, expected) => {
+    expect(parseServerMessage(input)).toEqual(expected);
+  });
 
   it.each([
     ["null", null],
-    ["문자열", "ball"],
-    ["kind 가 없음", { color: "red" }],
-    ["알 수 없는 kind", { kind: "trophyAwarded", color: "red" }],
-    ["방문자가 보내는 kind", { kind: "wentAway" }],
-    ["알 수 없는 색", { kind: "visitorArrived", color: "purple" }],
-    ["색이 없음", { kind: "promoted" }],
+    ["문자열", "welcome"],
+    ["kind 가 없음", { id: 1 }],
+    ["알 수 없는 kind", { kind: "trophyAwarded", id: 1 }],
+    ["웹만 보내는 kind", { kind: "leave" }],
+    ["지운 kind", { kind: "ball", ball: {} }],
+    ["방문자 목록이 없는 welcome", { kind: "welcome" }],
+    ["방문자 목록이 배열이 아닌 welcome", { kind: "welcome", visitors: {} }],
     [
-      "레킹볼이 없는 welcome",
-      { kind: "welcome", you: { as: "spectator" }, visitors: [] },
-    ],
-    [
-      "방문자 목록이 배열이 아닌 welcome",
-      { kind: "welcome", you: { as: "spectator" }, visitors: {}, ball: BALL },
-    ],
-    [
-      "글러브가 빠진 방문자",
+      "자리 비움이 빠진 방문자",
       {
         kind: "welcome",
-        you: { as: "spectator" },
-        visitors: [{ color: "red" }],
-        ball: BALL,
+        visitors: [{ id: 1, name: "민수", at: AT, facing: 0 }],
       },
     ],
     [
-      "알 수 없는 자리",
-      { kind: "welcome", you: { as: "owner" }, visitors: [], ball: BALL },
+      "자리 비움이 boolean 이 아닌 방문자",
+      { kind: "welcome", visitors: [{ ...MINSU, away: "no" }] },
     ],
     [
-      "색이 없는 방문자 자리",
-      { kind: "welcome", you: { as: "visitor" }, visitors: [], ball: BALL },
-    ],
-    ["위치가 빠진 gloveMoved", { kind: "gloveMoved", color: "red" }],
-    [
-      "알 수 없는 타격",
+      "이름이 열세 글자인 방문자",
       {
-        kind: "struck",
-        color: "red",
-        blow: { kind: "hook", hitFromCenter: HIT, fist: FIST },
+        kind: "welcome",
+        visitors: [{ ...MINSU, name: "가나다라마바사아자차카타파" }],
       },
     ],
-    ["레킹볼이 null", { kind: "ball", ball: null }],
+    ["id 가 없는 entered", { kind: "entered" }],
+    ["id 가 문자열", { kind: "visitorLeft", id: "1" }],
+    ["id 가 없는 moved", { kind: "moved", at: AT, facing: FACING }],
+    ["위치가 없는 moved", { kind: "moved", id: 1, facing: FACING }],
     [
-      "속도가 NaN 인 레킹볼",
+      "방향이 NaN 인 visitorArrived",
       {
-        kind: "ball",
-        ball: {
-          ...BALL,
-          swing: { ...BALL.swing, velocity: { x: Number.NaN, y: 0, z: 0 } },
-        },
+        kind: "visitorArrived",
+        id: 1,
+        name: "민수",
+        at: AT,
+        facing: Number.NaN,
       },
     ],
     [
-      "JSON 에서 Infinity 가 된 비틀림",
-      JSON.parse(
-        JSON.stringify({ kind: "ball", ball: BALL }).replace(
-          '"rate":-1.2',
-          '"rate":1e400',
-        ),
-      ),
+      "이름이 없는 visitorArrived",
+      { kind: "visitorArrived", id: 1, at: AT, facing: 0 },
     ],
-    [
-      "aboutZ 가 빠진 기우뚱",
-      {
-        kind: "ball",
-        ball: { ...BALL, lean: { aboutX: BALL.lean.aboutX } },
-      },
-    ],
-    [
-      "히트스톱이 문자열인 레킹볼",
-      { kind: "ball", ball: { ...BALL, hitStopLeft: "0.04" } },
-    ],
-    [
-      "남은 시간이 빠진 레킹볼",
-      {
-        kind: "ball",
-        ball: {
-          swing: BALL.swing,
-          twist: BALL.twist,
-          lean: BALL.lean,
-          hitStopLeft: BALL.hitStopLeft,
-        },
-      },
-    ],
+    ["id 가 없는 wentAway", { kind: "wentAway" }],
+    ["id 가 없는 cameBack", { kind: "cameBack" }],
   ])("%s 는 거부한다", (_label, input) => {
     expect(() => parseServerMessage(input)).toThrow("Invalid home message");
-  });
-
-  it("서버가 JSON 으로 보낸 움직이는 레킹볼을 되읽으면 같은 수가 나온다", () => {
-    const jabbed = strikeBall(restingBall(), {
-      kind: "jab",
-      hitFromCenter: new Vector3(0.12, 0.05, 0.25),
-      fist: new Vector3(-0.2, 0.1, -1).normalize(),
-    }).motion;
-    const swung = advanceBall(jabbed, 0.3).motion;
-    const swiped = strikeBall(swung, {
-      kind: "swipe",
-      hitFromCenter: new Vector3(-0.2, -0.1, 0.18),
-      fist: new Vector3(1, 0.3, -0.4).normalize(),
-      speed: 2.5,
-    }).motion;
-    const ball = advanceBall(swiped, 0.01).motion;
-    const received: unknown = JSON.parse(
-      JSON.stringify({ kind: "ball", ball }),
-    );
-
-    expect(parseServerMessage(received)).toEqual({ kind: "ball", ball });
   });
 });
