@@ -18,7 +18,12 @@ interface Played {
   readonly sent: readonly ClientMessage[];
 }
 
-function play(events: readonly EntryEvent[], from = INITIAL_ENTRY): Played {
+const MODEL_LOADED: EntryEvent = { kind: "characterLoaded" };
+
+// 대부분의 경우는 캐릭터 모델을 다 받은 뒤에 일어나므로, 거기서 시작합니다.
+const READY = stepEntry(INITIAL_ENTRY, MODEL_LOADED).entry;
+
+function play(events: readonly EntryEvent[], from = READY): Played {
   return events.reduce<Played>(
     ({ entry, sent }, event) => {
       const stepped = stepEntry(entry, event);
@@ -312,6 +317,55 @@ describe("캐릭터 모델을 불러오지 못하면", () => {
 
   it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
     const { entry, sent } = play([WELCOME, OPEN, FAILED, submit("모모")]);
+
+    expect(sent).toEqual([]);
+    expect(entry.stage.kind).toBe("naming");
+  });
+});
+
+describe("캐릭터 모델을 받는 중에는", () => {
+  it("입장하기를 잠그고, 다 받으면 연다", () => {
+    const loading = play([WELCOME], INITIAL_ENTRY).entry;
+
+    expect(doorOf(loading, 0)).toBe("loading");
+    expect(doorOf(play([MODEL_LOADED], loading).entry, 0)).toBe("open");
+  });
+
+  it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
+    const { entry, sent } = play(
+      [WELCOME, OPEN, submit("모모")],
+      INITIAL_ENTRY,
+    );
+
+    expect(sent).toEqual([]);
+    expect(entry.stage.kind).toBe("naming");
+  });
+
+  it("다 받기 전에 실패하면 입장할 수 없다", () => {
+    const { entry } = play(
+      [WELCOME, { kind: "characterLoadFailed" }],
+      INITIAL_ENTRY,
+    );
+
+    expect(doorOf(entry, 0)).toBe("unavailable");
+  });
+});
+
+describe("방을 그릴 수 없으면", () => {
+  const ROOM_FAILED: EntryEvent = { kind: "roomFailed" };
+
+  it("입장하기를 잠그고, 연결이나 자리보다 그 이유를 먼저 알린다", () => {
+    const { entry } = play([WELCOME, ROOM_FAILED, DISCONNECTED], INITIAL_ENTRY);
+
+    expect(doorOf(entry, VISITOR_SEATS)).toBe("undrawable");
+    expect(namingHint(doorOf(entry, VISITOR_SEATS), "모모")).toEqual({
+      text: "이 브라우저에서는 방을 그릴 수 없습니다",
+      bad: true,
+    });
+  });
+
+  it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
+    const { entry, sent } = play([WELCOME, OPEN, ROOM_FAILED, submit("모모")]);
 
     expect(sent).toEqual([]);
     expect(entry.stage.kind).toBe("naming");

@@ -4,6 +4,7 @@ import {
   type Ref,
   Suspense,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useRef,
 } from "react";
@@ -34,6 +35,8 @@ const CHARACTER_MODEL = {
 const BLEND_SECONDS = 0.2;
 
 export interface PreloadCharacterProps {
+  /** 캐릭터 모델을 다 받으면 한 번 알립니다. */
+  readonly onLoaded: () => void;
   /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. */
   readonly onLoadFailed: () => void;
 }
@@ -42,18 +45,27 @@ export interface PreloadCharacterProps {
  * 안에 아무도 없어도 캐릭터 모델을 미리 불러 둡니다. 첫 입장에서 캐릭터가 연출 중간에 늦게 나타나지 않게 하고,
  * 불러오지 못하면 입장하기 전에 알 수 있게 합니다.
  */
-export function PreloadCharacter({ onLoadFailed }: PreloadCharacterProps) {
+export function PreloadCharacter({
+  onLoaded,
+  onLoadFailed,
+}: PreloadCharacterProps) {
   return (
     <LoadFailure onLoadFailed={onLoadFailed}>
       <Suspense fallback={null}>
-        <LoadModel />
+        <LoadModel onLoaded={onLoaded} />
       </Suspense>
     </LoadFailure>
   );
 }
 
-function LoadModel() {
+function LoadModel({ onLoaded }: { readonly onLoaded: () => void }) {
+  const reportLoaded = useEffectEvent(onLoaded);
+
   useLoader(GLTFLoader, CHARACTER_MODEL.url);
+
+  useEffect(() => {
+    reportLoaded();
+  }, []);
 
   return null;
 }

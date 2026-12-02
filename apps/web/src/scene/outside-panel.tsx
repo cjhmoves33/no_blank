@@ -28,7 +28,13 @@ export function OutsidePanel({
         className={live ? LIVE_BUTTON : LOCKED_BUTTON}
         onClick={onOpen}
       >
-        <span className={door === "connecting" ? "animate-pulse" : undefined}>
+        <span
+          className={
+            door === "connecting" || door === "loading"
+              ? "animate-pulse"
+              : undefined
+          }
+        >
           {DOOR_LABEL[door]}
         </span>
       </button>

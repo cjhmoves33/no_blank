@@ -31,10 +31,13 @@ type Entering = Extract<Stage, { kind: "entering" }>;
 type Seated = Extract<Stage, { kind: "arriving" | "inside" }>;
 type Leaving = Extract<Stage, { kind: "leaving" }>;
 
+type CharacterModel = "loading" | "loaded" | "failed";
+
 export interface Entry {
   readonly link: Link;
   readonly hidden: boolean;
-  readonly characterLoadFailed: boolean;
+  readonly character: CharacterModel;
+  readonly roomFailed: boolean;
   readonly stage: Stage;
 }
 
@@ -43,14 +46,23 @@ export type EntryEvent =
   | { readonly kind: "open" }
   | { readonly kind: "close" }
   | { readonly kind: "exit" }
+  | { readonly kind: "characterLoaded" }
   | { readonly kind: "characterLoadFailed" }
+  | { readonly kind: "roomFailed" }
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
   | { readonly kind: "showEnded" }
   | { readonly kind: "submit"; readonly typed: string; readonly start: Stance };
 
 export type Door =
-  "connecting" | "stopped" | "full" | "entering" | "unavailable" | "open";
+  | "connecting"
+  | "stopped"
+  | "full"
+  | "entering"
+  | "loading"
+  | "unavailable"
+  | "undrawable"
+  | "open";
 
 interface Hint {
   readonly text: string;
@@ -65,7 +77,8 @@ interface Stepped {
 export const INITIAL_ENTRY: Entry = {
   link: "connecting",
   hidden: false,
-  characterLoadFailed: false,
+  character: "loading",
+  roomFailed: false,
   stage: { kind: "watching", notice: null },
 };
 
@@ -75,8 +88,8 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
     ...entry,
     link: linkAfter(entry.link, event),
     hidden: hiddenAfter(entry.hidden, event),
-    characterLoadFailed:
-      entry.characterLoadFailed || event.kind === "characterLoadFailed",
+    character: characterAfter(entry.character, event),
+    roomFailed: entry.roomFailed || event.kind === "roomFailed",
   };
 
   switch (stage.kind) {
@@ -99,12 +112,20 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "entering";
   }
 
-  if (entry.characterLoadFailed) {
+  if (entry.roomFailed) {
+    return "undrawable";
+  }
+
+  if (entry.character === "failed") {
     return "unavailable";
   }
 
   if (entry.link !== "linked") {
     return entry.link;
+  }
+
+  if (entry.character === "loading") {
+    return "loading";
   }
 
   return seatsTaken >= VISITOR_SEATS ? "full" : "open";
@@ -121,6 +142,7 @@ const LOCKED_DOOR_TEXT: Partial<Record<Door, string>> = {
   stopped: "연결이 끊겼습니다",
   full: "남은 자리가 없습니다",
   unavailable: "캐릭터를 불러오지 못했습니다",
+  undrawable: "이 브라우저에서는 방을 그릴 수 없습니다",
 };
 
 export function namingHint(door: Door, typed: string): Hint {
@@ -163,6 +185,19 @@ function linkAfter(link: Link, event: EntryEvent): Link {
   return LINK_AFTER[event.kind] ?? link;
 }
 
+function characterAfter(
+  character: CharacterModel,
+  event: EntryEvent,
+): CharacterModel {
+  if (event.kind === "characterLoadFailed") {
+    return "failed";
+  }
+
+  return event.kind === "characterLoaded" && character === "loading"
+    ? "loaded"
+    : character;
+}
+
 function hiddenAfter(hidden: boolean, event: EntryEvent): boolean {
   if (event.kind === "tabHidden" || event.kind === "tabShown") {
     return event.kind === "tabHidden";
@@ -187,7 +222,8 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
   if (
     event.kind !== "submit" ||
     entry.link !== "linked" ||
-    entry.characterLoadFailed ||
+    entry.character !== "loaded" ||
+    entry.roomFailed ||
     nameProblem(event.typed) !== null
   ) {
     return stay(entry);

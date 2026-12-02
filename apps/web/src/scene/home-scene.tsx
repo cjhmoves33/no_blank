@@ -16,7 +16,14 @@ import {
 } from "@no-blank/room-scene";
 import type { Visitor } from "@no-blank/shared";
 import { catchError } from "next/error";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 
 import {
   type Door,
@@ -47,9 +54,11 @@ const NOBODY: readonly Visitor[] = [];
 
 const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
 
-const NoticeOnRoomError = catchError(() => (
-  <ProblemNotice>이 브라우저에서는 방을 그릴 수 없습니다.</ProblemNotice>
-));
+const ReportRoomError = catchError(
+  ({ onFailed }: { readonly onFailed: () => void }) => (
+    <ReportFailure onFailed={onFailed} />
+  ),
+);
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
@@ -77,10 +86,19 @@ export function HomeScene() {
 
   return (
     <div className="fixed inset-0">
-      <NoticeOnRoomError>
+      <ReportRoomError
+        onFailed={() => {
+          dispatch({ kind: "roomFailed" });
+        }}
+      >
         <RoomCanvas room={ROOM}>
           <Room room={ROOM} />
-          <PreloadCharacter onLoadFailed={noticeCharacterLoadFailed} />
+          <PreloadCharacter
+            onLoaded={() => {
+              dispatch({ kind: "characterLoaded" });
+            }}
+            onLoadFailed={noticeCharacterLoadFailed}
+          />
           <SelfView
             stage={stage}
             dims={dims}
@@ -98,7 +116,10 @@ export function HomeScene() {
             onLoadFailed={noticeCharacterLoadFailed}
           />
         </RoomCanvas>
-      </NoticeOnRoomError>
+      </ReportRoomError>
+      {entry.roomFailed ? (
+        <ProblemNotice>이 브라우저에서는 방을 그릴 수 없습니다.</ProblemNotice>
+      ) : null}
       {charactersFailed ? (
         <ProblemNotice>
           캐릭터를 불러오지 못했습니다.
@@ -124,6 +145,16 @@ export function HomeScene() {
       <DimCurtain ref={curtain} />
     </div>
   );
+}
+
+function ReportFailure({ onFailed }: { readonly onFailed: () => void }) {
+  const reportFailed = useEffectEvent(onFailed);
+
+  useEffect(() => {
+    reportFailed();
+  }, []);
+
+  return null;
 }
 
 interface StageControlsProps {
