@@ -10,7 +10,7 @@ export type Facing = number;
 /** 입장할 때마다 서버가 새로 주는 번호입니다. 나갔다가 다시 입장하면 새 번호를 받습니다. */
 export type VisitorId = number;
 
-/** 한 홈에 함께 입장해 있을 수 있는 사람 수입니다. 계정이 생기기 전인 지금은 주인도 이 자리 하나를 씁니다. */
+/** 한 홈에 함께 입장해 있을 수 있는 사람 수입니다. */
 export const VISITOR_SEATS = 4;
 
 export interface Visitor {
@@ -41,7 +41,6 @@ export type ClientMessage =
 export type ServerMessage =
   | {
       readonly kind: "welcome";
-      /** 연결한 사람은 모두 관중으로 시작하므로, 지금 홈 안에 있는 사람들만 담습니다. */
       readonly visitors: readonly Visitor[];
     }
   | { readonly kind: "entered"; readonly id: VisitorId }
@@ -115,10 +114,6 @@ const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
 const VISIBLE =
   /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
 
-/**
- * 입장할 때 적은 이름을 앞뒤 공백을 지우고 NFC 로 맞춰 돌려줍니다. 코드 포인트로 12자 이하여야 하고,
- * 눈에 보이는 글자가 하나 이상 있어야 하며, 줄바꿈이나 폭 없는 공백 같은 보이지 않는 문자는 거부합니다.
- */
 export function parseName(input: unknown): string {
   if (typeof input === "string") {
     const name = input.normalize("NFC").trim();
