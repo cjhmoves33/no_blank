@@ -17,10 +17,11 @@ import {
   ThirdPersonWalk,
 } from "@no-blank/room-scene";
 import Link from "next/link";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import type { Group, Vector3Tuple } from "three";
 
 import { FreeOrbit } from "./free-orbit";
+import { HomeScreenPrototypeBench } from "./home-screen-prototype";
 import type { Subject } from "./subjects";
 
 const SCREEN: CSSProperties = { position: "fixed", inset: 0 };
@@ -103,6 +104,27 @@ function RoomBench() {
   const [shown, setShown] = useState<Group | null>(null);
   const [view, setView] = useState<RoomView>("diorama");
   const [showCells, setShowCells] = useState(true);
+  // PROTOTYPE: 홈 화면 프로토타입. ?variant= 가 있으면 바로 엽니다.
+  const [prototype, setPrototype] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("variant")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- PROTOTYPE: 주소의 ?variant= 를 처음 그릴 때 한 번 읽습니다.
+      setPrototype(true);
+    }
+  }, []);
+
+  if (prototype) {
+    return (
+      <HomeScreenPrototypeBench
+        room={ROOM}
+        onExit={() => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setPrototype(false);
+        }}
+      />
+    );
+  }
 
   return (
     <div style={SCREEN}>
@@ -133,6 +155,15 @@ function RoomBench() {
             {option.name}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            window.history.replaceState(null, "", "?variant=A");
+            setPrototype(true);
+          }}
+        >
+          홈 화면 (프로토타입)
+        </button>
         <label>
           <input
             type="checkbox"
