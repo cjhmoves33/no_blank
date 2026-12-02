@@ -1,7 +1,6 @@
-import type { ServerMessage } from "@no-blank/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectToHome } from "./home-connection";
+import { connectToHome, type HomeEvent } from "./home-connection";
 
 let sockets: FakeWebSocket[] = [];
 let server: "up" | "down" = "up";
@@ -122,7 +121,7 @@ describe("connectToHome", () => {
   );
 
   it("서버가 보낸 홈 메시지를 읽어 건넨다", () => {
-    const received: ServerMessage[] = [];
+    const received: HomeEvent[] = [];
 
     connectToHome((message) => received.push(message));
     accept(latestSocket());
@@ -135,7 +134,7 @@ describe("connectToHome", () => {
   });
 
   it("읽지 못한 메시지는 건네지 않고 연결을 이어 간다", async () => {
-    const received: ServerMessage[] = [];
+    const received: HomeEvent[] = [];
 
     connectToHome((message) => received.push(message));
     const socket = latestSocket();
@@ -150,6 +149,44 @@ describe("connectToHome", () => {
     expect(received).toEqual([{ kind: "visitorLeft", id: 1 }]);
     expect(socket.closedByPage).toBe(false);
     expect(sockets).toHaveLength(1);
+  });
+
+  it("열렸던 연결이 끊기면 끊겼다고 알린다", () => {
+    const received: HomeEvent[] = [];
+
+    connectToHome((event) => received.push(event));
+    accept(latestSocket());
+    send(latestSocket(), JSON.stringify({ kind: "welcome", visitors: [] }));
+    hangUp(latestSocket());
+
+    expect(received).toEqual([
+      { kind: "welcome", visitors: [] },
+      { kind: "disconnected" },
+    ]);
+  });
+
+  it("다시 연결하려다 열리지 못한 연결은 끊김을 다시 알리지 않는다", async () => {
+    const received: HomeEvent[] = [];
+
+    connectToHome((event) => received.push(event));
+    accept(latestSocket());
+    server = "down";
+    hangUp(latestSocket());
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(sockets.length).toBeGreaterThan(2);
+    expect(received).toEqual([{ kind: "disconnected" }]);
+  });
+
+  it("페이지가 close() 로 닫을 때는 끊김을 알리지 않는다", async () => {
+    const received: HomeEvent[] = [];
+    const connection = connectToHome((event) => received.push(event));
+
+    accept(latestSocket());
+    connection.close();
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(received).toEqual([]);
   });
 
   it("서버에 닿지 않으면 1, 2, 4, 8, 10, 10초를 기다리며 다시 시도한다", async () => {

@@ -1,6 +1,7 @@
 import { CHARACTER_HEIGHT, type FloorPoint } from "@no-blank/room-rules";
 import { MathUtils, Vector3 } from "three";
 
+import { approach } from "./approach";
 import type { CameraView } from "./diorama-view";
 import { DIORAMA, THIRD_PERSON } from "./measurements";
 
@@ -40,12 +41,7 @@ export function trail(
   to: FloorPoint,
   seconds: number,
 ): FloorPoint {
-  const kept = Math.exp(-seconds / THIRD_PERSON.trailTime);
-
-  return {
-    x: to.x + (from.x - to.x) * kept,
-    z: to.z + (from.z - to.z) * kept,
-  };
+  return approach(from, to, { seconds, time: THIRD_PERSON.trailTime });
 }
 
 export function thirdPersonView(

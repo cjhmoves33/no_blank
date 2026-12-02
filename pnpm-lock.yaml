@@ -120,6 +120,12 @@ importers:
       '@no-blank/gym':
         specifier: workspace:*
         version: link:../../packages/gym
+      '@no-blank/room-rules':
+        specifier: workspace:*
+        version: link:../../packages/room-rules
+      '@no-blank/room-scene':
+        specifier: workspace:*
+        version: link:../../packages/room-scene
       '@no-blank/shared':
         specifier: workspace:*
         version: link:../../packages/shared

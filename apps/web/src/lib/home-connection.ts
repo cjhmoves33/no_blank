@@ -16,8 +16,9 @@ type Link =
   | { readonly kind: "resting" }
   | { readonly kind: "stopped" };
 
+export type HomeEvent = ServerMessage | { readonly kind: "disconnected" };
+
 interface HomeConnection {
-  /** 체육관 위에서 커서를 움직였거나 탭이 다시 보이게 되었음을 알립니다. */
   noticeActivity(): void;
   close(): void;
 }
@@ -27,7 +28,7 @@ interface HomeConnection {
  * 부른 순간을 페이지를 연 활동으로 칩니다.
  */
 export function connectToHome(
-  onMessage: (message: ServerMessage) => void,
+  onEvent: (event: HomeEvent) => void,
 ): HomeConnection {
   let link: Link = { kind: "stopped" };
   let retryMilliseconds = FIRST_RETRY_MILLISECONDS;
@@ -35,20 +36,26 @@ export function connectToHome(
 
   function connect(): void {
     const socket = new WebSocket(HOME_SOCKET_URL);
+    let opened = false;
 
     socket.addEventListener("open", () => {
+      opened = true;
       retryMilliseconds = FIRST_RETRY_MILLISECONDS;
     });
     socket.addEventListener("message", (event) => {
       const message = readMessage(event.data);
 
       if (message !== null) {
-        onMessage(message);
+        onEvent(message);
       }
     });
     socket.addEventListener("close", (event) => {
       if (link.kind !== "linked") {
         return;
+      }
+
+      if (opened) {
+        onEvent({ kind: "disconnected" });
       }
 
       if (event.code === POLICY_VIOLATION) {

@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@no-blank/gym": "workspace:*",
+    "@no-blank/room-rules": "workspace:*",
+    "@no-blank/room-scene": "workspace:*",
     "@no-blank/shared": "workspace:*",
     "@react-three/fiber": "catalog:",
     "next": "catalog:",

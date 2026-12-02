@@ -19,6 +19,18 @@ const SHADOW_MAP: [number, number] = [2048, 2048];
 
 /** 방을 그리는 캔버스입니다. 배경, 빛, 그림자를 담고, 카메라는 자식이 정합니다. */
 export function RoomCanvas({ room, children }: RoomCanvasProps) {
+  return (
+    <Canvas dpr={[1, 2]} shadows="percentage" gl={RENDERER} camera={CAMERA}>
+      <color attach="background" args={[PALETTE.background]} />
+      <hemisphereLight args={[LIGHT.sky, LIGHT.ground, LIGHT.skyIntensity]} />
+      <Sunlight room={room} />
+      {children}
+    </Canvas>
+  );
+}
+
+// three 의 객체는 만들 때 Math.random() 으로 id 를 정하므로, 서버에서 미리 그리는 캔버스 바깥이 아니라 캔버스 안에서 만듭니다.
+function Sunlight({ room }: { readonly room: BuiltRoom }) {
   const { width, depth } = floorSize(room.layout);
   const shadowReach = Math.max(width, depth);
   // 햇빛의 target 은 장면 밖에 있어 three 가 위치를 갱신하지 않으므로, 만들 때 직접 갱신합니다.
@@ -32,27 +44,22 @@ export function RoomCanvas({ room, children }: RoomCanvasProps) {
   }, [width, depth]);
 
   return (
-    <Canvas dpr={[1, 2]} shadows="percentage" gl={RENDERER} camera={CAMERA}>
-      <color attach="background" args={[PALETTE.background]} />
-      <hemisphereLight args={[LIGHT.sky, LIGHT.ground, LIGHT.skyIntensity]} />
-      <directionalLight
-        castShadow
-        color={LIGHT.sun}
-        intensity={LIGHT.sunIntensity}
-        position={[
-          width / 2 + LIGHT.sunFrom[0],
-          LIGHT.sunFrom[1],
-          depth / 2 + LIGHT.sunFrom[2],
-        ]}
-        target={center}
-        shadow-mapSize={SHADOW_MAP}
-        shadow-camera-left={-shadowReach}
-        shadow-camera-right={shadowReach}
-        shadow-camera-top={shadowReach}
-        shadow-camera-bottom={-shadowReach}
-        shadow-camera-far={60}
-      />
-      {children}
-    </Canvas>
+    <directionalLight
+      castShadow
+      color={LIGHT.sun}
+      intensity={LIGHT.sunIntensity}
+      position={[
+        width / 2 + LIGHT.sunFrom[0],
+        LIGHT.sunFrom[1],
+        depth / 2 + LIGHT.sunFrom[2],
+      ]}
+      target={center}
+      shadow-mapSize={SHADOW_MAP}
+      shadow-camera-left={-shadowReach}
+      shadow-camera-right={shadowReach}
+      shadow-camera-top={shadowReach}
+      shadow-camera-bottom={-shadowReach}
+      shadow-camera-far={60}
+    />
   );
 }

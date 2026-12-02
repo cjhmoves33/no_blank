@@ -17,12 +17,9 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 
 import { LONGEST_FRAME } from "./measurements";
 
-/**
- * 모델은 +z 를 봅니다.
- * 앱은 url 에 docs/research/character-asset.md 대로 다듬은 KayKit Rogue(CC0)를 둡니다.
- */
+/** 모델은 +z 를 봅니다. 파일은 docs/research/character-asset.md 대로 다듬은 KayKit Rogue(CC0)입니다. */
 const CHARACTER_MODEL = {
-  url: "/models/rogue.glb",
+  url: new URL("./models/rogue.glb", import.meta.url).href,
   idle: "Idle",
   walk: "Walking_A",
 } as const;

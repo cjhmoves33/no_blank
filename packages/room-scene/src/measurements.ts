@@ -45,3 +45,8 @@ export const THIRD_PERSON = {
   fadeWithin: 1,
   hideWithin: 0.5,
 } as const;
+
+/** time 은 이슈 #64 의 "약 0.1초에 걸쳐 보간"을, 초당 20번 받으며 걷는 캐릭터가 약 0.1초 늦게 따라오는 것으로 읽은 값입니다. */
+export const GLIDE = { time: 0.1, settle: 0.01 } as const;
+
+export const NAME_TAG_LIFT = 0.12;
