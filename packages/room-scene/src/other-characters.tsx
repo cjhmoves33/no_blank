@@ -7,7 +7,6 @@ import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
 import { LONGEST_FRAME, NAME_TAG_LIFT } from "./measurements";
 
-/** 서버에서 받은 다른 사람의 캐릭터 하나입니다. */
 export interface OtherCharacter extends Stance {
   readonly id: number;
 }
@@ -25,7 +24,6 @@ export interface OtherCharactersProps {
   readonly onNameTags: (places: readonly NameTagPlace[]) => void;
 }
 
-/** 다른 사람들의 캐릭터입니다. 받은 자세로 바로 뛰지 않고 glide 로 따라가며, 자리가 움직이는 동안 걷습니다. */
 export function OtherCharacters({
   characters,
   onNameTags,
@@ -34,7 +32,7 @@ export function OtherCharacters({
   const shown = useRef(new Map<number, Stance>());
   const [head] = useState(() => new Vector3());
 
-  // 탭이 가려져 프레임이 멈춘 동안에도 나간 사람의 지난 자세를 지워서, 같은 id 로 다시 들어온 사람이 지난 자리에서 미끄러져 오지 않게 합니다.
+  // 탭이 가려지면 브라우저가 프레임을 멈추므로, 나간 사람의 지난 자세는 useFrame 이 아니라 목록이 바뀔 때 지웁니다.
   useEffect(() => {
     const present = new Set(characters.map(({ id }) => id));
 
@@ -53,7 +51,6 @@ export function OtherCharacters({
 
     for (const character of characters) {
       const before = shown.current.get(character.id);
-      // 처음 보는 사람은 받은 자리에 바로 나타납니다.
       const glided = before
         ? glide(before, character, seconds)
         : { stance: character, walking: false };
@@ -61,7 +58,6 @@ export function OtherCharacters({
 
       shown.current.set(character.id, glided.stance);
 
-      // 모델을 불러오는 동안에는 캐릭터가 없으므로 이름표도 띄우지 않습니다.
       if (!handle) {
         continue;
       }

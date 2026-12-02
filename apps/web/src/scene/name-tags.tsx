@@ -3,7 +3,6 @@ import type { Visitor, VisitorId } from "@no-blank/shared";
 import { type Ref, useImperativeHandle, useRef } from "react";
 
 export interface NameTagsHandle {
-  /** 이름표를 places 의 점으로 옮기고, places 에 없는 사람의 이름표는 숨깁니다. */
   readonly place: (places: readonly NameTagPlace[]) => void;
 }
 
@@ -12,10 +11,6 @@ export interface NameTagsProps {
   readonly visitors: readonly Visitor[];
 }
 
-/**
- * 다른 사람의 캐릭터 위에 뜨는 이름표입니다. 캔버스 위에 얹은 HTML 이라 멀리서 보든 가까이서 보든 글자 크기가 같습니다.
- * 자리는 캐릭터가 움직일 때마다 바뀌므로, React 로 다시 그리지 않고 place 가 직접 옮깁니다.
- */
 export function NameTags({ ref, visitors }: NameTagsProps) {
   const tags = useRef(new Map<VisitorId, HTMLElement>());
 

@@ -21,7 +21,6 @@ const ROOM = buildRoom(DEFAULT_ROOM);
 
 const NOBODY: readonly Visitor[] = [];
 
-/** 관중이 보는 홈입니다. 운영자의 홈을 디오라마 시점으로 보고, 안에 있는 사람들이 움직이는 모습을 그대로 봅니다. */
 export function HomeScene() {
   const visitors = useHomeVisitors();
   const nameTags = useRef<NameTagsHandle>(null);
@@ -44,7 +43,6 @@ export function HomeScene() {
   );
 }
 
-/** 홈에 연결해 지금 안에 있는 사람들을 돌려줍니다. 커서를 움직이거나 키를 누르거나 탭으로 돌아오면 활동으로 칩니다. */
 function useHomeVisitors(): readonly Visitor[] {
   const [visitors, receive] = useReducer(updateVisitors, NOBODY);
 

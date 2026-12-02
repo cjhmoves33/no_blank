@@ -16,11 +16,9 @@ type Link =
   | { readonly kind: "resting" }
   | { readonly kind: "stopped" };
 
-/** 홈에서 일어난 일입니다. 서버의 메시지에, 열렸던 연결이 끊긴 것을 더했습니다. */
 export type HomeEvent = ServerMessage | { readonly kind: "disconnected" };
 
 interface HomeConnection {
-  /** 홈에서 커서를 움직였거나 키를 눌렀거나 탭이 다시 보이게 되었음을 알립니다. */
   noticeActivity(): void;
   close(): void;
 }
