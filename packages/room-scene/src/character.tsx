@@ -58,7 +58,7 @@ function LoadModel() {
   return null;
 }
 
-/** 자기 캐릭터입니다. 모델을 불러오지 못하면 그리지 않고, 그 실패는 PreloadCharacter 가 알립니다. */
+/** 모델을 불러오지 못하면 그리지 않습니다. 그 실패는 PreloadCharacter 가 알립니다. */
 export function SelfCharacter({ ref }: CharacterProps) {
   return (
     <LoadFailure onLoadFailed={leaveToPreload}>

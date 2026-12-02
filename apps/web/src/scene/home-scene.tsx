@@ -133,7 +133,6 @@ interface StageControlsProps {
   readonly dispatch: (event: EntryEvent) => void;
 }
 
-/** 단계에 따라 프로필 카드와 입장하기 버튼, 이름 창, 나가기 버튼을 고릅니다. */
 function StageControls({
   entry,
   door,
@@ -196,14 +195,12 @@ function StageControls({
 
 interface SelfViewProps {
   readonly stage: Entry["stage"];
-  /** 연출 대신 어두워짐 전환을 쓰는지입니다. 이때 화면은 전환의 가운데까지 바뀌기 전의 모습을 둡니다. */
   readonly dims: boolean;
   readonly exitFrom: SelfFrame | null;
   readonly onFrame: (frame: SelfFrame) => void;
   readonly onEnd: () => void;
 }
 
-/** 단계에 따라 캔버스의 카메라와 자기 캐릭터를 맡을 것을 고릅니다. */
 function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   switch (stage.kind) {
     case "watching":
@@ -241,10 +238,8 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
 interface Home {
   readonly visitors: readonly Visitor[];
   readonly entry: Entry;
-  /** 나가기 연출이 시작될 때의 자기 캐릭터와 카메라입니다. 아직 한 프레임도 없었으면 null 입니다. */
   readonly exitFrom: SelfFrame | null;
   readonly dispatch: (event: EntryEvent) => void;
-  /** 입장 연출과 3인칭 시점이 매 프레임 알리는 자기 캐릭터와 카메라입니다. */
   readonly track: (frame: SelfFrame) => void;
 }
 

@@ -13,21 +13,18 @@ import type { HomeEvent } from "./home-connection";
 
 type Link = "connecting" | "linked" | "stopped";
 
-/** 스스로 누르지 않은 나가기의 이유입니다. */
 type ExitReason = "disconnected" | "away";
 
 type Stage =
   | { readonly kind: "watching"; readonly notice: ExitReason | null }
   | { readonly kind: "naming" }
   | { readonly kind: "entering"; readonly start: Stance }
-  /** 입장 연출 중입니다. 동작 줄이기를 켠 사람에게는 어두워짐 전환 중입니다. */
   | {
       readonly kind: "arriving";
       readonly id: VisitorId;
       readonly start: Stance;
     }
   | { readonly kind: "inside"; readonly id: VisitorId; readonly start: Stance }
-  /** 나가기 연출 중입니다. 동작 줄이기를 켠 사람에게는 어두워짐 전환 중입니다. */
   | { readonly kind: "leaving"; readonly notice: ExitReason | null };
 
 type Entering = Extract<Stage, { kind: "entering" }>;
@@ -37,7 +34,6 @@ type Leaving = Extract<Stage, { kind: "leaving" }>;
 export interface Entry {
   readonly link: Link;
   readonly hidden: boolean;
-  /** 캐릭터 모델을 불러오지 못했으면 새로 고칠 때까지 입장할 수 없습니다. */
   readonly characterLoadFailed: boolean;
   readonly stage: Stage;
 }
@@ -50,7 +46,6 @@ export type EntryEvent =
   | { readonly kind: "characterLoadFailed" }
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
-  /** 입장 연출이나 나가기 연출, 또는 그 대신 보여 준 어두워짐 전환이 끝났습니다. */
   | { readonly kind: "showEnded" }
   | { readonly kind: "submit"; readonly typed: string; readonly start: Stance };
 
@@ -99,7 +94,6 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
   }
 }
 
-/** 입장하기 버튼의 상태입니다. seatsTaken 은 지금 홈 안에 있는 사람 수입니다. */
 export function doorOf(entry: Entry, seatsTaken: number): Door {
   if (entry.stage.kind === "entering") {
     return "entering";
@@ -129,7 +123,6 @@ const LOCKED_DOOR_TEXT: Partial<Record<Door, string>> = {
   unavailable: "캐릭터를 불러오지 못했습니다",
 };
 
-/** 이름 창의 입장 버튼 아래 안내 한 줄입니다. */
 export function namingHint(door: Door, typed: string): Hint {
   const locked = LOCKED_DOOR_TEXT[door];
 
@@ -151,7 +144,6 @@ const NOTICE_TEXT: Record<ExitReason, string> = {
   away: "자리를 10분 넘게 비워 홈에서 나왔습니다",
 };
 
-/** 스스로 누르지 않고 나왔을 때 카드 아래에 띄우는 안내입니다. */
 export function leftNotice(entry: Entry): string | null {
   const { stage } = entry;
 
@@ -266,7 +258,6 @@ function fromSeated(entry: Entry, seated: Seated, event: EntryEvent): Stepped {
   return stay(entry);
 }
 
-/** 탭이 가려져 있으면 나가기 연출 없이 바로 관중으로 돌아갑니다. */
 function sentOut(entry: Entry, reason: ExitReason): Entry {
   return {
     ...entry,

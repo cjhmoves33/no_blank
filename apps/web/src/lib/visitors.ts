@@ -30,7 +30,6 @@ const CHANGES_VISITORS: Record<HomeEvent["kind"], boolean> = {
   resumedRetrying: false,
 };
 
-/** 본인에게만 오는 응답과 다시 연결의 상태는 관중 목록을 바꾸지 않습니다. */
 export function changesVisitors(event: HomeEvent): event is VisitorsEvent {
   return CHANGES_VISITORS[event.kind];
 }

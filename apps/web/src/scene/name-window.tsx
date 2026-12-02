@@ -12,7 +12,6 @@ export interface NameWindowProps {
   readonly onClose: () => void;
 }
 
-/** 입장하기를 누르면 화면 위 가운데에 뜨는 창입니다. Enter 로 입장하고 Esc 로 닫습니다. */
 export function NameWindow({
   door,
   typed,
@@ -25,7 +24,7 @@ export function NameWindow({
   const hint = namingHint(door, typed);
   const live = door === "open" && !hint.bad;
 
-  // 들어가는 중에는 칸을 잠그므로, 거절되거나 끊겨 다시 풀리면 칸으로 돌아옵니다.
+  // 들어가는 중에는 입력을 막아 포커스가 빠지므로, 거절되거나 끊겨 다시 풀리면 포커스를 돌려줍니다.
   useEffect(() => {
     if (!entering) {
       input.current?.focus();

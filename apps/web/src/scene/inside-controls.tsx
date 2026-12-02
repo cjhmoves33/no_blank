@@ -4,7 +4,6 @@ export interface InsideControlsProps {
   readonly onExit: () => void;
 }
 
-/** 입장한 사람에게 보이는 왼쪽 위의 나가기 버튼과 아래 가운데의 조작 안내입니다. */
 export function InsideControls({ onExit }: InsideControlsProps) {
   const locked = usePointerLocked();
 

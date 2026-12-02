@@ -12,7 +12,6 @@ const ENTRY_VIEW = thirdPersonView(
   ENTRY_VIEW_ANGLE,
 );
 
-/** 보는 점 둘레에서 화면 세로의 절반에 담기는 길이입니다. 이 값이 커지면 방이 화면에서 작아집니다. */
 function reachOf({ position, target, fov }: CameraView): number {
   const [px, py, pz] = position;
   const [tx, ty, tz] = target;

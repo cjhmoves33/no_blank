@@ -23,13 +23,10 @@ type Link =
 export type HomeEvent =
   | ServerMessage
   | { readonly kind: "disconnected" }
-  /** 활동이 없거나 서버가 1008 로 끊어서 다시 연결을 멈췄습니다. */
   | { readonly kind: "stoppedRetrying" }
-  /** 멈춘 뒤에 활동이 생겨 다시 연결을 시작했습니다. */
   | { readonly kind: "resumedRetrying" };
 
 export interface HomeConnection {
-  /** 열린 연결로만 보내고, 그렇지 않으면 버립니다. 다시 연결된 뒤에 대신 보내지 않습니다. */
   send(message: ClientMessage): void;
   noticeActivity(): void;
   close(): void;
