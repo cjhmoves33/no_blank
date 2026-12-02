@@ -3,41 +3,91 @@
 import { buildRoom, DEFAULT_ROOM } from "@no-blank/room-rules";
 import {
   DioramaCamera,
+  EntryFlight,
+  ExitFlight,
   OtherCharacters,
+  preloadCharacter,
   Room,
   RoomCanvas,
+  type SelfFrame,
+  SelfStill,
+  startStance,
+  ThirdPersonWalk,
 } from "@no-blank/room-scene";
 import type { Visitor } from "@no-blank/shared";
 import { catchError } from "next/error";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { connectToHome } from "@/lib/home-connection";
+import {
+  type Door,
+  doorOf,
+  type Entry,
+  type EntryEvent,
+  INITIAL_ENTRY,
+  leftNotice,
+  stepEntry,
+} from "@/lib/entry";
+import { connectToHome, type HomeConnection } from "@/lib/home-connection";
+import { lastName, rememberName } from "@/lib/last-name";
+import { type MovedPace, paceMoved, startMovedPace } from "@/lib/moved-pace";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
+import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { changesVisitors, updateVisitors } from "@/lib/visitors";
 
+import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
+import { InsideControls } from "./inside-controls";
 import { NameTags, type NameTagsHandle } from "./name-tags";
+import { NameWindow } from "./name-window";
+import { OutsidePanel } from "./outside-panel";
 import { ProblemNotice } from "./problem-notice";
-import { ProfileCard } from "./profile-card";
 
 const ROOM = buildRoom(DEFAULT_ROOM);
 
 const NOBODY: readonly Visitor[] = [];
+
+const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
 
 const NoticeOnRoomError = catchError(() => (
   <ProblemNotice>이 브라우저에서는 방을 그릴 수 없습니다.</ProblemNotice>
 ));
 
 export function HomeScene() {
-  const visitors = useHomeVisitors();
+  const reducedMotion = usePrefersReducedMotion();
+  const { visitors, entry, exitFrom, dispatch, track } = useHome();
   const nameTags = useRef<NameTagsHandle>(null);
+  const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
+  const { stage } = entry;
+  const door = doorOf(entry, visitors.length);
+  const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
+  const showing = stage.kind === "arriving" || stage.kind === "leaving";
+
+  useEffect(() => {
+    preloadCharacter();
+  }, []);
+
+  useEffect(() => {
+    if (showing && dims) {
+      curtain.current?.play(() => {
+        dispatch(SHOW_ENDED);
+      });
+    }
+  }, [showing, dims, stage.kind, dispatch]);
 
   return (
     <div className="fixed inset-0">
       <NoticeOnRoomError>
         <RoomCanvas room={ROOM}>
           <Room room={ROOM} />
-          <DioramaCamera room={ROOM} />
+          <SelfView
+            stage={stage}
+            dims={dims}
+            exitFrom={exitFrom}
+            onFrame={track}
+            onEnd={() => {
+              dispatch(SHOW_ENDED);
+            }}
+          />
           <OtherCharacters
             characters={visitors}
             onNameTags={(places) => {
@@ -65,42 +115,239 @@ export function HomeScene() {
       ) : (
         <NameTags ref={nameTags} visitors={visitors} />
       )}
-      <ProfileCard profile={OWNER_PROFILE} />
+      <StageControls
+        entry={entry}
+        door={door}
+        visitors={visitors}
+        dispatch={dispatch}
+      />
+      <DimCurtain ref={curtain} />
     </div>
   );
 }
 
-function useHomeVisitors(): readonly Visitor[] {
-  const [visitors, receive] = useReducer(updateVisitors, NOBODY);
+interface StageControlsProps {
+  readonly entry: Entry;
+  readonly door: Door;
+  readonly visitors: readonly Visitor[];
+  readonly dispatch: (event: EntryEvent) => void;
+}
+
+/** 단계에 따라 프로필 카드와 입장하기 버튼, 이름 창, 나가기 버튼을 고릅니다. */
+function StageControls({
+  entry,
+  door,
+  visitors,
+  dispatch,
+}: StageControlsProps) {
+  const [typed, setTyped] = useState("");
+  const { stage } = entry;
+
+  return (
+    <>
+      {stage.kind === "watching" ||
+      stage.kind === "naming" ||
+      stage.kind === "entering" ? (
+        <OutsidePanel
+          profile={OWNER_PROFILE}
+          door={door}
+          notice={leftNotice(entry)}
+          onOpen={() => {
+            if (stage.kind === "watching") {
+              setTyped(lastName());
+            }
+
+            dispatch({ kind: "open" });
+          }}
+        />
+      ) : null}
+      {stage.kind === "naming" || stage.kind === "entering" ? (
+        <NameWindow
+          door={door}
+          typed={typed}
+          onType={setTyped}
+          onSubmit={() => {
+            if (door === "open") {
+              dispatch({
+                kind: "submit",
+                typed,
+                start: startStance(
+                  ROOM,
+                  visitors.map(({ at }) => at),
+                ),
+              });
+            }
+          }}
+          onClose={() => {
+            dispatch({ kind: "close" });
+          }}
+        />
+      ) : null}
+      {stage.kind === "inside" ? (
+        <InsideControls
+          onExit={() => {
+            dispatch({ kind: "exit" });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface SelfViewProps {
+  readonly stage: Entry["stage"];
+  /** 연출 대신 어두워짐 전환을 쓰는지입니다. 이때 화면은 전환의 가운데까지 바뀌기 전의 모습을 둡니다. */
+  readonly dims: boolean;
+  readonly exitFrom: SelfFrame | null;
+  readonly onFrame: (frame: SelfFrame) => void;
+  readonly onEnd: () => void;
+}
+
+/** 단계에 따라 캔버스의 카메라와 자기 캐릭터를 맡을 것을 고릅니다. */
+function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
+  switch (stage.kind) {
+    case "watching":
+    case "naming":
+    case "entering":
+      return <DioramaCamera room={ROOM} />;
+    case "arriving":
+      return dims ? (
+        <DioramaCamera room={ROOM} />
+      ) : (
+        <EntryFlight
+          room={ROOM}
+          start={stage.start}
+          onFrame={onFrame}
+          onEnd={onEnd}
+        />
+      );
+    case "inside":
+      return (
+        <ThirdPersonWalk room={ROOM} start={stage.start} onFrame={onFrame} />
+      );
+    case "leaving":
+      if (exitFrom === null) {
+        return <DioramaCamera room={ROOM} />;
+      }
+
+      return dims ? (
+        <SelfStill frame={exitFrom} />
+      ) : (
+        <ExitFlight room={ROOM} from={exitFrom} onEnd={onEnd} />
+      );
+  }
+}
+
+interface Home {
+  readonly visitors: readonly Visitor[];
+  readonly entry: Entry;
+  /** 나가기 연출이 시작될 때의 자기 캐릭터와 카메라입니다. 아직 한 프레임도 없었으면 null 입니다. */
+  readonly exitFrom: SelfFrame | null;
+  readonly dispatch: (event: EntryEvent) => void;
+  /** 입장 연출과 3인칭 시점이 매 프레임 알리는 자기 캐릭터와 카메라입니다. */
+  readonly track: (frame: SelfFrame) => void;
+}
+
+function useHome(): Home {
+  const [visitors, receiveVisitors] = useReducer(updateVisitors, NOBODY);
+  const [entry, setEntry] = useState(INITIAL_ENTRY);
+  const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
+  const current = useRef(INITIAL_ENTRY);
+  const connection = useRef<HomeConnection | null>(null);
+  const lastFrame = useRef<SelfFrame | null>(null);
+  const pace = useRef<MovedPace | null>(null);
+
+  const dispatch = useCallback((event: EntryEvent) => {
+    const before = current.current.stage.kind;
+    const { entry: after, send } = stepEntry(current.current, event);
+
+    current.current = after;
+
+    if (after.stage.kind === "arriving" && before !== "arriving") {
+      lastFrame.current = null;
+      pace.current = null;
+    }
+
+    if (after.stage.kind === "leaving" && before !== "leaving") {
+      setExitFrom(lastFrame.current);
+    }
+
+    setEntry(after);
+
+    for (const message of send) {
+      connection.current?.send(message);
+
+      if (message.kind === "enter") {
+        rememberName(message.name);
+      }
+    }
+  }, []);
+
+  const track = useCallback((frame: SelfFrame) => {
+    const { stage } = current.current;
+
+    lastFrame.current = frame;
+
+    if (stage.kind !== "inside") {
+      return;
+    }
+
+    const paced = paceMoved(
+      pace.current ?? startMovedPace(stage.start),
+      frame.stance,
+      performance.now() / 1000,
+    );
+
+    pace.current = paced.pace;
+
+    if (paced.send !== null) {
+      const { at, facing } = paced.send;
+
+      connection.current?.send({ kind: "moved", at, facing });
+    }
+  }, []);
 
   useEffect(() => {
-    const connection = connectToHome((event) => {
+    const opened = connectToHome((event) => {
       if (changesVisitors(event)) {
-        receive(event);
+        receiveVisitors(event);
       }
+
+      dispatch(event);
     });
 
     function noticeActivity(): void {
-      connection.noticeActivity();
+      opened.noticeActivity();
     }
 
-    function noticeReturn(): void {
-      if (document.visibilityState === "visible") {
-        connection.noticeActivity();
+    function noticeVisibility(): void {
+      const shown = document.visibilityState === "visible";
+
+      if (shown) {
+        opened.noticeActivity();
       }
+
+      dispatch({ kind: shown ? "tabShown" : "tabHidden" });
+    }
+
+    connection.current = opened;
+
+    if (document.visibilityState === "hidden") {
+      dispatch({ kind: "tabHidden" });
     }
 
     window.addEventListener("pointermove", noticeActivity);
     window.addEventListener("keydown", noticeActivity);
-    document.addEventListener("visibilitychange", noticeReturn);
+    document.addEventListener("visibilitychange", noticeVisibility);
 
     return () => {
       window.removeEventListener("pointermove", noticeActivity);
       window.removeEventListener("keydown", noticeActivity);
-      document.removeEventListener("visibilitychange", noticeReturn);
-      connection.close();
+      document.removeEventListener("visibilitychange", noticeVisibility);
+      opened.close();
+      connection.current = null;
     };
-  }, []);
+  }, [dispatch]);
 
-  return visitors;
+  return { visitors, entry, exitFrom, dispatch, track };
 }

@@ -28,7 +28,7 @@ export type HomeEvent =
   /** 멈춘 뒤에 활동이 생겨 다시 연결을 시작했습니다. */
   | { readonly kind: "resumedRetrying" };
 
-interface HomeConnection {
+export interface HomeConnection {
   /** 열린 연결로만 보내고, 그렇지 않으면 버립니다. 다시 연결된 뒤에 대신 보내지 않습니다. */
   send(message: ClientMessage): void;
   noticeActivity(): void;
