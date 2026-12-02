@@ -59,7 +59,7 @@ type RoomView = (typeof ROOM_VIEWS)[number]["view"];
 const WALK_HINT: CSSProperties = {
   position: "fixed",
   bottom: 12,
-  left: 12,
+  right: 12,
   padding: "4px 10px",
   background: "rgba(255, 255, 255, 0.8)",
   color: "#222",
