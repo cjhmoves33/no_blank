@@ -82,7 +82,6 @@ export interface WalkResult {
 /** 누른 키로 seconds 동안 걸은 뒤의 자세입니다. 시점이 바라보는 쪽을 앞으로 삼습니다. */
 export function walk(room: Room, from: Stance, stride: Stride): WalkResult {
   const { forward, right } = stride.keys;
-  // 오른쪽은 바라보는 방향과 위쪽의 외적입니다.
   const x = forward * Math.sin(stride.ahead) - right * Math.cos(stride.ahead);
   const z = forward * Math.cos(stride.ahead) + right * Math.sin(stride.ahead);
   const length = Math.hypot(x, z);
@@ -103,7 +102,6 @@ export function walk(room: Room, from: Stance, stride: Stride): WalkResult {
   return { stance: { at, facing }, walking: true };
 }
 
-/** from 에서 to 쪽으로, 가까운 쪽을 따라 많아야 limit 만큼 돈 각도입니다. */
 function turnToward(from: number, to: number, limit: number): number {
   const difference = Math.atan2(Math.sin(to - from), Math.cos(to - from));
 

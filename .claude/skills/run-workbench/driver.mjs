@@ -37,7 +37,6 @@ if (!url || !outDir) {
   process.exit(2);
 }
 
-// 키와 마우스를 보내는 단계입니다.
 const INPUT_STEPS = {
   "key-down": { takes: "key", run: (code) => sendKey("rawKeyDown", code) },
   "key-up": { takes: "key", run: (code) => sendKey("keyUp", code) },
@@ -59,7 +58,6 @@ const [width, height] = (process.env.SIZE ?? "1280x800").split("x").map(Number);
 // Chrome 이 요청 하나에 이보다 오래 답하지 않으면 페이지가 멈춘 것으로 봅니다.
 const ANSWER_TIMEOUT_MS = 30_000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-// 마우스 단계가 이어서 움직일 수 있도록 마지막 마우스 위치를 기억합니다.
 let mouse = { x: width / 2, y: height / 2 };
 
 mkdirSync(outDir, { recursive: true });
@@ -265,7 +263,6 @@ async function sendKey(type, code) {
   await page.send("Input.dispatchKeyEvent", { type, ...keyOf(code) });
 }
 
-// 한 번에 옮기면 움직임이 한 이벤트로 끝나므로, 열 번에 나눠 옮깁니다.
 // Chrome 은 처음 오는 이동과 마우스 잠금을 켜거나 푼 직후의 이동에서 movementX 를 0 으로 주므로,
 // 나눠 옮기기 전에 제자리에서 한 번 움직입니다(i = 0).
 async function moveMouse(argument, buttons) {

@@ -184,7 +184,6 @@ describe("moveCharacter", () => {
   });
 });
 
-// 12×12칸(6m × 6m)의 빈 방입니다.
 const OPEN_ROOM = buildRoom({
   width: 12,
   depth: 12,
@@ -193,7 +192,6 @@ const OPEN_ROOM = buildRoom({
   wallFurniture: [],
 });
 const MIDDLE: Stance = { at: { x: 3, z: 3 }, facing: 0 };
-// 시점이 바라보는 방위입니다. 0 이면 +z, π/2 이면 +x 를 봅니다.
 const TOWARD_X = Math.PI / 2;
 
 describe("walk", () => {
@@ -208,7 +206,6 @@ describe("walk", () => {
   });
 
   it("D 를 누르면 시점의 오른쪽으로 걷는다", () => {
-    // +x 를 바라볼 때 오른쪽은 +z 입니다.
     const { stance } = walk(OPEN_ROOM, MIDDLE, {
       keys: { forward: 0, right: 1 },
       ahead: TOWARD_X,
@@ -225,7 +222,6 @@ describe("walk", () => {
       seconds: 0.5,
     });
 
-    // 0.65m 를 +x 와 +z 사이의 45° 방향으로 갑니다.
     expectAt(stance.at, {
       x: 3 + 0.65 * Math.SQRT1_2,
       z: 3 + 0.65 * Math.SQRT1_2,
@@ -245,7 +241,6 @@ describe("walk", () => {
   });
 
   it("걷는 방향으로 몸을 돌리되 1초에 720°까지만 돈다", () => {
-    // +z 를 보던 캐릭터가 +x 로 걷기 시작하면, 0.1초 동안 90° 가운데 72° 를 돕니다.
     const { stance } = walk(OPEN_ROOM, MIDDLE, {
       keys: { forward: 1, right: 0 },
       ahead: TOWARD_X,
@@ -266,7 +261,6 @@ describe("walk", () => {
   });
 
   it("가까운 쪽으로 돈다", () => {
-    // 170° 를 보던 캐릭터가 -170° 쪽으로 걸으면, 반대로 340° 를 돌지 않고 20° 만 돕니다.
     const degrees = (value: number) => (value * Math.PI) / 180;
     const { stance } = walk(
       OPEN_ROOM,
@@ -278,7 +272,6 @@ describe("walk", () => {
   });
 
   it("벽에 막혀 움직이지 못해도 키를 누르는 동안은 걷는 중이다", () => {
-    // 뒤쪽 벽(z = 0)에 붙어 서서 벽 쪽(-z)으로 걷습니다.
     const atWall: Stance = {
       at: { x: 3, z: CHARACTER_RADIUS },
       facing: Math.PI,

@@ -14,7 +14,6 @@ export interface ViewAngle {
   readonly pitch: number;
 }
 
-/** 입장한 뒤의 첫 각도입니다. 디오라마 시점과 같은 방위를 봅니다. */
 export const ENTRY_VIEW_ANGLE: ViewAngle = {
   yaw: Math.atan2(
     -Math.sin(MathUtils.degToRad(DIORAMA.azimuth)),
@@ -23,7 +22,6 @@ export const ENTRY_VIEW_ANGLE: ViewAngle = {
   pitch: MathUtils.degToRad(THIRD_PERSON.startPitch),
 };
 
-/** 마우스를 오른쪽으로 dx, 아래로 dy 픽셀 움직였을 때의 각도입니다. 오른쪽으로 끌면 시점이 오른쪽으로 돌고, 아래로 끌면 더 높이서 내려다봅니다. */
 export function turnView(angle: ViewAngle, dx: number, dy: number): ViewAngle {
   const step = MathUtils.degToRad(THIRD_PERSON.turnPerPixel);
 
@@ -37,7 +35,6 @@ export function turnView(angle: ViewAngle, dx: number, dy: number): ViewAngle {
   };
 }
 
-/** 보는 점이 seconds 동안 캐릭터를 따라간 곳입니다. 프레임의 길이와 상관없이 같은 빠르기로 따라갑니다. */
 export function trail(
   from: FloorPoint,
   to: FloorPoint,
@@ -51,7 +48,6 @@ export function trail(
   };
 }
 
-/** 캐릭터가 focus 에 있을 때 3인칭 시점의 카메라입니다. */
 export function thirdPersonView(
   focus: FloorPoint,
   angle: ViewAngle,
@@ -93,10 +89,6 @@ function reach(target: Vector3, back: Vector3): number {
   return distance;
 }
 
-/**
- * 캐릭터가 at 에 있을 때 view 의 카메라로 볼 캐릭터의 불투명도입니다. 0 이면 보이지 않고 1 이면 또렷합니다.
- * 벽 앞까지 당긴 카메라가 캐릭터 몸 안에 들어가 화면을 가리지 않도록, 카메라가 가까울수록 흐리게 합니다.
- */
 export function characterOpacity(view: CameraView, at: FloorPoint): number {
   const [x, y, z] = view.position;
   const distance = Math.hypot(

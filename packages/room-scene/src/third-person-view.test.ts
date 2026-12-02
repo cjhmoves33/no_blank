@@ -15,10 +15,8 @@ import {
   turnView,
 } from "./third-person-view";
 
-// 6m × 6m 기본 방의 가운데입니다.
 const MIDDLE: FloorPoint = { x: 3, z: 3 };
 
-/** 카메라에서 보는 점으로 가는 방향을 바닥에 눕힌 단위 벡터입니다. */
 function horizontalLook(view: {
   readonly position: readonly number[];
   readonly target: readonly number[];
@@ -69,7 +67,6 @@ describe("thirdPersonView", () => {
   ])(
     "$wall 밖으로 나가는 카메라는 벽 앞까지 캐릭터 쪽으로 당긴다",
     ({ focus, yaw, axis }) => {
-      // 벽을 등지고 방 안쪽을 보면, 2.6m 뒤의 카메라는 벽 밖에 놓입니다.
       const angle = { yaw, pitch: ENTRY_VIEW_ANGLE.pitch };
       const view = thirdPersonView(focus, angle);
       const open = thirdPersonView({ x: 3, z: 3 }, angle);
@@ -87,7 +84,6 @@ const degrees = (value: number) => (value * Math.PI) / 180;
 
 describe("turnView", () => {
   it("오른쪽으로 끌면 1px 에 0.3°씩 시점이 오른쪽으로 돈다", () => {
-    // +z 를 보다가 300px 끌면 90° 돌아, 원래 오른쪽이던 -x 를 봅니다.
     const turned = turnView({ yaw: 0, pitch: ENTRY_VIEW_ANGLE.pitch }, 300, 0);
 
     expect(turned.yaw).toBeCloseTo(degrees(-90), 9);
@@ -114,10 +110,9 @@ describe("turnView", () => {
 
 describe("trail", () => {
   it("보는 점은 0.12초 동안 캐릭터까지 남은 거리의 63%를 따라간다", () => {
-    // 시간 상수가 0.12초인 지수 감쇠이므로, 0.12초 뒤에는 1 − e⁻¹ ≈ 0.632 만큼 갑니다.
     const followed = trail({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.12);
 
-    expect(followed.x).toBeCloseTo(0.632120559, 9);
+    expect(followed.x).toBeCloseTo(1 - Math.exp(-1), 9);
     expect(followed.z).toBe(0);
   });
 
@@ -143,7 +138,6 @@ describe("characterOpacity", () => {
   });
 
   it("벽에 붙어 방 쪽을 보면, 벽 앞까지 당긴 카메라를 가리지 않게 캐릭터를 감춘다", () => {
-    // 왼쪽 벽(x = 0)에 붙어 +x 를 보면, 카메라는 벽 앞까지 당겨져 캐릭터 머리 안에 놓입니다.
     const atWall: FloorPoint = { x: CHARACTER_RADIUS, z: 3 };
     const view = thirdPersonView(atWall, {
       yaw: Math.PI / 2,
@@ -154,7 +148,6 @@ describe("characterOpacity", () => {
   });
 
   it("그 사이에서는 카메라가 가까울수록 흐려진다", () => {
-    // 보는 점(0.6m 높이)에서 0.75m 떨어진 카메라는, 흐려지기 시작하는 1m 와 다 감추는 0.5m 의 가운데에 있습니다.
     const view: CameraView = {
       position: [3, 0.6, 3.75],
       target: [3, 0.6, 3],

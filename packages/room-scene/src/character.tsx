@@ -18,7 +18,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { LONGEST_FRAME } from "./measurements";
 
 /**
- * 캐릭터 모델과 그 클립 이름입니다. 모델은 +z 를 봅니다.
+ * 모델은 +z 를 봅니다.
  * 앱은 url 에 docs/research/character-asset.md 대로 다듬은 KayKit Rogue(CC0)를 둡니다.
  */
 const CHARACTER_MODEL = {
@@ -27,13 +27,10 @@ const CHARACTER_MODEL = {
   walk: "Walking_A",
 } as const;
 
-// 서 있기와 걷기를 이 시간에 걸쳐 섞어 바꿉니다.
 const BLEND_SECONDS = 0.2;
 
 export interface CharacterHandle {
-  /** 캐릭터를 stance 에 세우고, walking 이면 걷기를, 아니면 서 있기를 보여 줍니다. */
   readonly pose: (stance: Stance, walking: boolean) => void;
-  /** 캐릭터를 opacity 로 보여 줍니다. 0 이면 보이지 않고 1 이면 또렷합니다. */
   readonly setOpacity: (opacity: number) => void;
 }
 
@@ -50,7 +47,6 @@ interface Rig {
   walking: boolean;
 }
 
-/** CHARACTER_HEIGHT 의 키로 맞춘 캐릭터입니다. 모델을 불러오는 동안은 Suspense 로 기다립니다. */
 export function Character({ ref }: CharacterProps) {
   const gltf = useLoader(GLTFLoader, CHARACTER_MODEL.url);
   const body = useRef<Group>(null);
@@ -128,7 +124,6 @@ function rigOf(gltf: GLTF): Rig {
   mixer.update(0);
   model.updateMatrixWorld(true);
 
-  // 서 있는 자세에서 뼈의 움직임을 반영한 크기로 키를 맞추고, 발을 바닥에 붙입니다.
   const box = new Box3().setFromObject(model, true);
   const scale = CHARACTER_HEIGHT / (box.max.y - box.min.y);
 
@@ -197,7 +192,6 @@ function blend(rig: Rig, seconds: number): void {
   const step = seconds / BLEND_SECONDS;
   const after = MathUtils.clamp(before + (rig.walking ? step : -step), 0, 1);
 
-  // 서 있기만 하다가 걷기 시작하면 걷기 동작을 처음부터 보여 줍니다.
   if (before === 0 && after > 0) {
     rig.walk.time = 0;
   }
