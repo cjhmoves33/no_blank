@@ -45,3 +45,10 @@ export const THIRD_PERSON = {
   fadeWithin: 1,
   hideWithin: 0.5,
 } as const;
+
+/**
+ * 다른 사람의 캐릭터를 받은 자리와 방향으로 옮기는 보간입니다.
+ * - time 은 남은 거리와 각도가 1/e 로 줄어드는 시간(초)입니다. 이슈 #64 의 "약 0.1초에 걸쳐 보간"을 따릅니다.
+ * - settle 은 받은 자리까지 이보다 가까우면 다 따라온 것으로 보고 그 자리에 세우는 거리(미터)입니다.
+ */
+export const GLIDE = { time: 0.1, settle: 0.01 } as const;

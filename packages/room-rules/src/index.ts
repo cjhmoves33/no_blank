@@ -26,4 +26,10 @@ export {
   type WallFurnitureShape,
 } from "./room.ts";
 export { startPosition } from "./start.ts";
-export { moveCharacter, type Stance, walk, type WalkKeys } from "./walk.ts";
+export {
+  moveCharacter,
+  type Stance,
+  walk,
+  type WalkKeys,
+  type WalkResult,
+} from "./walk.ts";
