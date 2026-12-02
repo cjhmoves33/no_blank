@@ -1,6 +1,13 @@
 import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import {
+  Component,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Vector3 } from "three";
 
 import { Character, type CharacterHandle } from "./character";
@@ -22,11 +29,14 @@ export interface OtherCharactersProps {
   readonly characters: readonly OtherCharacter[];
   /** 매 프레임, 화면 앞쪽에 있는 캐릭터마다 이름표를 둘 점을 알립니다. */
   readonly onNameTags: (places: readonly NameTagPlace[]) => void;
+  /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. 모두 같은 모델을 쓰므로, 그 뒤로는 아무도 그리지 않습니다. */
+  readonly onLoadFailed: () => void;
 }
 
 export function OtherCharacters({
   characters,
   onNameTags,
+  onLoadFailed,
 }: OtherCharactersProps) {
   const handles = useRef(new Map<number, CharacterHandle>());
   const shown = useRef(new Map<number, Stance>());
@@ -83,19 +93,48 @@ export function OtherCharacters({
     onNameTags(places);
   });
 
-  return characters.map(({ id }) => (
-    <Suspense key={id} fallback={null}>
-      <Character
-        ref={(handle) => {
-          if (handle) {
-            handles.current.set(id, handle);
-          }
+  return (
+    <LoadFailure onLoadFailed={onLoadFailed}>
+      {characters.map(({ id }) => (
+        <Suspense key={id} fallback={null}>
+          <Character
+            ref={(handle) => {
+              if (handle) {
+                handles.current.set(id, handle);
+              }
 
-          return () => {
-            handles.current.delete(id);
-          };
-        }}
-      />
-    </Suspense>
-  ));
+              return () => {
+                handles.current.delete(id);
+              };
+            }}
+          />
+        </Suspense>
+      ))}
+    </LoadFailure>
+  );
+}
+
+interface LoadFailureProps {
+  readonly onLoadFailed: () => void;
+  readonly children: ReactNode;
+}
+
+// React 의 오류 경계는 클래스로만 만들 수 있습니다.
+class LoadFailure extends Component<
+  LoadFailureProps,
+  { readonly failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { readonly failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(): void {
+    this.props.onLoadFailed();
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
 }

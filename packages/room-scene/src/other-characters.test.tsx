@@ -10,7 +10,10 @@ import {
 
 type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
 
+const model = vi.hoisted(() => ({ fails: false }));
+
 // 테스트는 node 환경이라 모델 파일을 읽을 수 없으므로, 캐릭터를 모델 없이 바로 서는 몸으로 바꿉니다.
+// model.fails 이면 모델을 불러오지 못했을 때처럼 오류를 던집니다.
 vi.mock("./character", async () => {
   const { useImperativeHandle } = await import("react");
 
@@ -27,7 +30,14 @@ vi.mock("./character", async () => {
     return <group />;
   }
 
-  return { Character: Standing };
+  function Broken(): never {
+    throw new Error("모델을 불러오지 못했습니다.");
+  }
+
+  return {
+    Character: (props: CharacterProps) =>
+      model.fails ? <Broken /> : <Standing {...props} />,
+  };
 });
 
 const FRAME = 1 / 60;
@@ -37,10 +47,13 @@ let mounted: Renderer | undefined;
 afterEach(async () => {
   await mounted?.unmount();
   mounted = undefined;
+  model.fails = false;
+  vi.restoreAllMocks();
 });
 
 async function renderCharacters(characters: readonly OtherCharacter[]) {
   const nameTags: (readonly NameTagPlace[])[] = [];
+  let loadFailures = 0;
 
   function scene(shown: readonly OtherCharacter[]) {
     return (
@@ -48,6 +61,9 @@ async function renderCharacters(characters: readonly OtherCharacter[]) {
         characters={shown}
         onNameTags={(places) => {
           nameTags.push(places);
+        }}
+        onLoadFailed={() => {
+          loadFailures += 1;
         }}
       />
     );
@@ -62,6 +78,7 @@ async function renderCharacters(characters: readonly OtherCharacter[]) {
     receive: (shown: readonly OtherCharacter[]) =>
       renderer.update(scene(shown)),
     latestNameTags: () => nameTags.at(-1),
+    loadFailures: () => loadFailures,
   };
 }
 
@@ -100,5 +117,25 @@ describe("OtherCharacters", () => {
 
     expect(moved.x).toBeCloseTo(standing.x, 6);
     expect(moved.y).toBeCloseTo(standing.y, 6);
+  });
+
+  it("캐릭터 모델을 불러오지 못하면 캔버스 밖으로 오류를 던지지 않고, 한 번 알린 뒤 아무도 그리지 않는다", async () => {
+    // React 가 오류 경계에서 받은 오류를 콘솔에 적으므로 테스트 출력에서 가립니다.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    model.fails = true;
+
+    const scene = await renderCharacters([
+      { id: 1, at: { x: 1.5, z: 4.5 }, facing: 0 },
+    ]);
+
+    await scene.renderer.advanceFrames(1, FRAME);
+    await scene.receive([
+      { id: 1, at: { x: 1.5, z: 4.5 }, facing: 0 },
+      { id: 2, at: { x: 4.5, z: 1.5 }, facing: 1 },
+    ]);
+    await scene.renderer.advanceFrames(1, FRAME);
+
+    expect(scene.loadFailures()).toBe(1);
+    expect(scene.latestNameTags()).toEqual([]);
   });
 });
