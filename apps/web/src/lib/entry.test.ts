@@ -296,3 +296,24 @@ describe("나가기", () => {
     expect(leftNotice(entry)).toBeNull();
   });
 });
+
+describe("캐릭터 모델을 불러오지 못하면", () => {
+  const FAILED: EntryEvent = { kind: "characterLoadFailed" };
+
+  it("입장하기를 잠그고, 연결이나 자리보다 그 이유를 먼저 알린다", () => {
+    const { entry } = play([WELCOME, FAILED, DISCONNECTED]);
+
+    expect(doorOf(entry, VISITOR_SEATS)).toBe("unavailable");
+    expect(namingHint(doorOf(entry, VISITOR_SEATS), "모모")).toEqual({
+      text: "캐릭터를 불러오지 못했습니다",
+      bad: true,
+    });
+  });
+
+  it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
+    const { entry, sent } = play([WELCOME, OPEN, FAILED, submit("모모")]);
+
+    expect(sent).toEqual([]);
+    expect(entry.stage.kind).toBe("naming");
+  });
+});

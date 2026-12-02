@@ -1,17 +1,11 @@
 import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
-import {
-  Component,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Vector3 } from "three";
 
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
+import { LoadFailure } from "./load-failure";
 import { NAME_TAG_LIFT } from "./measurements";
 
 export interface OtherCharacter extends Stance {
@@ -112,29 +106,4 @@ export function OtherCharacters({
       ))}
     </LoadFailure>
   );
-}
-
-interface LoadFailureProps {
-  readonly onLoadFailed: () => void;
-  readonly children: ReactNode;
-}
-
-// React 의 오류 경계는 클래스로만 만들 수 있습니다.
-class LoadFailure extends Component<
-  LoadFailureProps,
-  { readonly failed: boolean }
-> {
-  override state = { failed: false };
-
-  static getDerivedStateFromError(): { readonly failed: boolean } {
-    return { failed: true };
-  }
-
-  override componentDidCatch(): void {
-    this.props.onLoadFailed();
-  }
-
-  override render(): ReactNode {
-    return this.state.failed ? null : this.props.children;
-  }
 }

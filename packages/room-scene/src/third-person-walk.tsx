@@ -5,11 +5,11 @@ import {
   walk,
 } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
-import { Character, type CharacterHandle } from "./character";
+import { type CharacterHandle, SelfCharacter } from "./character";
 import type { CameraView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
 import { LONGEST_FRAME } from "./measurements";
@@ -88,9 +88,5 @@ export function ThirdPersonWalk({
     onFrame?.({ stance: walked.stance, view });
   }, MOVES_CAMERA);
 
-  return (
-    <Suspense fallback={null}>
-      <Character ref={character} />
-    </Suspense>
-  );
+  return <SelfCharacter ref={character} />;
 }

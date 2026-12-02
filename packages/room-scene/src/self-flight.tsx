@@ -1,10 +1,10 @@
 import type { Room as BuiltRoom, Stance } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
-import { Character, type CharacterHandle } from "./character";
+import { type CharacterHandle, SelfCharacter } from "./character";
 import { type CameraView, dioramaView } from "./diorama-view";
 import { flightView } from "./flight-view";
 import { MOVES_CAMERA } from "./frame-order";
@@ -104,11 +104,7 @@ function Flight({ route, stance, onView, onEnd }: FlightProps) {
     }
   }, MOVES_CAMERA);
 
-  return (
-    <Suspense fallback={null}>
-      <Character ref={character} />
-    </Suspense>
-  );
+  return <SelfCharacter ref={character} />;
 }
 
 function useAspect(): number {

@@ -1,5 +1,5 @@
 export { CellOverlay } from "./cell-overlay";
-export { preloadCharacter } from "./character";
+export { PreloadCharacter } from "./character";
 export { DioramaCamera } from "./diorama-camera";
 export {
   type NameTagPlace,

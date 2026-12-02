@@ -6,7 +6,7 @@ import {
   EntryFlight,
   ExitFlight,
   OtherCharacters,
-  preloadCharacter,
+  PreloadCharacter,
   Room,
   RoomCanvas,
   type SelfFrame,
@@ -62,9 +62,10 @@ export function HomeScene() {
   const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
   const showing = stage.kind === "arriving" || stage.kind === "leaving";
 
-  useEffect(() => {
-    preloadCharacter();
-  }, []);
+  function noticeCharacterLoadFailed(): void {
+    setCharactersFailed(true);
+    dispatch({ kind: "characterLoadFailed" });
+  }
 
   useEffect(() => {
     if (showing && dims) {
@@ -79,6 +80,7 @@ export function HomeScene() {
       <NoticeOnRoomError>
         <RoomCanvas room={ROOM}>
           <Room room={ROOM} />
+          <PreloadCharacter onLoadFailed={noticeCharacterLoadFailed} />
           <SelfView
             stage={stage}
             dims={dims}
@@ -93,9 +95,7 @@ export function HomeScene() {
             onNameTags={(places) => {
               nameTags.current?.place(places);
             }}
-            onLoadFailed={() => {
-              setCharactersFailed(true);
-            }}
+            onLoadFailed={noticeCharacterLoadFailed}
           />
         </RoomCanvas>
       </NoticeOnRoomError>

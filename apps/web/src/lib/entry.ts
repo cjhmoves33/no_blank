@@ -37,6 +37,8 @@ type Leaving = Extract<Stage, { kind: "leaving" }>;
 export interface Entry {
   readonly link: Link;
   readonly hidden: boolean;
+  /** 캐릭터 모델을 불러오지 못했으면 새로 고칠 때까지 입장할 수 없습니다. */
+  readonly characterLoadFailed: boolean;
   readonly stage: Stage;
 }
 
@@ -45,13 +47,15 @@ export type EntryEvent =
   | { readonly kind: "open" }
   | { readonly kind: "close" }
   | { readonly kind: "exit" }
+  | { readonly kind: "characterLoadFailed" }
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
   /** 입장 연출이나 나가기 연출, 또는 그 대신 보여 준 어두워짐 전환이 끝났습니다. */
   | { readonly kind: "showEnded" }
   | { readonly kind: "submit"; readonly typed: string; readonly start: Stance };
 
-export type Door = "connecting" | "stopped" | "full" | "entering" | "open";
+export type Door =
+  "connecting" | "stopped" | "full" | "entering" | "unavailable" | "open";
 
 interface Hint {
   readonly text: string;
@@ -66,6 +70,7 @@ interface Stepped {
 export const INITIAL_ENTRY: Entry = {
   link: "connecting",
   hidden: false,
+  characterLoadFailed: false,
   stage: { kind: "watching", notice: null },
 };
 
@@ -75,6 +80,8 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
     ...entry,
     link: linkAfter(entry.link, event),
     hidden: hiddenAfter(entry.hidden, event),
+    characterLoadFailed:
+      entry.characterLoadFailed || event.kind === "characterLoadFailed",
   };
 
   switch (stage.kind) {
@@ -98,6 +105,10 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "entering";
   }
 
+  if (entry.characterLoadFailed) {
+    return "unavailable";
+  }
+
   if (entry.link !== "linked") {
     return entry.link;
   }
@@ -115,6 +126,7 @@ const LOCKED_DOOR_TEXT: Partial<Record<Door, string>> = {
   connecting: "연결이 끊겨 다시 연결하고 있습니다",
   stopped: "연결이 끊겼습니다",
   full: "남은 자리가 없습니다",
+  unavailable: "캐릭터를 불러오지 못했습니다",
 };
 
 /** 이름 창의 입장 버튼 아래 안내 한 줄입니다. */
@@ -183,6 +195,7 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
   if (
     event.kind !== "submit" ||
     entry.link !== "linked" ||
+    entry.characterLoadFailed ||
     nameProblem(event.typed) !== null
   ) {
     return stay(entry);
