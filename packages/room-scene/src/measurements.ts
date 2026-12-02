@@ -52,3 +52,6 @@ export const THIRD_PERSON = {
  * - settle 은 받은 자리까지 이보다 가까우면 다 따라온 것으로 보고 그 자리에 세우는 거리(미터)입니다.
  */
 export const GLIDE = { time: 0.1, settle: 0.01 } as const;
+
+/** 이름표의 아래 끝을 캐릭터의 키 위로 띄우는 높이(미터)입니다. */
+export const NAME_TAG_LIFT = 0.12;
