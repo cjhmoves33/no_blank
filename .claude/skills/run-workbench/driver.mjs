@@ -37,19 +37,19 @@ if (!url || !outDir) {
   process.exit(2);
 }
 
-// 키와 마우스를 보내는 단계입니다. argument 는 단계가 받는 인자의 종류입니다.
+// 키와 마우스를 보내는 단계입니다.
 const INPUT_STEPS = {
-  "key-down": { argument: "key", run: (code) => sendKey("rawKeyDown", code) },
-  "key-up": { argument: "key", run: (code) => sendKey("keyUp", code) },
+  "key-down": { takes: "key", run: (code) => sendKey("rawKeyDown", code) },
+  "key-up": { takes: "key", run: (code) => sendKey("keyUp", code) },
   press: {
-    argument: "key",
+    takes: "key",
     run: async (code) => {
       await sendKey("rawKeyDown", code);
       await sendKey("keyUp", code);
     },
   },
-  "drag-right": { argument: "pixels", run: dragRight },
-  "mouse-move": { argument: "pixels", run: (pixels) => moveMouse(pixels, 0) },
+  "drag-right": { takes: "pixels", run: dragRight },
+  "mouse-move": { takes: "pixels", run: (pixels) => moveMouse(pixels, 0) },
 };
 const steps = (args.length > 0 ? args : ["shot:page"]).map(parseStep);
 const CHROME =
@@ -232,12 +232,12 @@ function parseStep(text) {
 
   const input = INPUT_STEPS[command];
 
-  if (input?.argument === "key" && !keyOf(argument)) {
+  if (input?.takes === "key" && !keyOf(argument)) {
     console.error(`Error: ${text}: give a key code like KeyW or Escape`);
     process.exit(2);
   }
 
-  if (input?.argument === "pixels" && !/^-?\d+,-?\d+$/.test(argument)) {
+  if (input?.takes === "pixels" && !/^-?\d+,-?\d+$/.test(argument)) {
     console.error(`Error: ${text}: give pixels like ${command}:300,0`);
     process.exit(2);
   }

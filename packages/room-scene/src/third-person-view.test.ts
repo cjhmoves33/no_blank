@@ -10,8 +10,8 @@ import { type CameraView, dioramaView } from "./diorama-view";
 import {
   characterOpacity,
   ENTRY_VIEW_ANGLE,
-  follow,
   thirdPersonView,
+  trail,
   turnView,
 } from "./third-person-view";
 
@@ -112,10 +112,10 @@ describe("turnView", () => {
   });
 });
 
-describe("follow", () => {
+describe("trail", () => {
   it("보는 점은 0.12초 동안 캐릭터까지 남은 거리의 63%를 따라간다", () => {
     // 시간 상수가 0.12초인 지수 감쇠이므로, 0.12초 뒤에는 1 − e⁻¹ ≈ 0.632 만큼 갑니다.
-    const followed = follow({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.12);
+    const followed = trail({ x: 0, z: 0 }, { x: 1, z: 0 }, 0.12);
 
     expect(followed.x).toBeCloseTo(0.632120559, 9);
     expect(followed.z).toBe(0);
@@ -125,10 +125,10 @@ describe("follow", () => {
     let stepped = { x: 0, z: 0 };
 
     for (let i = 0; i < 12; i++) {
-      stepped = follow(stepped, { x: 1, z: 2 }, 0.01);
+      stepped = trail(stepped, { x: 1, z: 2 }, 0.01);
     }
 
-    const once = follow({ x: 0, z: 0 }, { x: 1, z: 2 }, 0.12);
+    const once = trail({ x: 0, z: 0 }, { x: 1, z: 2 }, 0.12);
 
     expect(stepped.x).toBeCloseTo(once.x, 9);
     expect(stepped.z).toBeCloseTo(once.z, 9);

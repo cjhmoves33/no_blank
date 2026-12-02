@@ -15,8 +15,8 @@ import { LONGEST_FRAME } from "./measurements";
 import {
   characterOpacity,
   ENTRY_VIEW_ANGLE,
-  follow,
   thirdPersonView,
+  trail,
 } from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
 
@@ -69,7 +69,7 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
     });
 
     stance.current = walked.stance;
-    focus.current = follow(focus.current ?? from.at, walked.stance.at, seconds);
+    focus.current = trail(focus.current ?? from.at, walked.stance.at, seconds);
 
     const view = thirdPersonView(focus.current, angle.current);
 

@@ -38,12 +38,12 @@ export function turnView(angle: ViewAngle, dx: number, dy: number): ViewAngle {
 }
 
 /** 보는 점이 seconds 동안 캐릭터를 따라간 곳입니다. 프레임의 길이와 상관없이 같은 빠르기로 따라갑니다. */
-export function follow(
+export function trail(
   from: FloorPoint,
   to: FloorPoint,
   seconds: number,
 ): FloorPoint {
-  const kept = Math.exp(-seconds / THIRD_PERSON.followTime);
+  const kept = Math.exp(-seconds / THIRD_PERSON.trailTime);
 
   return {
     x: to.x + (from.x - to.x) * kept,
