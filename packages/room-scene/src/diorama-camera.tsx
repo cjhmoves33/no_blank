@@ -3,7 +3,8 @@ import { useThree } from "@react-three/fiber";
 import { useLayoutEffect } from "react";
 import { PerspectiveCamera } from "three";
 
-import { type CameraView, dioramaView } from "./diorama-view";
+import { aimCamera } from "./aim-camera";
+import { dioramaView } from "./diorama-view";
 
 export interface DioramaCameraProps {
   readonly room: BuiltRoom;
@@ -20,15 +21,8 @@ export function DioramaCamera({ room }: DioramaCameraProps) {
       return;
     }
 
-    aim(camera, dioramaView(room.layout, width / height));
+    aimCamera(camera, dioramaView(room.layout, width / height));
   }, [camera, room, width, height]);
 
   return null;
-}
-
-function aim(camera: PerspectiveCamera, view: CameraView): void {
-  camera.position.set(...view.position);
-  camera.fov = view.fov;
-  camera.lookAt(...view.target);
-  camera.updateProjectionMatrix();
 }

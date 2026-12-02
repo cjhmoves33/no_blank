@@ -14,6 +14,7 @@ import {
   DioramaCamera,
   Room,
   RoomCanvas,
+  ThirdPersonWalk,
 } from "@no-blank/room-scene";
 import Link from "next/link";
 import { type CSSProperties, useState } from "react";
@@ -46,6 +47,23 @@ const ROOM_TOOLS: CSSProperties = {
 };
 
 const ROOM = buildRoom(DEFAULT_ROOM);
+
+const ROOM_VIEWS = [
+  { view: "diorama", name: "디오라마 시점" },
+  { view: "free", name: "자유 시점" },
+  { view: "walk", name: "캐릭터로 걷기" },
+] as const;
+
+type RoomView = (typeof ROOM_VIEWS)[number]["view"];
+
+const WALK_HINT: CSSProperties = {
+  position: "fixed",
+  bottom: 12,
+  right: 12,
+  padding: "4px 10px",
+  background: "rgba(255, 255, 255, 0.8)",
+  color: "#222",
+};
 
 const LOOK_AT_REST: Partial<Record<Subject, Vector3Tuple>> = {
   "wrecking-ball": [...GYM.wreckingBall.restCenter],
@@ -83,7 +101,7 @@ function GymBench({ subject }: { readonly subject: GymSubject }) {
 
 function RoomBench() {
   const [shown, setShown] = useState<Group | null>(null);
-  const [freeView, setFreeView] = useState(false);
+  const [view, setView] = useState<RoomView>("diorama");
   const [showCells, setShowCells] = useState(true);
 
   return (
@@ -93,23 +111,28 @@ function RoomBench() {
           <Room room={ROOM} />
         </group>
         {showCells ? <CellOverlay room={ROOM} /> : null}
-        {freeView && shown ? (
+        {view === "diorama" ? <DioramaCamera room={ROOM} /> : null}
+        {view === "free" && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
         ) : null}
-        {freeView ? null : <DioramaCamera room={ROOM} />}
+        {view === "walk" ? <ThirdPersonWalk room={ROOM} /> : null}
       </RoomCanvas>
       <Link href="/" style={BACK}>
         목록
       </Link>
       <div style={ROOM_TOOLS}>
-        <button
-          type="button"
-          onClick={() => {
-            setFreeView(!freeView);
-          }}
-        >
-          {freeView ? "디오라마 시점으로" : "자유 시점으로"}
-        </button>
+        {ROOM_VIEWS.map((option) => (
+          <button
+            key={option.view}
+            type="button"
+            disabled={option.view === view}
+            onClick={() => {
+              setView(option.view);
+            }}
+          >
+            {option.name}
+          </button>
+        ))}
         <label>
           <input
             type="checkbox"
@@ -121,6 +144,12 @@ function RoomBench() {
           칸 겹쳐 보기
         </label>
       </div>
+      {view === "walk" ? (
+        <div style={WALK_HINT}>
+          WASD로 걷기 · 오른쪽 버튼으로 끌어 시점 돌리기 · C로 마우스 잠금 켜고
+          끄기(Esc로도 풀림)
+        </div>
+      ) : null}
     </div>
   );
 }

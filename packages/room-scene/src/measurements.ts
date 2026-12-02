@@ -19,3 +19,29 @@ export const WALL_THICKNESS = 0.12;
 
 /** 창의 아래 끝 높이와 창의 높이입니다. 창의 너비는 벽을 따라 차지한 칸 수로 정해집니다. */
 export const WINDOW = { sill: 0.9, height: 1.2 } as const;
+
+/** 탭이 가려졌다 돌아오면 프레임 사이의 시간이 몇 초가 되므로, 한 프레임에서 그보다 긴 시간은 건너뜁니다. */
+export const LONGEST_FRAME = 0.1;
+
+/**
+ * 3인칭 시점입니다. 각도는 도입니다.
+ * - distance 는 카메라에서 보는 점까지의 거리(미터), lookHeight 는 보는 점의 높이를 캐릭터 키에 대한 비율로 적은 것입니다.
+ * - startPitch 는 처음 내려다보는 각도이고, lowest 와 highest 는 위아래로 돌릴 수 있는 범위입니다.
+ * - turnPerPixel 은 오른쪽 버튼으로 끌거나 마우스 잠금 중에 마우스를 1px 움직일 때 도는 각도입니다.
+ * - trailTime 은 보는 점이 캐릭터를 늦게 따라가는 정도로, 남은 거리가 1/e 로 줄어드는 시간(초)입니다.
+ * - wallGap 은 카메라가 뒤쪽 벽 밖으로 나가지 않도록 당길 때 벽과 남겨 두는 거리(미터)입니다.
+ * - 카메라가 캐릭터의 보는 점에서 fadeWithin 미터 안으로 들어오면 캐릭터가 흐려지기 시작하고, hideWithin 미터 안에서는 보이지 않습니다.
+ */
+export const THIRD_PERSON = {
+  distance: 2.6,
+  lookHeight: 0.75,
+  fov: 45,
+  startPitch: 18,
+  lowest: -5,
+  highest: 60,
+  turnPerPixel: 0.3,
+  trailTime: 0.12,
+  wallGap: 0.12,
+  fadeWithin: 1,
+  hideWithin: 0.5,
+} as const;

@@ -1,5 +1,9 @@
 export { DEFAULT_ROOM, FURNITURE, WALL_FURNITURE } from "./default-room.ts";
-export { CELL_SIZE, CHARACTER_RADIUS } from "./measurements.ts";
+export {
+  CELL_SIZE,
+  CHARACTER_HEIGHT,
+  CHARACTER_RADIUS,
+} from "./measurements.ts";
 export {
   blockedCells,
   buildRoom,
@@ -22,4 +26,4 @@ export {
   type WallFurnitureShape,
 } from "./room.ts";
 export { startPosition } from "./start.ts";
-export { moveCharacter } from "./walk.ts";
+export { moveCharacter, type Stance, walk, type WalkKeys } from "./walk.ts";

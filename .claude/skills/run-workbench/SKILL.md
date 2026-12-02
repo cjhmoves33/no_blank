@@ -1,6 +1,6 @@
 ---
 name: run-workbench
-description: no_blank 의 작업대(apps/workbench)를 띄우고 headless Chrome 으로 움직여 화면을 찍습니다. 방(/room)이나 체육관의 부분(/ring 등)을 run, start, screenshot, drive 하거나, 3D 화면을 바꾼 PR 의 증거 이미지를 찍을 때, 버튼과 체크박스를 눌러 본 뒤의 화면을 확인할 때 씁니다.
+description: no_blank 의 작업대(apps/workbench)를 띄우고 headless Chrome 으로 움직여 화면을 찍습니다. 방(/room)이나 체육관의 부분(/ring 등)을 run, start, screenshot, drive 하거나, 3D 화면을 바꾼 PR 의 증거 이미지를 찍을 때, 버튼과 체크박스를 눌러 보거나, 키보드와 마우스로 캐릭터를 걷게 하고 시점을 돌려 본 뒤의 화면을 확인할 때 씁니다.
 ---
 
 # run-workbench
@@ -63,16 +63,29 @@ console errors: none
 
 - 브라우저 콘솔에 오류가 있으면 끝에 출력하고 종료 코드 1 로 끝납니다. 404 같은 리소스 오류와 `console.assert` 실패도 셉니다. 브라우저가 스스로 요청하는 `favicon.ico` 의 404 는 세지 않습니다.
 - 단계가 실패하거나(클릭할 대상이 없음, `eval` 식이 예외를 던짐), 서버가 응답하지 않거나, Chrome 이나 탭이 죽으면 `Error: ...` 를 출력하고 종료 코드 1 로 끝납니다. 실패한 단계 뒤의 단계는 실행하지 않습니다.
-- 단계 이름이나 `wait` 의 인자가 틀리면 Chrome 을 띄우기 전에 종료 코드 2 로 끝납니다.
+- 단계 이름이나 인자(`wait` 의 밀리초, 키 이름, 픽셀)가 틀리면 Chrome 을 띄우기 전에 종료 코드 2 로 끝납니다.
 - `kill -9` 가 아니라면 어떻게 끝나든 Chrome 과 그 profile 폴더를 지웁니다.
 
-| 단계                 | 하는 일                                                                         |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `shot:<이름>`        | `<저장 폴더>/<이름>.png` 로 찍습니다. 단계를 주지 않으면 `shot:page` 만 합니다. |
-| `wait:<밀리초>`      | 기다립니다. 클릭한 뒤 화면이 바뀔 시간을 줍니다.                                |
-| `click:<CSS 선택자>` | 요소를 클릭합니다. React 의 `onChange` 도 불립니다.                             |
-| `click-text:<글자>`  | 글자가 들어 있는 첫 `button` 을 클릭합니다.                                     |
-| `eval:<JS 식>`       | 페이지에서 식을 계산해 값을 출력합니다.                                         |
+| 단계                 | 하는 일                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `shot:<이름>`        | `<저장 폴더>/<이름>.png` 로 찍습니다. 단계를 주지 않으면 `shot:page` 만 합니다.                               |
+| `wait:<밀리초>`      | 기다립니다. 클릭한 뒤 화면이 바뀔 시간을 줍니다.                                                              |
+| `click:<CSS 선택자>` | 요소를 클릭합니다. React 의 `onChange` 도 불립니다.                                                           |
+| `click-text:<글자>`  | 글자가 들어 있는 첫 `button` 을 클릭합니다.                                                                   |
+| `eval:<JS 식>`       | 페이지에서 식을 계산해 값을 출력합니다.                                                                       |
+| `key-down:<키>`      | 키를 누른 채로 둡니다. 키는 `KeyboardEvent.code` 로 적습니다(`KeyW`, `Escape`). 글자 키와 `Escape` 만 됩니다. |
+| `key-up:<키>`        | 누른 키를 뗍니다.                                                                                             |
+| `press:<키>`         | 키를 눌렀다 뗍니다.                                                                                           |
+| `drag-right:<x>,<y>` | 화면 가운데에서 오른쪽 버튼을 누른 채 x, y 픽셀만큼 끌고 뗍니다.                                              |
+| `mouse-move:<x>,<y>` | 버튼을 누르지 않고 마우스를 x, y 픽셀만큼 움직입니다. 마우스 잠금 중에 시점을 돌릴 때 씁니다.                 |
+
+키와 마우스 단계는 DevTools 프로토콜의 실제 입력으로 보내므로, 브라우저가 사용자 동작으로 인정합니다. 드라이버는 페이지를 연 뒤 탭을 앞으로 가져와 포커스를 줍니다. 포커스가 없으면 브라우저가 마우스 잠금을 거절합니다.
+
+방 화면에서 캐릭터로 걸어 보는 예입니다. 앞으로 1.5초 걷고, 시점을 90° 돌리고, 마우스 잠금을 켜서 마우스로 60° 더 돌립니다.
+
+```bash
+node .claude/skills/run-workbench/driver.mjs http://localhost:3200/room "${TMPDIR:-/tmp}/run-workbench" click-text:'캐릭터로 걷기' wait:3000 key-down:KeyW wait:1500 key-up:KeyW shot:walked drag-right:300,0 shot:turned press:KeyC eval:'document.pointerLockElement !== null' mouse-move:200,0 shot:locked-turn
+```
 
 환경 변수로 `SIZE`(기본 `1280x800`)와 `CHROME` 을 바꿀 수 있습니다. Chrome 디버깅 포트는 Chrome 이 빈 포트를 고르므로, 여러 worktree 에서 동시에 돌려도 서로의 Chrome 에 붙지 않습니다.
 
