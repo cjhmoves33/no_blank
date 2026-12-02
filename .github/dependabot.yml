@@ -5,10 +5,9 @@ version: 2
 # groups 를 쓰지 않습니다. 묶음 안의 패키지 하나가 cooldown 을 넘기면 아직 기다려야 하는 패키지까지 묶음 PR 에 들어온다는 보고가 있어서, 패키지마다 PR 을 받습니다.
 updates:
   - package-ecosystem: npm
-    directories:
-      - /
-      - /apps/*
-      - /packages/*
+    # 루트 작업이 apps/*, packages/* 의 package.json 과 catalog 까지 lockfile 과 함께 올립니다.
+    # 하위 폴더를 따로 적으면 같은 업데이트를 lockfile 없이 한 번 더 PR 로 만들고, catalog 의존성에서는 dependency_file_not_resolvable 오류를 냅니다.
+    directory: /
     schedule:
       interval: weekly
     cooldown:
