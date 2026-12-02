@@ -6,8 +6,11 @@ let sockets: FakeWebSocket[] = [];
 let server: "up" | "down" = "up";
 
 class FakeWebSocket extends EventTarget {
+  static readonly OPEN = 1;
   readonly url: string;
   readonly createdAt = Date.now();
+  readonly sent: string[] = [];
+  readyState = 0;
   closedByPage = false;
   onopen: ((event: Event) => void) | null = null;
   onmessage: ((event: MessageEvent) => void) | null = null;
@@ -25,6 +28,14 @@ class FakeWebSocket extends EventTarget {
     }
   }
 
+  send(data: string): void {
+    if (this.readyState !== FakeWebSocket.OPEN) {
+      throw new DOMException("still connecting", "InvalidStateError");
+    }
+
+    this.sent.push(data);
+  }
+
   close(): void {
     this.closedByPage = true;
     queueMicrotask(() => {
@@ -36,6 +47,7 @@ class FakeWebSocket extends EventTarget {
 function accept(socket: FakeWebSocket): void {
   const event = new Event("open");
 
+  socket.readyState = FakeWebSocket.OPEN;
   socket.dispatchEvent(event);
   socket.onopen?.(event);
 }
@@ -50,6 +62,7 @@ function send(socket: FakeWebSocket, data: unknown): void {
 function hangUp(socket: FakeWebSocket, code = 1006): void {
   const event = new CloseEvent("close", { code });
 
+  socket.readyState = 3;
   socket.dispatchEvent(event);
   socket.onclose?.(event);
 }
@@ -151,6 +164,35 @@ describe("connectToHome", () => {
     expect(sockets).toHaveLength(1);
   });
 
+  it("열린 연결로 보낸 메시지는 JSON 으로 서버에 간다", () => {
+    const connection = connectToHome(ignore);
+
+    accept(latestSocket());
+    connection.send({ kind: "moved", at: { x: 1.5, z: 2 }, facing: 0.5 });
+    connection.send({ kind: "leave" });
+
+    expect(
+      latestSocket().sent.map((data): unknown => JSON.parse(data)),
+    ).toEqual([
+      { kind: "moved", at: { x: 1.5, z: 2 }, facing: 0.5 },
+      { kind: "leave" },
+    ]);
+  });
+
+  it("열리기 전이나 끊긴 동안 보낸 메시지는 버리고, 다시 연결되어도 보내지 않는다", async () => {
+    const connection = connectToHome(ignore);
+
+    connection.send({ kind: "wentAway" });
+    accept(latestSocket());
+    hangUp(latestSocket());
+    connection.send({ kind: "cameBack" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    connection.send({ kind: "leave" });
+    accept(latestSocket());
+
+    expect(sockets.flatMap((socket) => socket.sent)).toEqual([]);
+  });
+
   it("열렸던 연결이 끊기면 끊겼다고 알린다", () => {
     const received: HomeEvent[] = [];
 
@@ -232,6 +274,24 @@ describe("connectToHome", () => {
     expect(attemptedAt(start).at(-1)).toBe(601);
   });
 
+  it("활동이 없어 시도를 멈추면 멈췄다고 알리고, 활동으로 다시 시작하면 다시 시작했다고 알린다", async () => {
+    server = "down";
+    const received: HomeEvent[] = [];
+    const connection = connectToHome((event) => received.push(event));
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(received).toEqual([{ kind: "stoppedRetrying" }]);
+
+    connection.noticeActivity();
+    connection.noticeActivity();
+
+    expect(received).toEqual([
+      { kind: "stoppedRetrying" },
+      { kind: "resumedRetrying" },
+    ]);
+  });
+
   it("4분쯤 활동이 있었다면 5분이 지난 뒤에도 계속 시도한다", async () => {
     server = "down";
     const start = Date.now();
@@ -271,6 +331,19 @@ describe("connectToHome", () => {
     connection.noticeActivity();
 
     expect(sockets).toHaveLength(2);
+  });
+
+  it("서버가 1008 로 끊으면 끊김에 이어 다시 연결을 멈췄다고 알린다", () => {
+    const received: HomeEvent[] = [];
+
+    connectToHome((event) => received.push(event));
+    accept(latestSocket());
+    hangUp(latestSocket(), 1008);
+
+    expect(received).toEqual([
+      { kind: "disconnected" },
+      { kind: "stoppedRetrying" },
+    ]);
   });
 
   it("서버가 1008 로 끊으면 활동이 있어도 다시 연결하지 않는다", async () => {

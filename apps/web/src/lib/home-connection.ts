@@ -1,4 +1,8 @@
-import { parseServerMessage, type ServerMessage } from "@no-blank/shared";
+import {
+  type ClientMessage,
+  parseServerMessage,
+  type ServerMessage,
+} from "@no-blank/shared";
 
 const HOME_SOCKET_URL = parseHomeSocketUrl(process.env.NEXT_PUBLIC_API_URL);
 
@@ -16,9 +20,17 @@ type Link =
   | { readonly kind: "resting" }
   | { readonly kind: "stopped" };
 
-export type HomeEvent = ServerMessage | { readonly kind: "disconnected" };
+export type HomeEvent =
+  | ServerMessage
+  | { readonly kind: "disconnected" }
+  /** 활동이 없거나 서버가 1008 로 끊어서 다시 연결을 멈췄습니다. */
+  | { readonly kind: "stoppedRetrying" }
+  /** 멈춘 뒤에 활동이 생겨 다시 연결을 시작했습니다. */
+  | { readonly kind: "resumedRetrying" };
 
 interface HomeConnection {
+  /** 열린 연결로만 보내고, 그렇지 않으면 버립니다. 다시 연결된 뒤에 대신 보내지 않습니다. */
+  send(message: ClientMessage): void;
   noticeActivity(): void;
   close(): void;
 }
@@ -60,6 +72,7 @@ export function connectToHome(
 
       if (event.code === POLICY_VIOLATION) {
         link = { kind: "stopped" };
+        onEvent({ kind: "stoppedRetrying" });
 
         return;
       }
@@ -76,6 +89,7 @@ export function connectToHome(
   function retry(): void {
     if (Date.now() - lastActivity > ACTIVITY_WINDOW_MILLISECONDS) {
       link = { kind: "resting" };
+      onEvent({ kind: "stoppedRetrying" });
 
       return;
     }
@@ -86,11 +100,17 @@ export function connectToHome(
   connect();
 
   return {
+    send(message) {
+      if (link.kind === "linked" && link.socket.readyState === WebSocket.OPEN) {
+        link.socket.send(JSON.stringify(message));
+      }
+    },
     noticeActivity() {
       lastActivity = Date.now();
 
       if (link.kind === "resting") {
         retryMilliseconds = FIRST_RETRY_MILLISECONDS;
+        onEvent({ kind: "resumedRetrying" });
         connect();
       }
     },

@@ -13,7 +13,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 
 import { connectToHome } from "@/lib/home-connection";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
-import { updateVisitors } from "@/lib/visitors";
+import { changesVisitors, updateVisitors } from "@/lib/visitors";
 
 import { NameTags, type NameTagsHandle } from "./name-tags";
 import { ProblemNotice } from "./problem-notice";
@@ -74,7 +74,11 @@ function useHomeVisitors(): readonly Visitor[] {
   const [visitors, receive] = useReducer(updateVisitors, NOBODY);
 
   useEffect(() => {
-    const connection = connectToHome(receive);
+    const connection = connectToHome((event) => {
+      if (changesVisitors(event)) {
+        receive(event);
+      }
+    });
 
     function noticeActivity(): void {
       connection.noticeActivity();
