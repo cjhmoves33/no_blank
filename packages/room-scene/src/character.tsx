@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
 } from "react";
 import {
@@ -106,7 +107,9 @@ export function Character({ ref }: CharacterProps) {
   const body = useRef<Group>(null);
   const rig = useRef<Rig | null>(null);
 
-  useEffect(() => {
+  // 단계가 바뀌면 자기 캐릭터가 새로 만들어지는데, passive effect 에서 모델을 붙이면 그 전에 프레임이 끼어
+  // 캐릭터 없는 화면이 그려지므로, 커밋 안에서 붙입니다.
+  useLayoutEffect(() => {
     const group = body.current;
 
     if (!group) {
