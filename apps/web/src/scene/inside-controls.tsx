@@ -19,7 +19,7 @@ export function InsideControls({ onExit }: InsideControlsProps) {
       <p className="fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/70 px-3.5 py-2 text-[13px] whitespace-nowrap text-[#4b4257]">
         {locked ? (
           <>
-            <Key>Esc</Key> 잠금 풀기
+            <Key>Esc</Key>로 잠금 풀기
           </>
         ) : (
           <>

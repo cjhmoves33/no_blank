@@ -146,6 +146,10 @@ const LOCKED_DOOR_TEXT: Partial<Record<Door, string>> = {
 };
 
 export function namingHint(door: Door, typed: string): Hint {
+  if (door === "entering") {
+    return { text: "잠시만 기다려 주세요", bad: false };
+  }
+
   const locked = LOCKED_DOOR_TEXT[door];
 
   if (locked !== undefined) {

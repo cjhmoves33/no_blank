@@ -115,6 +115,13 @@ describe("이름 창", () => {
     });
   });
 
+  it("들어가는 중에는 막아 둔 Enter 와 Esc 를 알리지 않는다", () => {
+    expect(namingHint("entering", "모모")).toEqual({
+      text: "잠시만 기다려 주세요",
+      bad: false,
+    });
+  });
+
   it("쓸 수 있는 이름이면 Enter 와 Esc 를 알린다", () => {
     expect(namingHint("open", "모모")).toEqual({
       text: "Enter로 입장 · Esc로 닫기",
