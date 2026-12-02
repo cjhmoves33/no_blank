@@ -1,4 +1,5 @@
 export { CellOverlay } from "./cell-overlay";
+export { preloadCharacter } from "./character";
 export { DioramaCamera } from "./diorama-camera";
 export {
   type NameTagPlace,
@@ -7,4 +8,6 @@ export {
 } from "./other-characters";
 export { Room } from "./room";
 export { RoomCanvas } from "./room-canvas";
-export { ThirdPersonWalk } from "./third-person-walk";
+export { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
+export { startStance } from "./third-person-view";
+export { type SelfFrame, ThirdPersonWalk } from "./third-person-walk";

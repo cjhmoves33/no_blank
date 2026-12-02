@@ -26,6 +26,11 @@ const CHARACTER_MODEL = {
 
 const BLEND_SECONDS = 0.2;
 
+/** 입장 연출 중간에 캐릭터가 늦게 나타나지 않도록, 안에 아무도 없어도 모델을 미리 불러 둡니다. */
+export function preloadCharacter(): void {
+  useLoader.preload(GLTFLoader, CHARACTER_MODEL.url);
+}
+
 export interface CharacterHandle {
   readonly pose: (stance: Stance, walking: boolean) => void;
   readonly setOpacity: (opacity: number) => void;

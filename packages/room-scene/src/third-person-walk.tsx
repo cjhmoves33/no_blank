@@ -2,7 +2,6 @@ import {
   type FloorPoint,
   type Room as BuiltRoom,
   type Stance,
-  startPosition,
   walk,
 } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -11,24 +10,33 @@ import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
 import { Character, type CharacterHandle } from "./character";
+import type { CameraView } from "./diorama-view";
+import { MOVES_CAMERA } from "./frame-order";
 import { LONGEST_FRAME } from "./measurements";
-import {
-  characterOpacity,
-  ENTRY_VIEW_ANGLE,
-  thirdPersonView,
-  trail,
-} from "./third-person-view";
+import { characterOpacity, thirdPersonView, trail } from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
+
+/** 한 프레임의 자기 캐릭터 자세와 카메라입니다. */
+export interface SelfFrame {
+  readonly stance: Stance;
+  readonly view: CameraView;
+}
 
 export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
+  readonly start: Stance;
+  readonly onFrame?: (frame: SelfFrame) => void;
 }
 
 /**
  * 자기 캐릭터로 방 안을 걷는 3인칭 시점입니다. WASD 로 걷고, 오른쪽 버튼으로 끌거나 마우스 잠금으로 시점을 돌립니다.
- * 캐릭터는 시작 칸에서 디오라마 시점과 같은 방향을 바라보며 나타납니다.
+ * 캐릭터는 start 에서 나타나고, 카메라는 그 등 뒤에서 시작합니다.
  */
-export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
+export function ThirdPersonWalk({
+  room,
+  start,
+  onFrame,
+}: ThirdPersonWalkProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const keys = useWalkKeys();
@@ -58,10 +66,7 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
 
   useFrame((_state, delta) => {
     const seconds = Math.min(delta, LONGEST_FRAME);
-    const from = stance.current ?? {
-      at: startPosition(room, []),
-      facing: ENTRY_VIEW_ANGLE.yaw,
-    };
+    const from = stance.current ?? start;
     const walked = walk(room, from, {
       keys: keys.current,
       ahead: angle.current.yaw,
@@ -79,7 +84,9 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
     if (camera instanceof PerspectiveCamera) {
       aimCamera(camera, view);
     }
-  });
+
+    onFrame?.({ stance: walked.stance, view });
+  }, MOVES_CAMERA);
 
   return (
     <Suspense fallback={null}>

@@ -1,4 +1,10 @@
-import { CHARACTER_HEIGHT, type FloorPoint } from "@no-blank/room-rules";
+import {
+  CHARACTER_HEIGHT,
+  type FloorPoint,
+  type Room as BuiltRoom,
+  type Stance,
+  startPosition,
+} from "@no-blank/room-rules";
 import { MathUtils, Vector3 } from "three";
 
 import { approach } from "./approach";
@@ -22,6 +28,14 @@ export const ENTRY_VIEW_ANGLE: ViewAngle = {
   ),
   pitch: MathUtils.degToRad(THIRD_PERSON.startPitch),
 };
+
+/** 입장한 캐릭터가 나타나는 자세입니다. 시작 칸에서 디오라마 시점과 같은 방향을 바라봅니다. */
+export function startStance(
+  room: BuiltRoom,
+  others: readonly FloorPoint[],
+): Stance {
+  return { at: startPosition(room, others), facing: ENTRY_VIEW_ANGLE.yaw };
+}
 
 export function turnView(angle: ViewAngle, dx: number, dy: number): ViewAngle {
   const step = MathUtils.degToRad(THIRD_PERSON.turnPerPixel);
