@@ -5,7 +5,7 @@ import { Vector3 } from "three";
 
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
-import { LONGEST_FRAME, NAME_TAG_LIFT } from "./measurements";
+import { NAME_TAG_LIFT } from "./measurements";
 
 export interface OtherCharacter extends Stance {
   readonly id: number;
@@ -44,15 +44,15 @@ export function OtherCharacters({
   }, [characters]);
 
   useFrame(({ camera, size }, delta) => {
-    const seconds = Math.min(delta, LONGEST_FRAME);
     const places: NameTagPlace[] = [];
 
     camera.updateMatrixWorld();
 
     for (const character of characters) {
       const before = shown.current.get(character.id);
+      // 가려졌던 탭으로 돌아온 첫 프레임은 delta 가 몇 초이므로, 자르지 않고 넘겨야 그동안 받은 자리에 바로 섭니다.
       const glided = before
-        ? glide(before, character, seconds)
+        ? glide(before, character, delta)
         : { stance: character, walking: false };
       const handle = handles.current.get(character.id);
 
