@@ -1,5 +1,6 @@
-import type { FloorPoint, Stance, WalkResult } from "@no-blank/room-rules";
+import type { Stance, WalkResult } from "@no-blank/room-rules";
 
+import { approach } from "./approach";
 import { GLIDE } from "./measurements";
 
 /**
@@ -11,18 +12,14 @@ export function glide(
   received: Stance,
   seconds: number,
 ): WalkResult {
-  const kept = Math.exp(-seconds / GLIDE.time);
-  const at: FloorPoint = {
-    x: received.at.x + (shown.at.x - received.at.x) * kept,
-    z: received.at.z + (shown.at.z - received.at.z) * kept,
-  };
-
+  const at = approach(shown.at, received.at, { seconds, time: GLIDE.time });
   // 남은 각도를 -π~π 로 접어서, 반대쪽으로 한 바퀴 가까이 돌지 않게 합니다.
-  const left = Math.atan2(
+  const remainingTurn = Math.atan2(
     Math.sin(received.facing - shown.facing),
     Math.cos(received.facing - shown.facing),
   );
-  const facing = shown.facing + left * (1 - kept);
+  const facing =
+    shown.facing + remainingTurn * (1 - Math.exp(-seconds / GLIDE.time));
 
   if (Math.hypot(received.at.x - at.x, received.at.z - at.z) < GLIDE.settle) {
     return { stance: { at: received.at, facing }, walking: false };

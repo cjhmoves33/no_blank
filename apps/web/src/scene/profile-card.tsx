@@ -6,7 +6,7 @@ export function ProfileCard({ profile }: { readonly profile: Profile }) {
   return (
     <section className="fixed top-5 left-5 flex w-72 items-center gap-3 rounded-[22px] bg-white/85 p-3.5 shadow-[0_8px_24px_rgba(120,90,140,0.18)] backdrop-blur-md">
       <Image
-        src={profile.picture}
+        src={profile.characterPicture}
         alt=""
         width={64}
         height={64}

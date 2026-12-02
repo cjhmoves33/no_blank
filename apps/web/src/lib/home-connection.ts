@@ -20,7 +20,7 @@ type Link =
 export type HomeEvent = ServerMessage | { readonly kind: "disconnected" };
 
 interface HomeConnection {
-  /** 체육관 위에서 커서를 움직였거나 탭이 다시 보이게 되었음을 알립니다. */
+  /** 홈에서 커서를 움직였거나 키를 눌렀거나 탭이 다시 보이게 되었음을 알립니다. */
   noticeActivity(): void;
   close(): void;
 }

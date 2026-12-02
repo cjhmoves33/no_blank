@@ -2,8 +2,7 @@
 export interface Profile {
   readonly name: string;
   readonly statusMessage: string;
-  /** 주인의 캐릭터 그림 주소입니다. */
-  readonly picture: string;
+  readonly characterPicture: string;
 }
 
 /**
@@ -13,5 +12,5 @@ export interface Profile {
 export const OWNER_PROFILE: Profile = {
   name: "운영자",
   statusMessage: "놀러 와 주셔서 고마워요",
-  picture: "/owner-character.png",
+  characterPicture: "/owner-character.png",
 };
