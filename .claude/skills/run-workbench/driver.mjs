@@ -266,11 +266,13 @@ async function sendKey(type, code) {
 }
 
 // 한 번에 옮기면 움직임이 한 이벤트로 끝나므로, 열 번에 나눠 옮깁니다.
+// Chrome 은 처음 오는 이동과 마우스 잠금을 켜거나 푼 직후의 이동에서 movementX 를 0 으로 주므로,
+// 나눠 옮기기 전에 제자리에서 한 번 움직입니다(i = 0).
 async function moveMouse(argument, buttons) {
   const [dx, dy] = argument.split(",").map(Number);
   const from = mouse;
 
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 0; i <= 10; i++) {
     mouse = { x: from.x + (dx * i) / 10, y: from.y + (dy * i) / 10 };
     await page.send("Input.dispatchMouseEvent", {
       type: "mouseMoved",
