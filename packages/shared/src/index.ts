@@ -3,12 +3,15 @@ export type {
   ClientMessage,
   Facing,
   FloorPoint,
+  NameProblem,
   ServerMessage,
   Visitor,
   VisitorId,
 } from "./home.js";
 export {
+  nameProblem,
   parseClientMessage,
+  parseName,
   parseServerMessage,
   VISITOR_SEATS,
 } from "./home.js";
