@@ -43,7 +43,7 @@ export function useWalkKeys(): RefObject<WalkKeys> {
     };
 
     const down = (event: KeyboardEvent) => {
-      if (!isTyping(event)) {
+      if (!isTyping(event) && !isShortcut(event)) {
         pressed.add(event.code);
         update();
       }
@@ -112,7 +112,8 @@ export function useViewTurning(surface: HTMLElement): RefObject<ViewAngle> {
       if (
         event.code !== CONTROL_KEYS.mouseLock ||
         event.repeat ||
-        isTyping(event)
+        isTyping(event) ||
+        isShortcut(event)
       ) {
         return;
       }
@@ -172,6 +173,12 @@ function isTyping(event: KeyboardEvent): boolean {
     (target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type)) ||
     (target instanceof HTMLElement && target.isContentEditable)
   );
+}
+
+// Ctrl, Cmd, Alt 와 함께 누른 키는 복사나 전체 선택 같은 브라우저 단축키입니다.
+// macOS 는 Cmd 를 누른 채 뗀 키의 keyup 을 보내지 않으므로, 걷기에 넣으면 키가 눌린 채로 남습니다.
+function isShortcut(event: KeyboardEvent): boolean {
+  return event.ctrlKey || event.metaKey || event.altKey;
 }
 
 function stayUnlocked(): void {
