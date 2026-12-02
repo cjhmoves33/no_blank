@@ -6,7 +6,7 @@ import {
   walk,
 } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { Suspense, useLayoutEffect, useRef } from "react";
 import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
@@ -36,6 +36,25 @@ export function ThirdPersonWalk({ room }: ThirdPersonWalkProps) {
   const character = useRef<CharacterHandle>(null);
   const stance = useRef<Stance | null>(null);
   const focus = useRef<FloorPoint | null>(null);
+
+  // 이 시점을 떠난 뒤의 시점이 3인칭 카메라의 화각과 자리에서 시작하지 않도록, 들어오기 전의 카메라로 되돌립니다.
+  // 같은 커밋에서 DioramaCamera 가 카메라를 겨누기 전에 되돌려야 하므로 useLayoutEffect 를 씁니다.
+  useLayoutEffect(() => {
+    if (!(camera instanceof PerspectiveCamera)) {
+      return;
+    }
+
+    const position = camera.position.clone();
+    const quaternion = camera.quaternion.clone();
+    const { fov } = camera;
+
+    return () => {
+      camera.position.copy(position);
+      camera.quaternion.copy(quaternion);
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    };
+  }, [camera]);
 
   useFrame((_state, delta) => {
     const seconds = Math.min(delta, LONGEST_FRAME);
