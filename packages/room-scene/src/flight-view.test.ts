@@ -52,7 +52,7 @@ describe("flightView", () => {
     });
   });
 
-  it("디오라마 시점에서 들어갈 때 방은 진행 4분의 1쯤에서 시작의 약 91%까지 작아졌다가 커진다", () => {
+  it("디오라마 시점에서 들어갈 때 방은 진행 6분의 1쯤에서 시작의 약 96%까지 작아졌다가 커진다", () => {
     const start = reachOf(DIORAMA_VIEW);
     const sizes = Array.from({ length: 101 }, (_, step) => {
       const progress = step / 100;
@@ -64,9 +64,9 @@ describe("flightView", () => {
     });
     const smallest = sizes.reduce((a, b) => (b.size < a.size ? b : a));
 
-    expect(smallest.size).toBeGreaterThan(0.9);
-    expect(smallest.size).toBeLessThan(0.93);
-    expect(smallest.progress).toBeGreaterThan(0.18);
-    expect(smallest.progress).toBeLessThan(0.32);
+    expect(smallest.size).toBeGreaterThan(0.95);
+    expect(smallest.size).toBeLessThan(0.97);
+    expect(smallest.progress).toBeGreaterThan(0.12);
+    expect(smallest.progress).toBeLessThan(0.22);
   });
 });

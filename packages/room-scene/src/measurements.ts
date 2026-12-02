@@ -53,6 +53,6 @@ export const NAME_TAG_LIFT = 0.12;
 
 /**
  * 입장 연출과 나가기 연출에서 카메라가 나는 시간(초)과, 화각을 정할 때 섞는 비율입니다.
- * blend 가 0.8 이면 디오라마 시점에서 들어갈 때 진행 4분의 1쯤에서 방이 시작의 약 91%까지 작아졌다가 커집니다(flight-view.ts).
+ * blend 가 0.7 이면 디오라마 시점에서 들어갈 때 진행 6분의 1쯤에서 방이 시작의 약 96%까지 작아졌다가 커집니다(flight-view.ts).
  */
-export const FLIGHT = { seconds: 1, blend: 0.8 } as const;
+export const FLIGHT = { seconds: 1, blend: 0.7 } as const;
