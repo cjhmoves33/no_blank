@@ -107,7 +107,7 @@ export function parseServerMessage(input: unknown): ServerMessage {
   throw invalid("a ServerMessage");
 }
 
-const LONGEST_NAME = 12;
+export const LONGEST_NAME = 12;
 
 const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
 // 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.

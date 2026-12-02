@@ -9,6 +9,7 @@ export type {
   VisitorId,
 } from "./home.js";
 export {
+  LONGEST_NAME,
   nameProblem,
   parseClientMessage,
   parseName,
