@@ -1,7 +1,7 @@
-import type { RoomLayout } from "@no-blank/room-rules";
+import { floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import { Raycaster, Vector2 } from "three";
+import { useEffect, useMemo, useState } from "react";
+import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
   type Decorating,
@@ -41,8 +41,10 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
   const { room, held } = decorating;
   const shown = useMemo(() => roomWithoutHeld(room, held), [room, held]);
   const preview = previewOf(decorating);
+  const floor = floorSize(room.layout);
+  const [aimed, setAimed] = useState<Group | null>(null);
 
-  usePointing(room.layout, dispatch);
+  usePointing(aimed, floor, dispatch);
   useKeyActions(dispatch);
 
   const drop = (event: ThreeEvent<MouseEvent>) => {
@@ -52,26 +54,38 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
 
   return (
     <group onClick={drop}>
-      <Room
-        room={shown}
-        onFurnitureClick={(id) => {
-          dispatch(held ? { type: "drop" } : { type: "pickUp", id });
-        }}
-      />
+      {/* 마우스가 가리키는 곳은 이 안의 방에서만 찾고, 미리 보기는 빼야 미리 보기가 마우스를 가리지 않습니다. */}
+      <group ref={setAimed}>
+        <Room
+          room={shown}
+          onFurnitureClick={(id) => {
+            dispatch(held ? { type: "drop" } : { type: "pickUp", id });
+          }}
+        />
+      </group>
       {preview ? <FurniturePreview preview={preview} /> : null}
     </group>
   );
 }
 
-/** 마우스를 움직일 때마다 가리키는 바닥 칸과 벽을 알립니다. 캔버스 밖으로 나가면 아무 데도 가리키지 않습니다. */
+/**
+ * 마우스를 움직일 때마다 room 에서 가리키는 바닥 칸과 벽을 알립니다. 캔버스 밖으로 나가면 아무 데도 가리키지 않습니다.
+ * 가구를 놓아 방이 바뀌어도 다시 구독하지 않아서, 마지막으로 알린 곳을 잊지 않습니다.
+ */
 function usePointing(
-  layout: RoomLayout,
+  room: Object3D | null,
+  floor: { readonly width: number; readonly depth: number },
   dispatch: (action: DecoratingAction) => void,
 ): void {
+  const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
 
   useEffect(() => {
+    if (!room) {
+      return;
+    }
+
     const raycaster = new Raycaster();
     const screen = new Vector2();
     let last = POINTING_NOWHERE;
@@ -91,7 +105,10 @@ function usePointing(
         -((event.clientY - rect.top) / rect.height) * 2 + 1,
       );
       raycaster.setFromCamera(screen, camera);
-      report(pointingOf(raycaster.ray, layout));
+
+      const [first] = raycaster.intersectObject(room, true);
+
+      report(pointingOf(raycaster.ray, { width, depth }, first?.point ?? null));
     };
 
     const leave = () => {
@@ -105,7 +122,7 @@ function usePointing(
       surface.removeEventListener("pointermove", move);
       surface.removeEventListener("pointerleave", leave);
     };
-  }, [camera, surface, layout, dispatch]);
+  }, [room, camera, surface, width, depth, dispatch]);
 }
 
 function useKeyActions(dispatch: (action: DecoratingAction) => void): void {

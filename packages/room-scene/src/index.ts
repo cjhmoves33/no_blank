@@ -7,6 +7,7 @@ export {
   type HeldFurniture,
   type Preview,
   previewOf,
+  roomWithoutHeld,
   startDecorating,
 } from "./decorating";
 export { DecoratingRoom } from "./decorating-room";

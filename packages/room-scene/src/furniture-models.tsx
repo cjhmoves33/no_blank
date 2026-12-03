@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Block } from "./block";
 import { WINDOW } from "./measurements";
 import { PALETTE } from "./palette";
+import { useTinted } from "./tint";
 
 /** 회전하지 않았을 때 가구 모델이 바닥에서 차지할 크기(미터)입니다. */
 export interface ModelSize {
@@ -110,14 +111,7 @@ export const FURNITURE_MODELS: Record<
           color={PALETTE.pot}
           radius={0.04}
         />
-        <mesh
-          position={[0, 0.34 + leafRadius * 0.9, 0]}
-          castShadow
-          receiveShadow
-        >
-          <sphereGeometry args={[leafRadius, 24, 16]} />
-          <meshStandardMaterial color={PALETTE.leaves} roughness={0.9} />
-        </mesh>
+        <Leaves radius={leafRadius} height={0.34 + leafRadius * 0.9} />
       </>
     );
   },
@@ -170,3 +164,20 @@ export const WALL_FURNITURE_MODELS: Record<
     );
   },
 };
+
+function Leaves({
+  radius,
+  height,
+}: {
+  readonly radius: number;
+  readonly height: number;
+}) {
+  const { material, castShadow } = useTinted(PALETTE.leaves);
+
+  return (
+    <mesh position={[0, height, 0]} castShadow={castShadow} receiveShadow>
+      <sphereGeometry args={[radius, 24, 16]} />
+      <meshStandardMaterial {...material} roughness={0.9} />
+    </mesh>
+  );
+}

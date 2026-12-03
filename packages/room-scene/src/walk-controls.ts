@@ -168,6 +168,7 @@ export function isTyping(event: KeyboardEvent): boolean {
 }
 
 // macOS 는 Cmd 를 누른 채 뗀 키의 keyup 을 보내지 않으므로, 걷기에 넣으면 키가 눌린 채로 남습니다.
+// 꾸미기에서는 Cmd+R 같은 브라우저 단축키를 가로채지 않으려고 씁니다.
 export function isShortcut(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey || event.altKey;
 }
