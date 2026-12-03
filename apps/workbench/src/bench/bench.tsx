@@ -14,6 +14,7 @@ import {
   DioramaCamera,
   Room,
   RoomCanvas,
+  startStance,
   ThirdPersonWalk,
 } from "@no-blank/room-scene";
 import Link from "next/link";
@@ -47,6 +48,7 @@ const ROOM_TOOLS: CSSProperties = {
 };
 
 const ROOM = buildRoom(DEFAULT_ROOM);
+const START = startStance(ROOM, []);
 
 const ROOM_VIEWS = [
   { view: "diorama", name: "디오라마 시점" },
@@ -115,7 +117,7 @@ function RoomBench() {
         {view === "free" && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
         ) : null}
-        {view === "walk" ? <ThirdPersonWalk room={ROOM} /> : null}
+        {view === "walk" ? <ThirdPersonWalk room={ROOM} start={START} /> : null}
       </RoomCanvas>
       <Link href="/" style={BACK}>
         목록

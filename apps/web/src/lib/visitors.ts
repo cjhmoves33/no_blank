@@ -2,9 +2,42 @@ import type { Visitor } from "@no-blank/shared";
 
 import type { HomeEvent } from "./home-connection";
 
+export type VisitorsEvent = Extract<
+  HomeEvent,
+  {
+    kind:
+      | "welcome"
+      | "visitorArrived"
+      | "visitorLeft"
+      | "moved"
+      | "wentAway"
+      | "cameBack"
+      | "disconnected";
+  }
+>;
+
+const CHANGES_VISITORS: Record<HomeEvent["kind"], boolean> = {
+  welcome: true,
+  visitorArrived: true,
+  visitorLeft: true,
+  moved: true,
+  wentAway: true,
+  cameBack: true,
+  disconnected: true,
+  entered: false,
+  entryRefused: false,
+  stoppedRetrying: false,
+  resumedRetrying: false,
+};
+
+/** 본인에게만 오는 응답과 다시 연결의 상태는 관중 목록을 바꾸지 않습니다. */
+export function changesVisitors(event: HomeEvent): event is VisitorsEvent {
+  return CHANGES_VISITORS[event.kind];
+}
+
 export function updateVisitors(
   visitors: readonly Visitor[],
-  event: HomeEvent,
+  event: VisitorsEvent,
 ): readonly Visitor[] {
   switch (event.kind) {
     case "welcome":
@@ -36,8 +69,5 @@ export function updateVisitors(
 
     case "disconnected":
       return [];
-    case "entered":
-    case "entryRefused":
-      return visitors;
   }
 }

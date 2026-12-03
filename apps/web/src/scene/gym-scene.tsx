@@ -2,15 +2,14 @@
 
 import { Gym, LATE_AFTERNOON } from "@no-blank/gym";
 import { catchError } from "next/error";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
 import { playSound } from "@/audio/play-sound";
 import { loadRecordings } from "@/audio/recordings";
 import { joltSound, strikeSound } from "@/audio/sounds";
+import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 
 const HideOnError = catchError(() => null);
-
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const PAGE = { background: LATE_AFTERNOON.background };
 
@@ -36,22 +35,4 @@ export function GymScene() {
       </HideOnError>
     </div>
   );
-}
-
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeToReducedMotion,
-    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    () => false,
-  );
-}
-
-function subscribeToReducedMotion(onChange: () => void): () => void {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-
-  query.addEventListener("change", onChange);
-
-  return () => {
-    query.removeEventListener("change", onChange);
-  };
 }

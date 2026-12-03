@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { parseClientMessage, parseName, parseServerMessage } from "./home.js";
+import {
+  nameProblem,
+  parseClientMessage,
+  parseName,
+  parseServerMessage,
+} from "./home.js";
 
 describe("parseName", () => {
   it.each([
@@ -30,22 +35,30 @@ describe("parseName", () => {
     ],
   ])("%s", (_label, input, expected) => {
     expect(parseName(input)).toBe(expected);
+    expect(nameProblem(input)).toBeNull();
   });
 
   it.each([
-    ["빈 이름", ""],
-    ["공백뿐인 이름", "   "],
-    ["열세 글자", "가나다라마바사아자차카타파"],
-    ["줄바꿈이 든 이름", "민\n수"],
-    ["제어 문자가 든 이름", "민수\u0000"],
-    ["폭 없는 공백뿐인 이름", "\u200B"],
-    ["ZWJ 뿐인 이름", "\u200D"],
-    ["글자 방향을 바꾸는 문자가 든 이름", "\u202Eabc"],
-    ["결합 부호뿐인 이름", "\u0301"],
-    ["한글 채움 문자뿐인 이름", "\u3164"],
-    ["반각 한글 채움 문자뿐인 이름", "\uFFA0"],
-    ["한글 초성 채움 문자뿐인 이름", "\u115F"],
-    ["점자 빈칸뿐인 이름", "\u2800"],
+    ["빈 이름", "empty", ""],
+    ["공백뿐인 이름", "empty", "   "],
+    ["열세 글자", "tooLong", "가나다라마바사아자차카타파"],
+    ["줄바꿈이 든 이름", "invisible", "민\n수"],
+    ["제어 문자가 든 이름", "invisible", "민수\u0000"],
+    ["폭 없는 공백이 든 이름", "invisible", "민수\u200B"],
+    ["폭 없는 공백뿐인 이름", "invisible", "\u200B"],
+    ["ZWJ 뿐인 이름", "invisible", "\u200D"],
+    ["글자 방향을 바꾸는 문자가 든 이름", "invisible", "\u202Eabc"],
+    ["결합 부호뿐인 이름", "invisible", "\u0301"],
+    ["한글 채움 문자뿐인 이름", "invisible", "\u3164"],
+    ["반각 한글 채움 문자뿐인 이름", "invisible", "\uFFA0"],
+    ["한글 초성 채움 문자뿐인 이름", "invisible", "\u115F"],
+    ["점자 빈칸뿐인 이름", "invisible", "\u2800"],
+  ])("%s 는 %s 로 거부한다", (_label, problem, input) => {
+    expect(nameProblem(input)).toBe(problem);
+    expect(() => parseName(input)).toThrow("Invalid home message");
+  });
+
+  it.each([
     ["문자열이 아닌 값", 12],
     ["null", null],
   ])("%s 는 거부한다", (_label, input) => {

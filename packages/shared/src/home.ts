@@ -107,27 +107,44 @@ export function parseServerMessage(input: unknown): ServerMessage {
   throw invalid("a ServerMessage");
 }
 
-const LONGEST_NAME = 12;
+export const LONGEST_NAME = 12;
 
 const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
 // 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.
 const VISIBLE =
   /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
 
-export function parseName(input: unknown): string {
-  if (typeof input === "string") {
-    const name = input.normalize("NFC").trim();
+export type NameProblem = "empty" | "tooLong" | "invisible";
 
-    if (
-      [...name].length <= LONGEST_NAME &&
-      VISIBLE.test(name) &&
-      !INVISIBLE.test(name)
-    ) {
-      return name;
-    }
+/** 입장할 때 쓸 수 없는 이름이면 그 이유를, 쓸 수 있으면 null 을 돌려줍니다. parseName 과 같은 규칙입니다. */
+export function nameProblem(input: string): NameProblem | null {
+  const name = tidyName(input);
+
+  if (name.length === 0) {
+    return "empty";
+  }
+
+  if ([...name].length > LONGEST_NAME) {
+    return "tooLong";
+  }
+
+  if (!VISIBLE.test(name) || INVISIBLE.test(name)) {
+    return "invisible";
+  }
+
+  return null;
+}
+
+export function parseName(input: unknown): string {
+  if (typeof input === "string" && nameProblem(input) === null) {
+    return tidyName(input);
   }
 
   throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
+}
+
+function tidyName(input: string): string {
+  return input.normalize("NFC").trim();
 }
 
 function kindOf(input: unknown): unknown {

@@ -1,6 +1,12 @@
 import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
 import { useFrame, useLoader } from "@react-three/fiber";
-import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  type Ref,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+} from "react";
 import {
   type AnimationAction,
   type AnimationClip,
@@ -15,6 +21,7 @@ import {
 import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
+import { LoadFailure } from "./load-failure";
 import { LONGEST_FRAME } from "./measurements";
 
 /** 모델은 +z 를 봅니다. 파일은 docs/research/character-asset.md 대로 다듬은 KayKit Rogue(CC0)입니다. */
@@ -25,6 +32,44 @@ const CHARACTER_MODEL = {
 } as const;
 
 const BLEND_SECONDS = 0.2;
+
+export interface PreloadCharacterProps {
+  /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. */
+  readonly onLoadFailed: () => void;
+}
+
+/**
+ * 안에 아무도 없어도 캐릭터 모델을 미리 불러 둡니다. 첫 입장에서 캐릭터가 연출 중간에 늦게 나타나지 않게 하고,
+ * 불러오지 못하면 입장하기 전에 알 수 있게 합니다.
+ */
+export function PreloadCharacter({ onLoadFailed }: PreloadCharacterProps) {
+  return (
+    <LoadFailure onLoadFailed={onLoadFailed}>
+      <Suspense fallback={null}>
+        <LoadModel />
+      </Suspense>
+    </LoadFailure>
+  );
+}
+
+function LoadModel() {
+  useLoader(GLTFLoader, CHARACTER_MODEL.url);
+
+  return null;
+}
+
+/** 자기 캐릭터입니다. 모델을 불러오지 못하면 그리지 않고, 그 실패는 PreloadCharacter 가 알립니다. */
+export function SelfCharacter({ ref }: CharacterProps) {
+  return (
+    <LoadFailure onLoadFailed={leaveToPreload}>
+      <Suspense fallback={null}>
+        <Character ref={ref} />
+      </Suspense>
+    </LoadFailure>
+  );
+}
+
+function leaveToPreload(): void {}
 
 export interface CharacterHandle {
   readonly pose: (stance: Stance, walking: boolean) => void;
