@@ -1,4 +1,5 @@
 import {
+  alongAround,
   type Cell,
   cellAround,
   type DecorateResult,
@@ -15,6 +16,7 @@ import {
   type WallFurniture,
   type WallFurnitureProblem,
   type WallFurnitureShape,
+  wallMiddleOf,
 } from "@no-blank/room-rules";
 
 import { type Pointing, POINTING_NOWHERE } from "./pointing";
@@ -181,7 +183,7 @@ function pickUp(state: Decorating, id: number): Decorating {
     throw new Error(`no furniture ${id} to pick up`);
   }
 
-  const middle = wall.along + wallMiddleOffset(wall.shape);
+  const middle = wallMiddleOf(wall);
   const at = pointing.wall?.wall === wall.wall ? pointing.wall.along : middle;
 
   return {
@@ -241,7 +243,7 @@ function attempt(state: Decorating): Attempt | null {
   if (held?.on === "wall" && pointing.wall) {
     const { shape, id, grip } = held;
     const { wall } = pointing.wall;
-    const along = pointing.wall.along + grip - wallMiddleOffset(shape);
+    const along = alongAround(shape, pointing.wall.along + grip);
 
     return {
       on: "wall",
@@ -260,9 +262,4 @@ function problemsOf<Problem>(
   result: DecorateResult<Problem>,
 ): readonly Problem[] {
   return result.ok ? [] : result.problems;
-}
-
-/** 벽에 거는 가구의 가운데 칸입니다. 바닥 가구처럼, 너비가 짝수면 원점 쪽 칸입니다. */
-function wallMiddleOffset(shape: WallFurnitureShape): number {
-  return Math.floor((shape.width - 1) / 2);
 }
