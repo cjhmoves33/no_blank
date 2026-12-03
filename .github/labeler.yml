@@ -1,0 +1,35 @@
+# PR이 바꾼 파일의 경로로 코드 위치 라벨을 붙입니다.
+# 도구와 설정(.github, .claude, .husky, packages/eslint-config, 루트의 설정 파일)에는 라벨을 붙이지 않습니다.
+서버:
+  - changed-files:
+      - any-glob-to-any-file: apps/server/**
+
+web:
+  - changed-files:
+      - any-glob-to-any-file: apps/web/**
+
+작업대:
+  - changed-files:
+      - any-glob-to-any-file: apps/workbench/**
+
+방:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/room-rules/**
+          - packages/room-scene/**
+
+공용:
+  - changed-files:
+      - any-glob-to-any-file: packages/shared/**
+
+체육관:
+  - changed-files:
+      - any-glob-to-any-file:
+          - packages/gym/**
+          - packages/ball-motion/**
+
+문서:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - "*.md"
