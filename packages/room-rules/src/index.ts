@@ -18,6 +18,7 @@ export {
   buildRoom,
   type Cell,
   cellAround,
+  cellAt,
   cellCenter,
   type CellRect,
   type FloorPoint,

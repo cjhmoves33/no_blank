@@ -7,6 +7,7 @@ import {
   type Wall,
   type WallFurniture,
 } from "@no-blank/room-rules";
+import type { ThreeEvent } from "@react-three/fiber";
 import { MathUtils, type Vector3Tuple } from "three";
 
 import { Block } from "./block";
@@ -16,6 +17,8 @@ import { PALETTE } from "./palette";
 
 export interface RoomProps {
   readonly room: BuiltRoom;
+  /** 주면 가구를 누를 수 있습니다. 누른 가구 뒤에 있는 것은 눌리지 않습니다. */
+  readonly onFurnitureClick?: (id: number) => void;
 }
 
 // 이웃한 가구와 맞붙어 보이지 않도록, 차지한 칸의 가장자리에서 이만큼 안쪽에 그립니다.
@@ -31,8 +34,15 @@ const WALL_MOUNTS: Record<
 };
 
 /** 바닥, 뒤쪽 벽 두 면, 가구입니다. 카메라 쪽 벽과 천장은 없습니다. */
-export function Room({ room }: RoomProps) {
+export function Room({ room, onFurnitureClick }: RoomProps) {
   const { width, depth } = floorSize(room.layout);
+  const clickOf = (id: number) =>
+    onFurnitureClick
+      ? (event: ThreeEvent<MouseEvent>) => {
+          event.stopPropagation();
+          onFurnitureClick(id);
+        }
+      : undefined;
 
   return (
     <group>
@@ -67,20 +77,32 @@ export function Room({ room }: RoomProps) {
         radius={0.03}
       />
       {room.layout.furniture.map((furniture) => (
-        <FurnitureInPlace key={furniture.id} furniture={furniture} />
+        <FurnitureInPlace
+          key={furniture.id}
+          furniture={furniture}
+          onClick={clickOf(furniture.id)}
+        />
       ))}
       {room.layout.wallFurniture.map((furniture) => (
-        <WallFurnitureInPlace key={furniture.id} furniture={furniture} />
+        <WallFurnitureInPlace
+          key={furniture.id}
+          furniture={furniture}
+          onClick={clickOf(furniture.id)}
+        />
       ))}
     </group>
   );
 }
 
-function FurnitureInPlace({
+interface InPlaceProps<Furniture> {
+  readonly furniture: Furniture;
+  readonly onClick?: ((event: ThreeEvent<MouseEvent>) => void) | undefined;
+}
+
+export function FurnitureInPlace({
   furniture,
-}: {
-  readonly furniture: PlacedFurniture;
-}) {
+  onClick,
+}: InPlaceProps<Omit<PlacedFurniture, "id">>) {
   const area = footprintOf(furniture);
   const Model = FURNITURE_MODELS[furniture.shape.kind];
 
@@ -93,6 +115,7 @@ function FurnitureInPlace({
         (area.z + area.depth / 2) * CELL_SIZE,
       ]}
       rotation-y={MathUtils.degToRad(furniture.rotation)}
+      {...(onClick && { onClick })}
     >
       <Model
         width={furniture.shape.width * CELL_SIZE - GAP * 2}
@@ -102,11 +125,10 @@ function FurnitureInPlace({
   );
 }
 
-function WallFurnitureInPlace({
+export function WallFurnitureInPlace({
   furniture,
-}: {
-  readonly furniture: WallFurniture;
-}) {
+  onClick,
+}: InPlaceProps<Omit<WallFurniture, "id">>) {
   const { shape, wall, along } = furniture;
   const { position, turn } = WALL_MOUNTS[wall](
     (along + shape.width / 2) * CELL_SIZE,
@@ -114,7 +136,12 @@ function WallFurnitureInPlace({
   const Model = WALL_FURNITURE_MODELS[shape.kind];
 
   return (
-    <group name={shape.kind} position={position} rotation-y={turn}>
+    <group
+      name={shape.kind}
+      position={position}
+      rotation-y={turn}
+      {...(onClick && { onClick })}
+    >
       <Model width={shape.width * CELL_SIZE - GAP * 2} />
     </group>
   );

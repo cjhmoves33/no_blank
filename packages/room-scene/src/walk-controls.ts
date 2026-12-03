@@ -157,7 +157,7 @@ function axis(
   return pressed.has(plus) ? 1 : -1;
 }
 
-function isTyping(event: KeyboardEvent): boolean {
+export function isTyping(event: KeyboardEvent): boolean {
   const { target } = event;
 
   return (
@@ -168,7 +168,7 @@ function isTyping(event: KeyboardEvent): boolean {
 }
 
 // macOS 는 Cmd 를 누른 채 뗀 키의 keyup 을 보내지 않으므로, 걷기에 넣으면 키가 눌린 채로 남습니다.
-function isShortcut(event: KeyboardEvent): boolean {
+export function isShortcut(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey || event.altKey;
 }
 

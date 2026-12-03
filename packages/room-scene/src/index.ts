@@ -1,5 +1,15 @@
 export { CellOverlay } from "./cell-overlay";
 export { PreloadCharacter } from "./character";
+export {
+  type Decorating,
+  type DecoratingAction,
+  decorate,
+  type HeldFurniture,
+  type Preview,
+  previewOf,
+  startDecorating,
+} from "./decorating";
+export { DecoratingRoom } from "./decorating-room";
 export { DioramaCamera } from "./diorama-camera";
 export {
   type NameTagPlace,
