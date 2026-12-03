@@ -2,10 +2,12 @@ import { clearLine, createInterface, cursorTo } from "node:readline";
 import { Writable } from "node:stream";
 
 import {
+  LONGEST_LOGIN_ID,
   LONGEST_NAME,
   parseLoginId,
   parseName,
   parsePassword,
+  SHORTEST_LOGIN_ID,
   SHORTEST_PASSWORD,
 } from "@no-blank/shared";
 
@@ -24,12 +26,12 @@ const USAGE = "create, password, show 가운데 하나를 붙여서 실행해 �
 
 // readline 은 입력한 글자를 화면에 다시 써 주므로(echo), 비밀번호를 입력받는 동안에는 그 출력을 버리고
 // 입력한 글자 수만큼 * 를 직접 그립니다.
-let masked = false;
+let maskingInput = false;
 const terminal = createInterface({
   input: process.stdin,
   output: new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      if (!masked) {
+      if (!maskingInput) {
         process.stdout.write(chunk);
       }
 
@@ -49,7 +51,7 @@ terminal.on("SIGINT", () => {
 // 터미널에서만 keypress 가 오며, readline 이 먼저 받아 terminal.line 을 고친 뒤에 이 리스너가 불립니다.
 // Enter 를 누르면 readline 이 줄을 비우므로, 그때는 다시 그리지 않아서 * 를 화면에 남깁니다.
 process.stdin.on("keypress", (_text: string, key: { name?: string }) => {
-  if (!masked || key.name === "return" || key.name === "enter") {
+  if (!maskingInput || key.name === "return" || key.name === "enter") {
     return;
   }
 
@@ -79,17 +81,17 @@ async function ask({ prompt, parse, rule, masked }: Question): Promise<string> {
   }
 }
 
-async function readLine(prompt: string, masking: boolean): Promise<string> {
+async function readLine(prompt: string, masked: boolean): Promise<string> {
   // 표준 입력이 먼저 끝나면 readline 이 닫혀서 prompt() 를 부를 수 없으므로, 질문은 직접 쓰고
   // readline 에는 줄을 다시 그릴 때 쓸 질문만 알려 줍니다.
   terminal.setPrompt(prompt);
   process.stdout.write(prompt);
-  masked = masking;
+  maskingInput = masked;
 
   const { value, done } = await lines.next();
 
-  if (masking) {
-    masked = false;
+  if (masked) {
+    maskingInput = false;
     process.stdout.write("\n");
   }
 
@@ -100,17 +102,25 @@ async function readLine(prompt: string, masking: boolean): Promise<string> {
   return value;
 }
 
-const LOGIN_ID: Question = {
+const LOGIN_ID_QUESTION: Question = {
   prompt: "로그인 아이디: ",
   parse: parseLoginId,
-  rule: "로그인 아이디는 영문 소문자와 숫자로 3~20자입니다.",
+  rule: `로그인 아이디는 영문 소문자와 숫자로 ${SHORTEST_LOGIN_ID}~${LONGEST_LOGIN_ID}자입니다.`,
 };
 
-const NAME: Question = {
+const NAME_QUESTION: Question = {
   prompt: "이름: ",
   parse: parseName,
   rule: `이름은 1~${LONGEST_NAME}자이고, 보이지 않는 글자는 쓸 수 없습니다.`,
 };
+
+function isSamePassword(typed: string, password: string): boolean {
+  try {
+    return parsePassword(typed) === password;
+  } catch {
+    return false;
+  }
+}
 
 async function askNewPassword(): Promise<string> {
   for (;;) {
@@ -122,7 +132,7 @@ async function askNewPassword(): Promise<string> {
     });
     const again = await readLine("비밀번호 확인: ", true);
 
-    if (again.normalize("NFC") === password) {
+    if (isSamePassword(again, password)) {
       return password;
     }
 
@@ -139,8 +149,8 @@ async function createCommand(db: Db): Promise<number> {
     return 1;
   }
 
-  const loginId = await ask(LOGIN_ID);
-  const name = await ask(NAME);
+  const loginId = await ask(LOGIN_ID_QUESTION);
+  const name = await ask(NAME_QUESTION);
   const password = await askNewPassword();
 
   if (
@@ -158,7 +168,7 @@ async function createCommand(db: Db): Promise<number> {
 }
 
 async function passwordCommand(db: Db): Promise<number> {
-  const loginId = await ask(LOGIN_ID);
+  const loginId = await ask(LOGIN_ID_QUESTION);
   const newPassword = await askNewPassword();
 
   if ((await changePassword(db, loginId, newPassword)) === "noAccount") {
