@@ -1,0 +1,174 @@
+import { createInterface } from "node:readline";
+import { Writable } from "node:stream";
+
+import {
+  LONGEST_NAME,
+  parseLoginId,
+  parseName,
+  parsePassword,
+  SHORTEST_PASSWORD,
+} from "@no-blank/shared";
+
+import { createDb, type Db } from "../db/client.js";
+import { parseEnv } from "../env.js";
+import { changePassword, createAccount, hasAccount } from "./accounts.js";
+
+const USAGE = "create 나 password 를 붙여서 실행해 주세요.";
+
+// readline 은 입력한 글자를 화면에 다시 써 주므로(echo), 비밀번호를 입력받는 동안에는 그 출력을 버립니다.
+let muted = false;
+const terminal = createInterface({
+  input: process.stdin,
+  output: new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      if (!muted) {
+        process.stdout.write(chunk);
+      }
+
+      callback();
+    },
+  }),
+  terminal: process.stdin.isTTY,
+});
+// 한꺼번에 들어온 여러 줄도 질문마다 한 줄씩 읽도록, 줄을 차례로 쌓아 두는 반복자로 읽습니다.
+const lines = terminal[Symbol.asyncIterator]();
+
+terminal.on("SIGINT", () => {
+  process.stdout.write("\n");
+  process.exit(130);
+});
+
+interface Question {
+  readonly prompt: string;
+  readonly parse: (input: string) => string;
+  readonly rule: string;
+  readonly hidden?: boolean;
+}
+
+async function ask({ prompt, parse, rule, hidden }: Question): Promise<string> {
+  for (;;) {
+    const answer = await readLine(prompt, hidden ?? false);
+
+    try {
+      return parse(answer);
+    } catch {
+      console.log(rule);
+    }
+  }
+}
+
+async function readLine(prompt: string, hidden: boolean): Promise<string> {
+  // 표준 입력이 먼저 끝나면 readline 이 닫혀서 prompt() 를 부를 수 없으므로, 질문은 직접 쓰고
+  // readline 에는 줄을 다시 그릴 때 쓸 질문만 알려 줍니다.
+  terminal.setPrompt(prompt);
+  process.stdout.write(prompt);
+  muted = hidden;
+
+  const { value, done } = await lines.next();
+
+  if (hidden) {
+    muted = false;
+    process.stdout.write("\n");
+  }
+
+  // 모든 답을 받은 뒤에만 DB 를 바꾸므로, 여기서 멈추면 바뀐 것이 없습니다.
+  if (done === true) {
+    console.log("\n입력이 끝나서 아무것도 바꾸지 않고 멈춥니다.");
+    process.exit(1);
+  }
+
+  return value;
+}
+
+const LOGIN_ID: Question = {
+  prompt: "로그인 아이디: ",
+  parse: parseLoginId,
+  rule: "로그인 아이디는 영문 소문자와 숫자로 3~20자입니다.",
+};
+
+const NAME: Question = {
+  prompt: "이름: ",
+  parse: parseName,
+  rule: `이름은 1~${LONGEST_NAME}자이고, 보이지 않는 글자는 쓸 수 없습니다.`,
+};
+
+async function askNewPassword(): Promise<string> {
+  for (;;) {
+    const password = await ask({
+      prompt: "비밀번호(입력이 화면에 보이지 않습니다): ",
+      parse: parsePassword,
+      rule: `비밀번호는 ${SHORTEST_PASSWORD}자 이상입니다.`,
+      hidden: true,
+    });
+    const again = await readLine("비밀번호 확인: ", true);
+
+    if (again.normalize("NFC") === password) {
+      return password;
+    }
+
+    console.log("두 비밀번호가 다릅니다. 처음부터 다시 입력해 주세요.");
+  }
+}
+
+async function createCommand(db: Db): Promise<number> {
+  if (await hasAccount(db)) {
+    console.log(
+      "계정이 이미 있습니다. 회원가입을 열기 전에는 계정을 하나만 둡니다. 비밀번호는 password 명령으로 바꿉니다.",
+    );
+
+    return 1;
+  }
+
+  const loginId = await ask(LOGIN_ID);
+  const name = await ask(NAME);
+  const password = await askNewPassword();
+
+  if (
+    (await createAccount(db, { loginId, name, password })) === "accountExists"
+  ) {
+    console.log("그사이에 다른 곳에서 계정을 만들었습니다.");
+
+    return 1;
+  }
+
+  console.log(`계정을 만들었습니다: ${loginId} (${name})`);
+
+  return 0;
+}
+
+async function passwordCommand(db: Db): Promise<number> {
+  const loginId = await ask(LOGIN_ID);
+  const newPassword = await askNewPassword();
+
+  if ((await changePassword(db, loginId, newPassword)) === "noAccount") {
+    console.log(`로그인 아이디가 ${loginId} 인 계정이 없습니다.`);
+
+    return 1;
+  }
+
+  console.log("비밀번호를 바꿨습니다.");
+
+  return 0;
+}
+
+const COMMANDS = new Map([
+  ["create", createCommand],
+  ["password", passwordCommand],
+]);
+
+const run = COMMANDS.get(process.argv[2] ?? "");
+
+if (run === undefined) {
+  console.log(USAGE);
+  process.exitCode = 2;
+  terminal.close();
+} else {
+  const { db, pool } = createDb(parseEnv(process.env).DATABASE_URL);
+
+  try {
+    process.exitCode = await run(db);
+  } finally {
+    terminal.close();
+    await pool.end();
+  }
+}
