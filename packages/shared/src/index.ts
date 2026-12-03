@@ -1,3 +1,10 @@
+export {
+  LONGEST_LOGIN_ID,
+  parseLoginId,
+  parsePassword,
+  SHORTEST_LOGIN_ID,
+  SHORTEST_PASSWORD,
+} from "./account.js";
 export type { ErrorResponse, HealthResponse } from "./api.js";
 export type {
   ClientMessage,
