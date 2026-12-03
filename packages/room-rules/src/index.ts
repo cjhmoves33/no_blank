@@ -1,3 +1,12 @@
+export {
+  type DecorateResult,
+  moveFurniture,
+  moveWallFurniture,
+  placeFurniture,
+  placeWallFurniture,
+  removeFurniture,
+  rotateFurniture,
+} from "./decorate.ts";
 export { DEFAULT_ROOM, FURNITURE, WALL_FURNITURE } from "./default-room.ts";
 export {
   CELL_SIZE,
@@ -8,6 +17,7 @@ export {
   blockedCells,
   buildRoom,
   type Cell,
+  cellAround,
   cellCenter,
   type CellRect,
   type FloorPoint,
@@ -15,14 +25,17 @@ export {
   floorSize,
   footprintOf,
   type FurnitureKind,
+  type FurnitureProblem,
   type FurnitureShape,
   isBlocked,
+  middleCellOf,
   type PlacedFurniture,
   type Room,
   type RoomLayout,
   type Wall,
   type WallFurniture,
   type WallFurnitureKind,
+  type WallFurnitureProblem,
   type WallFurnitureShape,
 } from "./room.ts";
 export { startPosition } from "./start.ts";
