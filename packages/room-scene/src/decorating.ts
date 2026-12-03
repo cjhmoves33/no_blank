@@ -19,7 +19,7 @@ import {
   wallMiddleOf,
 } from "@no-blank/room-rules";
 
-import { type Pointing, POINTING_NOWHERE } from "./pointing";
+import { isSamePointing, type Pointing, POINTING_NOWHERE } from "./pointing";
 
 /**
  * 꾸미는 동안 손에 든 가구입니다. id 가 null 이면 가구 목록에서 새로 고른 가구이고,
@@ -108,7 +108,7 @@ export function decorate(
     case "pickUp":
       return pickUp(state, action.id);
     case "point":
-      return { ...state, pointing: action.pointing };
+      return point(state, action.pointing);
     case "rotate":
       return rotateHeld(state);
     case "drop":
@@ -190,6 +190,12 @@ function pickUp(state: Decorating, id: number): Decorating {
     ...state,
     held: { on: "wall", shape: wall.shape, id, grip: middle - at },
   };
+}
+
+function point(state: Decorating, pointing: Pointing): Decorating {
+  return isSamePointing(state.pointing, pointing)
+    ? state
+    : { ...state, pointing };
 }
 
 function rotateHeld(state: Decorating): Decorating {

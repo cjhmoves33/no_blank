@@ -1,4 +1,4 @@
-import { floorSize } from "@no-blank/room-rules";
+import { type FloorSize, floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
@@ -10,12 +10,7 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
-import {
-  isSamePointing,
-  type Pointing,
-  POINTING_NOWHERE,
-  pointingOf,
-} from "./pointing";
+import { type Pointing, POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
 import { isShortcut, isTyping } from "./walk-controls";
 
@@ -42,9 +37,9 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
   const shown = useMemo(() => roomWithoutHeld(room, held), [room, held]);
   const preview = previewOf(decorating);
   const floor = floorSize(room.layout);
-  const [aimed, setAimed] = useState<Group | null>(null);
+  const [roomGroup, setRoomGroup] = useState<Group | null>(null);
 
-  usePointing(aimed, floor, dispatch);
+  usePointing(roomGroup, floor, dispatch);
   useKeyActions(dispatch);
 
   const drop = (event: ThreeEvent<MouseEvent>) => {
@@ -54,7 +49,7 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
 
   return (
     <group onClick={drop}>
-      <group ref={setAimed}>
+      <group ref={setRoomGroup}>
         <Room
           room={shown}
           onFurnitureClick={(id) => {
@@ -69,7 +64,7 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
 
 function usePointing(
   room: Object3D | null,
-  floor: { readonly width: number; readonly depth: number },
+  floor: FloorSize,
   dispatch: (action: DecoratingAction) => void,
 ): void {
   const { width, depth } = floor;
@@ -83,13 +78,8 @@ function usePointing(
 
     const raycaster = new Raycaster();
     const screen = new Vector2();
-    let last = POINTING_NOWHERE;
-
     const report = (pointing: Pointing) => {
-      if (!isSamePointing(pointing, last)) {
-        last = pointing;
-        dispatch({ type: "point", pointing });
-      }
+      dispatch({ type: "point", pointing });
     };
 
     const move = (event: PointerEvent) => {

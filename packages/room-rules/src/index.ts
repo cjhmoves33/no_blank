@@ -23,6 +23,7 @@ export {
   cellCenter,
   type CellRect,
   type FloorPoint,
+  type FloorSize,
   type FloorStep,
   floorSize,
   footprintOf,

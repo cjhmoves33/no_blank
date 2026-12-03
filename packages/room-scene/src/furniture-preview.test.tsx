@@ -31,10 +31,10 @@ function windowPreviewOf(problems: readonly WallFurnitureProblem[]): Preview {
   };
 }
 
-function blocksIn(
+function meshesIn(
   scene: Object3D,
 ): { readonly castShadow: boolean; readonly material: MeshStandardMaterial }[] {
-  const blocks: {
+  const meshes: {
     castShadow: boolean;
     material: MeshStandardMaterial;
   }[] = [];
@@ -47,11 +47,11 @@ function blocksIn(
         throw new Error("상자의 재질이 아닙니다.");
       }
 
-      blocks.push({ castShadow: object.castShadow, material });
+      meshes.push({ castShadow: object.castShadow, material });
     }
   });
 
-  return blocks;
+  return meshes;
 }
 
 const KINDS = [
@@ -71,13 +71,13 @@ describe("FurniturePreview", () => {
   it.each(KINDS)(
     "$kind: 놓을 수 있으면 모든 부분이 반투명하고 그림자를 드리우지 않으며, 빨갛지 않다",
     async ({ fits }) => {
-      const blocks = blocksIn(
+      const meshes = meshesIn(
         await renderScene(<FurniturePreview preview={fits} />),
       );
 
-      expect(blocks.length).toBeGreaterThan(0);
+      expect(meshes.length).toBeGreaterThan(0);
 
-      for (const { castShadow, material } of blocks) {
+      for (const { castShadow, material } of meshes) {
         const { color, opacity, transparent } = material;
 
         expect(transparent).toBe(true);
@@ -91,11 +91,11 @@ describe("FurniturePreview", () => {
   it.each(KINDS)(
     "$kind: 놓을 수 없으면 모든 부분이 빨갛다",
     async ({ blocked }) => {
-      const blocks = blocksIn(
+      const meshes = meshesIn(
         await renderScene(<FurniturePreview preview={blocked} />),
       );
 
-      for (const { color } of blocks.map(({ material }) => material)) {
+      for (const { color } of meshes.map(({ material }) => material)) {
         expect(color.r).toBeGreaterThan(0.5);
         expect(Math.max(color.g, color.b)).toBeLessThan(0.3);
       }

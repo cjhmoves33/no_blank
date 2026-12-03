@@ -1,4 +1,10 @@
-import { type Cell, CELL_SIZE, cellAt, type Wall } from "@no-blank/room-rules";
+import {
+  type Cell,
+  CELL_SIZE,
+  cellAt,
+  type FloorSize,
+  type Wall,
+} from "@no-blank/room-rules";
 import { Plane, type Ray, Vector3 } from "three";
 
 import { WALL_HEIGHT } from "./measurements";
@@ -25,11 +31,6 @@ const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
 // 벽의 앞면은 칸의 경계(x = 0, z = 0)에 있어서, 닿은 점을 그대로 칸으로 바꾸면 계산 오차로 벽 너머 칸이 되기도 합니다.
 // 닿은 점을 카메라 쪽으로 조금 당겨서 방 안쪽 칸이 되게 합니다.
 const TOWARD_CAMERA = 0.001;
-
-interface FloorSize {
-  readonly width: number;
-  readonly depth: number;
-}
 
 const WALLS: readonly {
   readonly wall: Wall;

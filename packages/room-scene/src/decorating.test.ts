@@ -261,6 +261,16 @@ describe("벽에 거는 가구", () => {
   });
 });
 
+it("이미 가리키던 곳을 다시 알려도 상태는 그대로다", () => {
+  const aimed = run(pointAt({ x: 2, z: 4 }));
+
+  expect(decorate(aimed, pointAt({ x: 2, z: 4 }))).toBe(aimed);
+  expect(decorate(aimed, pointAt({ x: 3, z: 4 })).pointing.floor).toEqual({
+    x: 3,
+    z: 4,
+  });
+});
+
 it("다시 시작하면 든 가구를 놓고 넘겨준 방으로 돌아간다", () => {
   const other = buildRoom({ ...ROOM.layout, furniture: [] });
   const reset = run(
