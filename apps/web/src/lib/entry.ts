@@ -64,6 +64,11 @@ export type Door =
   | "undrawable"
   | "open";
 
+export interface Headcount {
+  readonly inside: number;
+  readonly seats: number;
+}
+
 interface Hint {
   readonly text: string;
   readonly bad: boolean;
@@ -131,6 +136,16 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
   return seatsTaken >= VISITOR_SEATS ? "full" : "open";
 }
 
+export function headcountOf(
+  entry: Entry,
+  seatsTaken: number,
+): Headcount | null {
+  // 끊기면 방문자 목록이 비므로, 그대로 세면 "0/4"가 됩니다.
+  return entry.link === "linked"
+    ? { inside: seatsTaken, seats: VISITOR_SEATS }
+    : null;
+}
+
 const PROBLEM_TEXT: Record<NameProblem, string> = {
   empty: "이름을 적어 주세요",
   tooLong: `${LONGEST_NAME}자까지 적을 수 있습니다`,
@@ -166,8 +181,8 @@ export function namingHint(door: Door, typed: string): Hint {
 }
 
 const NOTICE_TEXT: Record<ExitReason, string> = {
-  disconnected: "연결이 끊겨 홈에서 나왔습니다",
-  away: "자리를 10분 넘게 비워 홈에서 나왔습니다",
+  disconnected: "연결이 끊겨 방에서 나왔습니다",
+  away: "자리를 10분 넘게 비워 방에서 나왔습니다",
 };
 
 export function leftNotice(entry: Entry): string | null {

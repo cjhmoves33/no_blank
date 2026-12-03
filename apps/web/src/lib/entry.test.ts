@@ -7,6 +7,7 @@ import {
   doorOf,
   type Entry,
   type EntryEvent,
+  headcountOf,
   INITIAL_ENTRY,
   leftNotice,
   namingHint,
@@ -76,6 +77,42 @@ describe("입장하기 버튼", () => {
     expect(doorOf(disconnected, 0)).toBe("connecting");
     expect(doorOf(stopped, 0)).toBe("stopped");
     expect(doorOf(resumed, 0)).toBe("connecting");
+  });
+});
+
+describe("입장 인원", () => {
+  it("홈에 연결되면 방 안에 있는 사람 수와 방에 동시에 있을 수 있는 사람 수를 보여 준다", () => {
+    const { entry } = play([WELCOME]);
+
+    expect(headcountOf(entry, 2)).toEqual({ inside: 2, seats: 4 });
+  });
+
+  it("처음 연결하는 중, 끊겨서 다시 연결하는 중, 연결이 끊긴 동안에는 숫자를 모르므로 보여 주지 않는다", () => {
+    const disconnected = play([WELCOME, DISCONNECTED]).entry;
+    const stopped = play([{ kind: "stoppedRetrying" }], disconnected).entry;
+
+    expect(headcountOf(INITIAL_ENTRY, 0)).toBeNull();
+    expect(headcountOf(disconnected, 0)).toBeNull();
+    expect(headcountOf(stopped, 0)).toBeNull();
+  });
+
+  it("홈에 연결된 동안에는 입장하기 버튼에 무엇이 적히든 숫자를 보여 준다", () => {
+    const linked = play([WELCOME], INITIAL_ENTRY).entry;
+    const loaded = play([MODEL_LOADED], linked).entry;
+    const entering = play([OPEN, submit("모모")], loaded).entry;
+    const unavailable = play([{ kind: "characterLoadFailed" }], linked).entry;
+    const undrawable = play([{ kind: "roomFailed" }], linked).entry;
+
+    expect(doorOf(linked, 2)).toBe("loading");
+    expect(headcountOf(linked, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(doorOf(entering, 2)).toBe("entering");
+    expect(headcountOf(entering, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(doorOf(unavailable, 2)).toBe("unavailable");
+    expect(headcountOf(unavailable, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(doorOf(undrawable, 2)).toBe("undrawable");
+    expect(headcountOf(undrawable, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(doorOf(loaded, 4)).toBe("full");
+    expect(headcountOf(loaded, 4)).toEqual({ inside: 4, seats: 4 });
   });
 });
 
@@ -263,14 +300,14 @@ describe("나가기", () => {
 
     expect(leaving.sent).toEqual([]);
     expect(leaving.entry.stage.kind).toBe("leaving");
-    expect(leftNotice(out.entry)).toBe("연결이 끊겨 홈에서 나왔습니다");
+    expect(leftNotice(out.entry)).toBe("연결이 끊겨 방에서 나왔습니다");
   });
 
   it("탭이 가려진 채 연결이 끊기면 연출 없이 바로 관중이 되고, 돌아와도 cameBack 을 보내지 않는다", () => {
     const { entry, sent } = play([HIDDEN, DISCONNECTED, SHOWN], inside);
 
     expect(entry.stage.kind).toBe("watching");
-    expect(leftNotice(entry)).toBe("연결이 끊겨 홈에서 나왔습니다");
+    expect(leftNotice(entry)).toBe("연결이 끊겨 방에서 나왔습니다");
     expect(sent).toEqual([{ kind: "wentAway" }]);
   });
 
@@ -278,7 +315,7 @@ describe("나가기", () => {
     const { entry } = play([HIDDEN, { kind: "visitorLeft", id: 7 }], inside);
 
     expect(entry.stage.kind).toBe("watching");
-    expect(leftNotice(entry)).toBe("자리를 10분 넘게 비워 홈에서 나왔습니다");
+    expect(leftNotice(entry)).toBe("자리를 10분 넘게 비워 방에서 나왔습니다");
   });
 
   it("다른 사람의 visitorLeft 로는 나가지 않는다", () => {
