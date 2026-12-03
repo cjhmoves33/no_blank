@@ -158,7 +158,6 @@ function RoomBench() {
   const [decorates, setDecorates] = useState(false);
   const { room } = decorating;
   const start = useMemo(() => startStance(room, []), [room]);
-  // 든 가구는 원래 자리에 그리지 않으므로, 그 칸도 막힌 칸으로 표시하지 않습니다.
   const cellRoom = useMemo(
     () => roomWithoutHeld(room, decorating.held),
     [room, decorating.held],
@@ -246,7 +245,6 @@ interface DecoratingToolsProps {
   readonly dispatch: (action: DecoratingAction) => void;
 }
 
-/** 꾸미는 동안의 가구 목록, 기본 방으로 돌아가는 버튼, 놓을 수 없는 이유, 조작 안내입니다. */
 function DecoratingTools({ decorating, dispatch }: DecoratingToolsProps) {
   const preview = previewOf(decorating);
 
@@ -295,7 +293,6 @@ function DecoratingTools({ decorating, dispatch }: DecoratingToolsProps) {
   );
 }
 
-/** 미리 보기대로 가구를 놓을 수 없는 이유를 한 줄로 적습니다. */
 function problemText(preview: Preview, room: BuiltRoom): string {
   const placed = [...room.layout.furniture, ...room.layout.wallFurniture];
   const namesOf = (ids: readonly number[]) =>
