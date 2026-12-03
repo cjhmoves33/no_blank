@@ -67,16 +67,10 @@ export function Room({ room }: RoomProps) {
         radius={0.03}
       />
       {room.layout.furniture.map((furniture) => (
-        <FurnitureInPlace
-          key={`${furniture.cell.x},${furniture.cell.z}`}
-          furniture={furniture}
-        />
+        <FurnitureInPlace key={furniture.id} furniture={furniture} />
       ))}
       {room.layout.wallFurniture.map((furniture) => (
-        <WallFurnitureInPlace
-          key={`${furniture.wall}:${furniture.along}`}
-          furniture={furniture}
-        />
+        <WallFurnitureInPlace key={furniture.id} furniture={furniture} />
       ))}
     </group>
   );

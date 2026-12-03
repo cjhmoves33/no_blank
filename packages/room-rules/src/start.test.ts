@@ -42,6 +42,7 @@ describe("startPosition", () => {
       start: { x: 2, z: 0 },
       furniture: [
         {
+          id: 1,
           shape: { kind: "bed", width: 2, depth: 3, walkable: false },
           cell: { x: 0, z: 0 },
           rotation: 0,
