@@ -28,6 +28,7 @@ import {
   previewOf,
   Room,
   RoomCanvas,
+  roomWithoutHeld,
   startDecorating,
   startStance,
   ThirdPersonWalk,
@@ -86,7 +87,9 @@ const DECORATING_TOOLS: CSSProperties = {
   color: "#222",
 };
 
+// 이유 글이 마우스를 받으면 캔버스에 pointerleave 가 와서 미리 보기와 이 글이 사라졌다가, 다시 나타나기를 되풀이합니다.
 const PROBLEM: CSSProperties = {
+  pointerEvents: "none",
   position: "fixed",
   top: 12,
   left: "50%",
@@ -155,6 +158,11 @@ function RoomBench() {
   const [decorates, setDecorates] = useState(false);
   const { room } = decorating;
   const start = useMemo(() => startStance(room, []), [room]);
+  // 든 가구는 원래 자리에 그리지 않으므로, 그 칸도 막힌 칸으로 표시하지 않습니다.
+  const cellRoom = useMemo(
+    () => roomWithoutHeld(room, decorating.held),
+    [room, decorating.held],
+  );
   const stopDecorating = () => {
     setDecorates(false);
     dispatch({ type: "cancel" });
@@ -170,7 +178,7 @@ function RoomBench() {
             <Room room={room} />
           )}
         </group>
-        {showCells ? <CellOverlay room={room} /> : null}
+        {showCells ? <CellOverlay room={cellRoom} /> : null}
         {view === "diorama" ? <DioramaCamera room={room} /> : null}
         {view === "free" && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
