@@ -140,7 +140,6 @@ export function headcountOf(
   entry: Entry,
   seatsTaken: number,
 ): Headcount | null {
-  // 끊기면 방문자 목록이 비므로, 그대로 세면 "0/4"가 됩니다.
   return entry.link === "linked"
     ? { inside: seatsTaken, seats: VISITOR_SEATS }
     : null;
