@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { dioramaView } from "./diorama-view";
 import { WALL_HEIGHT } from "./measurements";
 import { Room } from "./room";
-import { renderScene } from "./test-scene";
+import { renderInteractive, renderScene } from "./test-scene";
 
 // 모델을 칸 경계에서 살짝 띄워 그리므로, 그만큼은 칸을 덜 채워도 됩니다.
 const EDGE = 0.05;
@@ -232,4 +232,40 @@ describe("Room", () => {
       expect(first?.object.name).toBe("floor");
     },
   );
+});
+
+describe("Room 의 onFurnitureClick", () => {
+  it("가구를 누르면 그 가구의 번호를 알린다. 벽에 거는 가구도 마찬가지다", async () => {
+    const clicked: number[] = [];
+    const renderer = await renderInteractive(
+      <Room
+        room={buildRoom(
+          layoutWith(
+            [{ id: 1, shape: CHAIR, cell: { x: 2, z: 2 }, rotation: 0 }],
+            [
+              {
+                id: 2,
+                shape: { kind: "window", width: 2 },
+                wall: "back",
+                along: 0,
+              },
+            ],
+          ),
+        )}
+        onFurnitureClick={(id) => clicked.push(id)}
+      />,
+    );
+
+    for (const name of ["window", "chair"]) {
+      const [furniture] = renderer.scene.findAll(
+        (node) => node.props.name === name,
+      );
+
+      if (furniture) {
+        await renderer.fireEvent(furniture, "click");
+      }
+    }
+
+    expect(clicked).toEqual([2, 1]);
+  });
 });
