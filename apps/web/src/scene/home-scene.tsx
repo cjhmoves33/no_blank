@@ -16,7 +16,15 @@ import {
 } from "@no-blank/room-scene";
 import type { Visitor } from "@no-blank/shared";
 import { catchError } from "next/error";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 
 import {
   type Door,
@@ -47,20 +55,27 @@ const NOBODY: readonly Visitor[] = [];
 
 const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
 
-const NoticeOnRoomError = catchError(() => (
-  <ProblemNotice>이 브라우저에서는 방을 그릴 수 없습니다.</ProblemNotice>
-));
+const ReportRoomError = catchError(
+  ({ onFailed }: { readonly onFailed: () => void }) => (
+    <ReportFailure onFailed={onFailed} />
+  ),
+);
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { visitors, entry, exitFrom, dispatch, track } = useHome();
+  const { visitors, entry, exitFrom, beforeShow, dispatch, track } = useHome();
   const nameTags = useRef<NameTagsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
   const { stage } = entry;
-  const door = doorOf(entry, visitors.length);
   const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
-  const showing = stage.kind === "arriving" || stage.kind === "leaving";
+  const showing = isShow(stage);
+  // 어두워짐 전환은 가장 어두울 때 화면을 바꾸므로, 그때까지는 조작부도 연출 직전의 단계를 보여 줍니다.
+  const controlsEntry =
+    showing && dims && beforeShow !== null
+      ? { ...entry, stage: beforeShow }
+      : entry;
+  const door = doorOf(controlsEntry, visitors.length);
 
   function noticeCharacterLoadFailed(): void {
     setCharactersFailed(true);
@@ -77,10 +92,19 @@ export function HomeScene() {
 
   return (
     <div className="fixed inset-0">
-      <NoticeOnRoomError>
+      <ReportRoomError
+        onFailed={() => {
+          dispatch({ kind: "roomFailed" });
+        }}
+      >
         <RoomCanvas room={ROOM}>
           <Room room={ROOM} />
-          <PreloadCharacter onLoadFailed={noticeCharacterLoadFailed} />
+          <PreloadCharacter
+            onLoaded={() => {
+              dispatch({ kind: "characterLoaded" });
+            }}
+            onLoadFailed={noticeCharacterLoadFailed}
+          />
           <SelfView
             stage={stage}
             dims={dims}
@@ -98,27 +122,37 @@ export function HomeScene() {
             onLoadFailed={noticeCharacterLoadFailed}
           />
         </RoomCanvas>
-      </NoticeOnRoomError>
-      {charactersFailed ? (
-        <ProblemNotice>
-          캐릭터를 불러오지 못했습니다.
-          <button
-            type="button"
-            className="rounded-full bg-[#b38cf0] px-3 py-1 text-xs font-bold text-white"
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            새로 고침
-          </button>
-        </ProblemNotice>
-      ) : (
+      </ReportRoomError>
+      {charactersFailed ? null : (
         <NameTags ref={nameTags} visitors={visitors} />
       )}
       <StageControls
-        entry={entry}
+        entry={controlsEntry}
         door={door}
         visitors={visitors}
+        notices={
+          <>
+            {entry.roomFailed ? (
+              <ProblemNotice>
+                이 브라우저에서는 방을 그릴 수 없습니다.
+              </ProblemNotice>
+            ) : null}
+            {charactersFailed ? (
+              <ProblemNotice>
+                캐릭터를 불러오지 못했습니다.
+                <button
+                  type="button"
+                  className="rounded-full bg-[#b38cf0] px-3 py-1 text-xs font-bold text-white"
+                  onClick={() => {
+                    window.location.reload();
+                  }}
+                >
+                  새로 고침
+                </button>
+              </ProblemNotice>
+            ) : null}
+          </>
+        }
         dispatch={dispatch}
       />
       <DimCurtain ref={curtain} />
@@ -126,18 +160,29 @@ export function HomeScene() {
   );
 }
 
+function ReportFailure({ onFailed }: { readonly onFailed: () => void }) {
+  const reportFailed = useEffectEvent(onFailed);
+
+  useEffect(() => {
+    reportFailed();
+  }, []);
+
+  return null;
+}
+
 interface StageControlsProps {
   readonly entry: Entry;
   readonly door: Door;
   readonly visitors: readonly Visitor[];
+  readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
 }
 
-/** 단계에 따라 프로필 카드와 입장하기 버튼, 이름 창, 나가기 버튼을 고릅니다. */
 function StageControls({
   entry,
   door,
   visitors,
+  notices,
   dispatch,
 }: StageControlsProps) {
   const [typed, setTyped] = useState("");
@@ -161,28 +206,32 @@ function StageControls({
           }}
         />
       ) : null}
-      {stage.kind === "naming" || stage.kind === "entering" ? (
-        <NameWindow
-          door={door}
-          typed={typed}
-          onType={setTyped}
-          onSubmit={() => {
-            if (door === "open") {
-              dispatch({
-                kind: "submit",
-                typed,
-                start: startStance(
-                  ROOM,
-                  visitors.map(({ at }) => at),
-                ),
-              });
-            }
-          }}
-          onClose={() => {
-            dispatch({ kind: "close" });
-          }}
-        />
-      ) : null}
+      {/* 이름 창이 문제 안내를 가리지 않게, 화면 위 가운데에서 안내 아래로 쌓습니다. */}
+      <div className="fixed top-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5">
+        {notices}
+        {stage.kind === "naming" || stage.kind === "entering" ? (
+          <NameWindow
+            door={door}
+            typed={typed}
+            onType={setTyped}
+            onSubmit={() => {
+              if (door === "open") {
+                dispatch({
+                  kind: "submit",
+                  typed,
+                  start: startStance(
+                    ROOM,
+                    visitors.map(({ at }) => at),
+                  ),
+                });
+              }
+            }}
+            onClose={() => {
+              dispatch({ kind: "close" });
+            }}
+          />
+        ) : null}
+      </div>
       {stage.kind === "inside" ? (
         <InsideControls
           onExit={() => {
@@ -196,14 +245,12 @@ function StageControls({
 
 interface SelfViewProps {
   readonly stage: Entry["stage"];
-  /** 연출 대신 어두워짐 전환을 쓰는지입니다. 이때 화면은 전환의 가운데까지 바뀌기 전의 모습을 둡니다. */
   readonly dims: boolean;
   readonly exitFrom: SelfFrame | null;
   readonly onFrame: (frame: SelfFrame) => void;
   readonly onEnd: () => void;
 }
 
-/** 단계에 따라 캔버스의 카메라와 자기 캐릭터를 맡을 것을 고릅니다. */
 function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   switch (stage.kind) {
     case "watching":
@@ -238,13 +285,16 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   }
 }
 
+function isShow(stage: Entry["stage"]): boolean {
+  return stage.kind === "arriving" || stage.kind === "leaving";
+}
+
 interface Home {
   readonly visitors: readonly Visitor[];
   readonly entry: Entry;
-  /** 나가기 연출이 시작될 때의 자기 캐릭터와 카메라입니다. 아직 한 프레임도 없었으면 null 입니다. */
   readonly exitFrom: SelfFrame | null;
+  readonly beforeShow: Entry["stage"] | null;
   readonly dispatch: (event: EntryEvent) => void;
-  /** 입장 연출과 3인칭 시점이 매 프레임 알리는 자기 캐릭터와 카메라입니다. */
   readonly track: (frame: SelfFrame) => void;
 }
 
@@ -252,23 +302,28 @@ function useHome(): Home {
   const [visitors, receiveVisitors] = useReducer(updateVisitors, NOBODY);
   const [entry, setEntry] = useState(INITIAL_ENTRY);
   const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
+  const [beforeShow, setBeforeShow] = useState<Entry["stage"] | null>(null);
   const current = useRef(INITIAL_ENTRY);
   const connection = useRef<HomeConnection | null>(null);
   const lastFrame = useRef<SelfFrame | null>(null);
   const pace = useRef<MovedPace | null>(null);
 
   const dispatch = useCallback((event: EntryEvent) => {
-    const before = current.current.stage.kind;
+    const before = current.current.stage;
     const { entry: after, send } = stepEntry(current.current, event);
 
     current.current = after;
 
-    if (after.stage.kind === "arriving" && before !== "arriving") {
+    if (isShow(after.stage) && !isShow(before)) {
+      setBeforeShow(before);
+    }
+
+    if (after.stage.kind === "arriving" && before.kind !== "arriving") {
       lastFrame.current = null;
       pace.current = null;
     }
 
-    if (after.stage.kind === "leaving" && before !== "leaving") {
+    if (after.stage.kind === "leaving" && before.kind !== "leaving") {
       setExitFrom(lastFrame.current);
     }
 
@@ -349,5 +404,5 @@ function useHome(): Home {
     };
   }, [dispatch]);
 
-  return { visitors, entry, exitFrom, dispatch, track };
+  return { visitors, entry, exitFrom, beforeShow, dispatch, track };
 }

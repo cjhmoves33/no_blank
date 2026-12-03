@@ -17,10 +17,6 @@ export function startMovedPace(start: Stance): MovedPace {
   return { sent: start, sentAt: -Infinity };
 }
 
-/**
- * 매 프레임 지금 자세를 넘기면 moved 로 보낼 자세를 돌려줍니다. 초당 20번을 넘지 않게 미루되,
- * 미룬 자세는 다음 프레임에 다시 견주므로 멈춘 마지막 자세도 결국 보냅니다.
- */
 export function paceMoved(
   pace: MovedPace,
   stance: Stance,

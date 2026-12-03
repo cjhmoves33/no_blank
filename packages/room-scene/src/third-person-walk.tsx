@@ -16,7 +16,6 @@ import { LONGEST_FRAME } from "./measurements";
 import { characterOpacity, thirdPersonView, trail } from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
 
-/** 한 프레임의 자기 캐릭터 자세와 카메라입니다. */
 export interface SelfFrame {
   readonly stance: Stance;
   readonly view: CameraView;

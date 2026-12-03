@@ -11,7 +11,6 @@ export interface OutsidePanelProps {
   readonly onOpen: () => void;
 }
 
-/** 관중에게 보이는 왼쪽 위의 프로필 카드와, 그 아래의 입장하기 버튼과 나간 이유 안내입니다. */
 export function OutsidePanel({
   profile,
   door,
@@ -29,7 +28,13 @@ export function OutsidePanel({
         className={live ? LIVE_BUTTON : LOCKED_BUTTON}
         onClick={onOpen}
       >
-        <span className={door === "connecting" ? "animate-pulse" : undefined}>
+        <span
+          className={
+            door === "connecting" || door === "loading"
+              ? "animate-pulse"
+              : undefined
+          }
+        >
           {DOOR_LABEL[door]}
         </span>
       </button>

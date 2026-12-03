@@ -9,7 +9,6 @@ function stepTo(x: number): Stance {
   return { at: { x, z: START.at.z }, facing: START.facing };
 }
 
-/** [초, 자세] 프레임을 차례로 넘기고, 보낸 자세를 [초, x] 로 모읍니다. */
 function framesSent(
   frames: readonly (readonly [number, Stance])[],
 ): readonly (readonly [number, number])[] {

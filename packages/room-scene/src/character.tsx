@@ -4,7 +4,9 @@ import {
   type Ref,
   Suspense,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
 } from "react";
 import {
@@ -34,6 +36,8 @@ const CHARACTER_MODEL = {
 const BLEND_SECONDS = 0.2;
 
 export interface PreloadCharacterProps {
+  /** 캐릭터 모델을 다 받으면 한 번 알립니다. */
+  readonly onLoaded: () => void;
   /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. */
   readonly onLoadFailed: () => void;
 }
@@ -42,23 +46,32 @@ export interface PreloadCharacterProps {
  * 안에 아무도 없어도 캐릭터 모델을 미리 불러 둡니다. 첫 입장에서 캐릭터가 연출 중간에 늦게 나타나지 않게 하고,
  * 불러오지 못하면 입장하기 전에 알 수 있게 합니다.
  */
-export function PreloadCharacter({ onLoadFailed }: PreloadCharacterProps) {
+export function PreloadCharacter({
+  onLoaded,
+  onLoadFailed,
+}: PreloadCharacterProps) {
   return (
     <LoadFailure onLoadFailed={onLoadFailed}>
       <Suspense fallback={null}>
-        <LoadModel />
+        <LoadModel onLoaded={onLoaded} />
       </Suspense>
     </LoadFailure>
   );
 }
 
-function LoadModel() {
+function LoadModel({ onLoaded }: { readonly onLoaded: () => void }) {
+  const reportLoaded = useEffectEvent(onLoaded);
+
   useLoader(GLTFLoader, CHARACTER_MODEL.url);
+
+  useEffect(() => {
+    reportLoaded();
+  }, []);
 
   return null;
 }
 
-/** 자기 캐릭터입니다. 모델을 불러오지 못하면 그리지 않고, 그 실패는 PreloadCharacter 가 알립니다. */
+/** 모델을 불러오지 못하면 그리지 않습니다. 그 실패는 PreloadCharacter 가 알립니다. */
 export function SelfCharacter({ ref }: CharacterProps) {
   return (
     <LoadFailure onLoadFailed={leaveToPreload}>
@@ -94,7 +107,9 @@ export function Character({ ref }: CharacterProps) {
   const body = useRef<Group>(null);
   const rig = useRef<Rig | null>(null);
 
-  useEffect(() => {
+  // 단계가 바뀌면 자기 캐릭터가 새로 만들어지는데, passive effect 에서 모델을 붙이면 그 전에 프레임이 끼어
+  // 캐릭터 없는 화면이 그려지므로, 커밋 안에서 붙입니다.
+  useLayoutEffect(() => {
     const group = body.current;
 
     if (!group) {

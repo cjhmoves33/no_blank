@@ -62,7 +62,6 @@ export interface SelfStillProps {
   readonly frame: SelfFrame;
 }
 
-/** 카메라와 서 있는 캐릭터를 한 프레임에 붙잡아 둡니다. 동작 줄이기에서 어두워지는 동안 보여 줍니다. */
 export function SelfStill({ frame }: SelfStillProps) {
   const [route] = useState(() => ({ from: frame.view, to: frame.view }));
 

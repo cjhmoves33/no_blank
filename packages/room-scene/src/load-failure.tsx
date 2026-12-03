@@ -5,7 +5,7 @@ interface LoadFailureProps {
   readonly children: ReactNode;
 }
 
-// React 의 오류 경계는 클래스로만 만들 수 있습니다.
+// React 의 Error Boundary 는 클래스로만 만들 수 있습니다.
 export class LoadFailure extends Component<
   LoadFailureProps,
   { readonly failed: boolean }
