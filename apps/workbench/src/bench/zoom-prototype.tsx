@@ -41,19 +41,19 @@ const TILT = {
   tiltWay: "toward",
   tiltYaw: 1.5,
   tiltPitch: 1,
-  tiltTime: 0.4,
+  tiltTime: 0.7,
 } as const;
 
 const VARIANTS: Record<Variant, ZoomSettings> = {
   "정한 값": {
     method: "fov",
-    minZoom: 0.9,
-    maxZoom: 1.25,
+    minZoom: 0.95,
+    maxZoom: 1.15,
     center: "cursor",
     walkRange: 0.2,
     edge: "stop",
     step: 0.08,
-    follow: 0.12,
+    follow: 0.25,
     ...TILT,
   },
   A: {
