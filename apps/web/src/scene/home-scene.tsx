@@ -17,6 +17,7 @@ import {
 import type { Visitor } from "@no-blank/shared";
 import { catchError } from "next/error";
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -122,29 +123,36 @@ export function HomeScene() {
           />
         </RoomCanvas>
       </ReportRoomError>
-      {entry.roomFailed ? (
-        <ProblemNotice>이 브라우저에서는 방을 그릴 수 없습니다.</ProblemNotice>
-      ) : null}
-      {charactersFailed ? (
-        <ProblemNotice>
-          캐릭터를 불러오지 못했습니다.
-          <button
-            type="button"
-            className="rounded-full bg-[#b38cf0] px-3 py-1 text-xs font-bold text-white"
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            새로 고침
-          </button>
-        </ProblemNotice>
-      ) : (
+      {charactersFailed ? null : (
         <NameTags ref={nameTags} visitors={visitors} />
       )}
       <StageControls
         entry={controlsEntry}
         door={door}
         visitors={visitors}
+        notices={
+          <>
+            {entry.roomFailed ? (
+              <ProblemNotice>
+                이 브라우저에서는 방을 그릴 수 없습니다.
+              </ProblemNotice>
+            ) : null}
+            {charactersFailed ? (
+              <ProblemNotice>
+                캐릭터를 불러오지 못했습니다.
+                <button
+                  type="button"
+                  className="rounded-full bg-[#b38cf0] px-3 py-1 text-xs font-bold text-white"
+                  onClick={() => {
+                    window.location.reload();
+                  }}
+                >
+                  새로 고침
+                </button>
+              </ProblemNotice>
+            ) : null}
+          </>
+        }
         dispatch={dispatch}
       />
       <DimCurtain ref={curtain} />
@@ -166,6 +174,7 @@ interface StageControlsProps {
   readonly entry: Entry;
   readonly door: Door;
   readonly visitors: readonly Visitor[];
+  readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
 }
 
@@ -173,6 +182,7 @@ function StageControls({
   entry,
   door,
   visitors,
+  notices,
   dispatch,
 }: StageControlsProps) {
   const [typed, setTyped] = useState("");
@@ -196,28 +206,32 @@ function StageControls({
           }}
         />
       ) : null}
-      {stage.kind === "naming" || stage.kind === "entering" ? (
-        <NameWindow
-          door={door}
-          typed={typed}
-          onType={setTyped}
-          onSubmit={() => {
-            if (door === "open") {
-              dispatch({
-                kind: "submit",
-                typed,
-                start: startStance(
-                  ROOM,
-                  visitors.map(({ at }) => at),
-                ),
-              });
-            }
-          }}
-          onClose={() => {
-            dispatch({ kind: "close" });
-          }}
-        />
-      ) : null}
+      {/* 이름 창이 문제 안내를 가리지 않게, 화면 위 가운데에서 안내 아래로 쌓습니다. */}
+      <div className="fixed top-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5">
+        {notices}
+        {stage.kind === "naming" || stage.kind === "entering" ? (
+          <NameWindow
+            door={door}
+            typed={typed}
+            onType={setTyped}
+            onSubmit={() => {
+              if (door === "open") {
+                dispatch({
+                  kind: "submit",
+                  typed,
+                  start: startStance(
+                    ROOM,
+                    visitors.map(({ at }) => at),
+                  ),
+                });
+              }
+            }}
+            onClose={() => {
+              dispatch({ kind: "close" });
+            }}
+          />
+        ) : null}
+      </div>
       {stage.kind === "inside" ? (
         <InsideControls
           onExit={() => {

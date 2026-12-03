@@ -60,7 +60,7 @@ export function NameWindow({
   }, [entering]);
 
   return (
-    <section className="fixed top-5 left-1/2 flex w-[360px] -translate-x-1/2 flex-col gap-2.5 rounded-[22px] bg-white/90 p-4 shadow-[0_10px_30px_rgba(120,90,140,0.22)] backdrop-blur-md">
+    <section className="flex w-[360px] flex-col gap-2.5 rounded-[22px] bg-white/90 p-4 shadow-[0_10px_30px_rgba(120,90,140,0.22)] backdrop-blur-md">
       <h2 className="pl-1 text-sm font-bold text-[#3a3046]">
         들어갈 때 쓸 이름
       </h2>
