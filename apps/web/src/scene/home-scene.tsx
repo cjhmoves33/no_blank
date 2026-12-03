@@ -31,6 +31,8 @@ import {
   doorOf,
   type Entry,
   type EntryEvent,
+  type Headcount,
+  headcountOf,
   INITIAL_ENTRY,
   leftNotice,
   stepEntry,
@@ -76,6 +78,7 @@ export function HomeScene() {
       ? { ...entry, stage: beforeShow }
       : entry;
   const door = doorOf(controlsEntry, visitors.length);
+  const headcount = headcountOf(controlsEntry, visitors.length);
 
   function noticeCharacterLoadFailed(): void {
     setCharactersFailed(true);
@@ -129,6 +132,7 @@ export function HomeScene() {
       <StageControls
         entry={controlsEntry}
         door={door}
+        headcount={headcount}
         visitors={visitors}
         notices={
           <>
@@ -173,6 +177,7 @@ function ReportFailure({ onFailed }: { readonly onFailed: () => void }) {
 interface StageControlsProps {
   readonly entry: Entry;
   readonly door: Door;
+  readonly headcount: Headcount | null;
   readonly visitors: readonly Visitor[];
   readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
@@ -181,6 +186,7 @@ interface StageControlsProps {
 function StageControls({
   entry,
   door,
+  headcount,
   visitors,
   notices,
   dispatch,
@@ -196,6 +202,7 @@ function StageControls({
         <OutsidePanel
           profile={OWNER_PROFILE}
           door={door}
+          headcount={headcount}
           notice={leftNotice(entry)}
           onOpen={() => {
             if (stage.kind === "watching") {

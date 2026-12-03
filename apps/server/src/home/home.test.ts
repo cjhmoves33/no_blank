@@ -252,7 +252,7 @@ describe("나가기", () => {
     );
   });
 
-  it("꽉 찬 홈에서 한 사람이 나가면 그 자리에 다른 사람이 입장할 수 있다", () => {
+  it("꽉 찬 방에서 한 사람이 나가면 그 자리에 다른 사람이 입장할 수 있다", () => {
     const full = play(
       [first, second, third, fourth, fifth]
         .map(connect)

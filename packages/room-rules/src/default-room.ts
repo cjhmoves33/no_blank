@@ -24,7 +24,7 @@ export const WALL_FURNITURE = {
 };
 
 /**
- * 모든 홈이 놓이는 기본 방입니다. x 는 뒤쪽 벽을 따라, z 는 왼쪽 벽을 따라 앞으로 갑니다.
+ * 모든 홈의 방이 함께 쓰는 기본 배치입니다. x 는 뒤쪽 벽을 따라, z 는 왼쪽 벽을 따라 앞으로 갑니다.
  * 가구 배치는 임시이며, 작업대에서 3D로 보며 정합니다.
  */
 export const DEFAULT_ROOM: RoomLayout = {

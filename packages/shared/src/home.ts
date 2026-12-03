@@ -10,7 +10,7 @@ export type Facing = number;
 /** 입장할 때마다 서버가 새로 주는 번호입니다. 나갔다가 다시 입장하면 새 번호를 받습니다. */
 export type VisitorId = number;
 
-/** 한 홈에 함께 입장해 있을 수 있는 사람 수입니다. */
+/** 한 방에 함께 입장해 있을 수 있는 사람 수입니다. */
 export const VISITOR_SEATS = 4;
 
 export interface Visitor {
