@@ -23,6 +23,24 @@ export async function hasAccount(db: Db): Promise<boolean> {
   return (row?.total ?? 0) > 0;
 }
 
+export interface ListedAccount {
+  readonly loginId: string;
+  readonly name: string;
+  readonly createdAt: Date;
+}
+
+/** 만든 차례로 돌려줍니다. 비밀번호 해시는 돌려주지 않습니다. */
+export async function listAccounts(db: Db): Promise<ListedAccount[]> {
+  return db
+    .select({
+      loginId: accounts.loginId,
+      name: accounts.name,
+      createdAt: accounts.createdAt,
+    })
+    .from(accounts)
+    .orderBy(accounts.id);
+}
+
 /** 계정이 이미 있으면 만들지 않습니다. */
 export async function createAccount(
   db: Db,

@@ -11,9 +11,14 @@ import {
 
 import { createDb, type Db } from "../db/client.js";
 import { parseEnv } from "../env.js";
-import { changePassword, createAccount, hasAccount } from "./accounts.js";
+import {
+  changePassword,
+  createAccount,
+  hasAccount,
+  listAccounts,
+} from "./accounts.js";
 
-const USAGE = "create 나 password 를 붙여서 실행해 주세요.";
+const USAGE = "create, password, show 가운데 하나를 붙여서 실행해 주세요.";
 
 // readline 은 입력한 글자를 화면에 다시 써 주므로(echo), 비밀번호를 입력받는 동안에는 그 출력을 버리고
 // 입력한 글자 수만큼 * 를 직접 그립니다.
@@ -166,9 +171,26 @@ async function passwordCommand(db: Db): Promise<number> {
   return 0;
 }
 
+async function showCommand(db: Db): Promise<number> {
+  const listed = await listAccounts(db);
+
+  if (listed.length === 0) {
+    console.log("계정이 없습니다. create 명령으로 만듭니다.");
+  }
+
+  for (const { loginId, name, createdAt } of listed) {
+    console.log(
+      `로그인 아이디: ${loginId}\n이름: ${name}\n만든 때: ${createdAt.toISOString()}`,
+    );
+  }
+
+  return 0;
+}
+
 const COMMANDS = new Map([
   ["create", createCommand],
   ["password", passwordCommand],
+  ["show", showCommand],
 ]);
 
 const run = COMMANDS.get(process.argv[2] ?? "");

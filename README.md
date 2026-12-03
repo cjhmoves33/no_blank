@@ -71,11 +71,14 @@ pnpm --filter @no-blank/server account:create
 
 # 비밀번호 바꾸기
 pnpm --filter @no-blank/server account:password
+
+# 만든 계정의 로그인 아이디, 이름, 만든 때 보기
+pnpm --filter @no-blank/server account:show
 ```
 
 - 회원가입을 열기 전에는 계정을 하나만 둡니다. 계정이 이미 있으면 `account:create`는 거절합니다.
 - 로그인 아이디는 영문 소문자와 숫자로 3~20자, 이름은 방문자 이름과 같은 1~12자, 비밀번호는 12자 이상입니다.
-- 컨테이너로 띄운 server에서는 `docker compose exec server node dist/accounts/command.js create`(비밀번호 바꾸기는 `password`)로 실행합니다.
+- 컨테이너로 띄운 server에서는 `docker compose exec server node dist/accounts/command.js create`로 실행합니다. 비밀번호 바꾸기는 `password`, 계정 보기는 `show`를 붙입니다.
 - `apps/server/src/db/schema.ts`를 고치면 `pnpm --filter @no-blank/server db:generate`로 `apps/server/drizzle/`에 마이그레이션을 만들어 함께 커밋합니다.
 
 `git pull`로 다른 사람이 추가한 의존성을 받은 경우에도 `pnpm install`을 따로 실행할 필요가 없습니다. pnpm 11은 스크립트를 실행하기 전에 `node_modules`가 lockfile과 다르면 자동으로 설치합니다(`verifyDepsBeforeRun`의 기본값 `install`).

@@ -153,11 +153,36 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
     expect(output).toContain("로그인 아이디가 nobody 인 계정이 없습니다.");
   });
 
+  it("show 는 계정의 로그인 아이디, 이름, 만든 때를 보여 주고 비밀번호 해시는 보여 주지 않는다", async () => {
+    await createAccount(testDb.db, {
+      loginId: "operator",
+      name: "운영자",
+      password: "correct horse battery",
+    });
+
+    const { code, output } = await run("show", []);
+
+    expect(code).toBe(0);
+    expect(output).toMatch(
+      /로그인 아이디: operator\n이름: 운영자\n만든 때: \d{4}-\d{2}-\d{2}T/,
+    );
+    expect(output).not.toContain("scrypt");
+  });
+
+  it("show 는 계정이 없으면 없다고 알려 준다", async () => {
+    const { code, output } = await run("show", []);
+
+    expect(code).toBe(0);
+    expect(output).toContain("계정이 없습니다.");
+  });
+
   it("명령이 없으면 쓰는 법을 알려 준다", async () => {
     const { code, output } = await run("delete", []);
 
     expect(code).toBe(2);
-    expect(output).toContain("create 나 password 를 붙여서 실행해 주세요.");
+    expect(output).toContain(
+      "create, password, show 가운데 하나를 붙여서 실행해 주세요.",
+    );
   });
 
   it("답하는 도중에 입력이 끝나면 계정을 만들지 않고 멈춘다", async () => {
