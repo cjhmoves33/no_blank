@@ -13,10 +13,12 @@ import { createDb, type Db } from "../db/client.js";
 import { parseEnv } from "../env.js";
 import {
   changePassword,
-  createAccount,
-  hasAccount,
+  createSoleAccount,
+  hasAnyAccount,
   listAccounts,
 } from "./accounts.js";
+
+class InputEnded extends Error {}
 
 const USAGE = "create, password, show 가운데 하나를 붙여서 실행해 주세요.";
 
@@ -91,10 +93,8 @@ async function readLine(prompt: string, masking: boolean): Promise<string> {
     process.stdout.write("\n");
   }
 
-  // 모든 답을 받은 뒤에만 DB 를 바꾸므로, 여기서 멈추면 바뀐 것이 없습니다.
   if (done === true) {
-    console.log("\n입력이 끝나서 아무것도 바꾸지 않고 멈춥니다.");
-    process.exit(1);
+    throw new InputEnded();
   }
 
   return value;
@@ -131,7 +131,7 @@ async function askNewPassword(): Promise<string> {
 }
 
 async function createCommand(db: Db): Promise<number> {
-  if (await hasAccount(db)) {
+  if (await hasAnyAccount(db)) {
     console.log(
       "계정이 이미 있습니다. 회원가입을 열기 전에는 계정을 하나만 둡니다. 비밀번호는 password 명령으로 바꿉니다.",
     );
@@ -144,7 +144,8 @@ async function createCommand(db: Db): Promise<number> {
   const password = await askNewPassword();
 
   if (
-    (await createAccount(db, { loginId, name, password })) === "accountExists"
+    (await createSoleAccount(db, { loginId, name, password })) ===
+    "accountExists"
   ) {
     console.log("그사이에 다른 곳에서 계정을 만들었습니다.");
 
@@ -204,6 +205,13 @@ if (run === undefined) {
 
   try {
     process.exitCode = await run(db);
+  } catch (err) {
+    if (!(err instanceof InputEnded)) {
+      throw err;
+    }
+
+    console.log("\n입력이 끝나서 아무것도 바꾸지 않고 멈춥니다.");
+    process.exitCode = 1;
   } finally {
     terminal.close();
     await pool.end();

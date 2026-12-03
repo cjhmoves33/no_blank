@@ -4,7 +4,6 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 import { createDb, migrationsFolder } from "../db/client.js";
 
-/** 메모리 안의 Postgres(PGlite)를 운영과 같은 node-postgres 드라이버로 열고, 마이그레이션을 적용합니다. */
 export async function createTestDb() {
   const pglite = await PGlite.create();
   const socket = new PGLiteSocketServer({

@@ -5,8 +5,8 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-// OWASP Password Storage Cheat Sheet 이 scrypt 에 권하는 값 가운데 메모리를 가장 적게(32 MiB) 쓰는 조합입니다.
-// 값을 바꿔도 이미 저장한 해시를 확인할 수 있도록, 해시 문자열에 함께 적어 둡니다.
+// OWASP Password Storage Cheat Sheet 이 scrypt 에 권하는 조합 가운데 32 MiB 를 쓰는 것입니다.
+// https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt
 const COST = 2 ** 15;
 const BLOCK_SIZE = 8;
 const PARALLELIZATION = 3;
@@ -14,7 +14,6 @@ const SALT_BYTES = 16;
 const KEY_BYTES = 32;
 const MAX_MEMORY = 64 * 1024 * 1024;
 
-/** `scrypt$N$r$p$솔트$키` 꼴로, 솔트와 키는 base64 입니다. */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
   const options = { N: COST, r: BLOCK_SIZE, p: PARALLELIZATION };

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { accounts } from "../db/schema.js";
 import { createTestDb } from "../test/create-test-db.js";
-import { checkLogin, createAccount } from "./accounts.js";
+import { checkLogin, createSoleAccount } from "./accounts.js";
 
 const COMMAND = fileURLToPath(new URL("./command.ts", import.meta.url));
 const SERVER_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -25,7 +25,6 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
     await testDb.db.delete(accounts);
   });
 
-  /** 터미널에 한 줄씩 답한 것처럼 표준 입력으로 보내고, 끝날 때까지 기다립니다. */
   async function run(command: string, answers: readonly string[]) {
     const child = spawn(
       process.execPath,
@@ -106,7 +105,7 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
   });
 
   it("계정이 이미 있으면 아무것도 묻지 않고 거절한다", async () => {
-    await createAccount(testDb.db, {
+    await createSoleAccount(testDb.db, {
       loginId: "operator",
       name: "운영자",
       password: "correct horse battery",
@@ -120,7 +119,7 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
   });
 
   it("password 는 그 계정의 비밀번호를 바꾼다", async () => {
-    await createAccount(testDb.db, {
+    await createSoleAccount(testDb.db, {
       loginId: "operator",
       name: "운영자",
       password: "correct horse battery",
@@ -154,7 +153,7 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
   });
 
   it("show 는 계정의 로그인 아이디, 이름, 만든 때를 보여 주고 비밀번호 해시는 보여 주지 않는다", async () => {
-    await createAccount(testDb.db, {
+    await createSoleAccount(testDb.db, {
       loginId: "operator",
       name: "운영자",
       password: "correct horse battery",

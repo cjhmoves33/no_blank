@@ -16,8 +16,7 @@ export interface Account {
   readonly name: string;
 }
 
-/** 회원가입을 열기 전에는 운영자의 계정 하나만 둡니다. */
-export async function hasAccount(db: Db): Promise<boolean> {
+export async function hasAnyAccount(db: Db): Promise<boolean> {
   const [row] = await db.select({ total: count() }).from(accounts);
 
   return (row?.total ?? 0) > 0;
@@ -29,7 +28,6 @@ export interface ListedAccount {
   readonly createdAt: Date;
 }
 
-/** 만든 차례로 돌려줍니다. 비밀번호 해시는 돌려주지 않습니다. */
 export async function listAccounts(db: Db): Promise<ListedAccount[]> {
   return db
     .select({
@@ -41,12 +39,11 @@ export async function listAccounts(db: Db): Promise<ListedAccount[]> {
     .orderBy(accounts.id);
 }
 
-/** 계정이 이미 있으면 만들지 않습니다. */
-export async function createAccount(
+export async function createSoleAccount(
   db: Db,
   { loginId, name, password }: NewAccount,
 ): Promise<"created" | "accountExists"> {
-  if (await hasAccount(db)) {
+  if (await hasAnyAccount(db)) {
     return "accountExists";
   }
 
@@ -71,9 +68,6 @@ export async function changePassword(
   return changed.length > 0 ? "changed" : "noAccount";
 }
 
-let missingAccountHash: Promise<string> | undefined;
-
-/** 아이디와 비밀번호가 맞으면 그 계정을, 아이디가 없거나 비밀번호가 틀리면 null 을 돌려줍니다. */
 export async function checkLogin(
   db: Db,
   loginId: string,
@@ -84,15 +78,22 @@ export async function checkLogin(
     .from(accounts)
     .where(eq(accounts.loginId, loginId));
 
-  // 아이디가 없을 때도 해시를 확인해서, 응답 시간으로 아이디가 있는지 알 수 없게 합니다.
-  missingAccountHash ??= hashPassword("no account has this password");
-
-  const matches = await verifyPassword(
-    password,
-    found?.passwordHash ?? (await missingAccountHash),
-  );
+  const matches = await verifyEvenWithoutAccount(password, found?.passwordHash);
 
   return found !== undefined && matches
     ? { id: found.id, loginId: found.loginId, name: found.name }
     : null;
+}
+
+let decoyHash: Promise<string> | undefined;
+
+async function verifyEvenWithoutAccount(
+  password: string,
+  stored: string | undefined,
+): Promise<boolean> {
+  decoyHash ??= hashPassword("no account has this password");
+
+  const matches = await verifyPassword(password, stored ?? (await decoyHash));
+
+  return stored !== undefined && matches;
 }

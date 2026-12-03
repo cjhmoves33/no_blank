@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { accounts } from "../db/schema.js";
 import { createTestDb } from "../test/create-test-db.js";
-import { changePassword, checkLogin, createAccount } from "./accounts.js";
+import { changePassword, checkLogin, createSoleAccount } from "./accounts.js";
 
 const OPERATOR = {
   loginId: "operator",
@@ -26,7 +26,7 @@ describe("계정", () => {
   });
 
   it("만든 계정의 아이디와 비밀번호로 로그인하면 그 계정을 돌려준다", async () => {
-    expect(await createAccount(testDb.db, OPERATOR)).toBe("created");
+    expect(await createSoleAccount(testDb.db, OPERATOR)).toBe("created");
 
     expect(
       await checkLogin(testDb.db, OPERATOR.loginId, OPERATOR.password),
@@ -34,7 +34,7 @@ describe("계정", () => {
   });
 
   it("비밀번호는 평문으로 남기지 않는다", async () => {
-    await createAccount(testDb.db, OPERATOR);
+    await createSoleAccount(testDb.db, OPERATOR);
 
     const [stored] = await testDb.db.select().from(accounts);
 
@@ -42,7 +42,7 @@ describe("계정", () => {
   });
 
   it("비밀번호가 틀리거나 아이디가 없으면 null 을 돌려준다", async () => {
-    await createAccount(testDb.db, OPERATOR);
+    await createSoleAccount(testDb.db, OPERATOR);
 
     expect(
       await checkLogin(testDb.db, OPERATOR.loginId, "wrong horse battery"),
@@ -51,16 +51,16 @@ describe("계정", () => {
   });
 
   it("계정이 이미 있으면 다른 아이디로도 만들지 않는다", async () => {
-    await createAccount(testDb.db, OPERATOR);
+    await createSoleAccount(testDb.db, OPERATOR);
 
     expect(
-      await createAccount(testDb.db, { ...OPERATOR, loginId: "second" }),
+      await createSoleAccount(testDb.db, { ...OPERATOR, loginId: "second" }),
     ).toBe("accountExists");
     expect(await checkLogin(testDb.db, "second", OPERATOR.password)).toBeNull();
   });
 
   it("비밀번호를 바꾸면 새 비밀번호로만 로그인된다", async () => {
-    await createAccount(testDb.db, OPERATOR);
+    await createSoleAccount(testDb.db, OPERATOR);
 
     expect(
       await changePassword(testDb.db, OPERATOR.loginId, "new horse battery"),

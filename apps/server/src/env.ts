@@ -6,7 +6,6 @@ export interface Env {
 
 const DEFAULT_PORT = 4000;
 
-/** docker-compose.yml 의 db 서비스에 로컬에서 붙는 주소입니다. */
 const DEFAULT_DATABASE_URL =
   "postgres://no_blank:no_blank@localhost:5432/no_blank";
 
@@ -26,16 +25,15 @@ function parsePort(raw: string | undefined): number {
   return port;
 }
 
-// 주소에 비밀번호가 들어 있으므로 오류 메시지에 값을 그대로 넣지 않습니다.
-function parseDatabaseUrl(raw: string | undefined): string {
-  if (raw === undefined || raw === "") {
+function parseDatabaseUrl(secretUrl: string | undefined): string {
+  if (secretUrl === undefined || secretUrl === "") {
     return DEFAULT_DATABASE_URL;
   }
 
   let protocol: string;
 
   try {
-    protocol = new URL(raw).protocol;
+    protocol = new URL(secretUrl).protocol;
   } catch {
     throw new Error("DATABASE_URL must be a valid URL");
   }
@@ -46,7 +44,7 @@ function parseDatabaseUrl(raw: string | undefined): string {
     );
   }
 
-  return raw;
+  return secretUrl;
 }
 
 export function parseEnv(source: NodeJS.ProcessEnv): Env {

@@ -2,7 +2,6 @@ const LOGIN_ID = /^[a-z0-9]{3,20}$/;
 
 export const SHORTEST_PASSWORD = 12;
 
-/** 영문 소문자와 숫자로 된 3~20자의 로그인 아이디입니다. */
 export function parseLoginId(input: unknown): string {
   if (typeof input === "string" && LOGIN_ID.test(input)) {
     return input;
