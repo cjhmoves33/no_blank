@@ -22,6 +22,7 @@ const WALLED_ROOM = buildRoom({
   start: { x: 0, z: 0 },
   furniture: [
     {
+      id: 1,
       shape: { kind: "shelf", width: 1, depth: 6, walkable: false },
       cell: { x: 3, z: 0 },
       rotation: 0,
@@ -123,11 +124,13 @@ describe("moveCharacter", () => {
       start: { x: 0, z: 0 },
       furniture: [
         {
+          id: 2,
           shape: { kind: "shelf", width: 1, depth: 2, walkable: false },
           cell: { x: 3, z: 0 },
           rotation: 0,
         },
         {
+          id: 3,
           shape: { kind: "shelf", width: 1, depth: 3, walkable: false },
           cell: { x: 3, z: 3 },
           rotation: 0,
@@ -149,6 +152,7 @@ describe("moveCharacter", () => {
       start: { x: 0, z: 0 },
       furniture: [
         {
+          id: 4,
           shape: { kind: "rug", width: 3, depth: 2, walkable: true },
           cell: { x: 2, z: 2 },
           rotation: 0,

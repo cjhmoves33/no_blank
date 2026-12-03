@@ -18,11 +18,13 @@ const LAYOUT: RoomLayout = {
   start: { x: 3, z: 5 },
   furniture: [
     {
+      id: 1,
       shape: { kind: "bed", width: 2, depth: 4, walkable: false },
       cell: { x: 1, z: 1 },
       rotation: 0,
     },
     {
+      id: 2,
       shape: { kind: "rug", width: 2, depth: 2, walkable: true },
       cell: { x: 4, z: 0 },
       rotation: 0,

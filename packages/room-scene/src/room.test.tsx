@@ -116,7 +116,7 @@ function expectToFill(box: Box3, area: ReturnType<typeof metersOf>): void {
 describe("Room", () => {
   it("가구는 차지한 칸 묶음을 채우고 그 밖으로 나가지 않는다", async () => {
     const scene = await renderRoom(
-      layoutWith([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 0 }]),
+      layoutWith([{ id: 1, shape: BED, cell: { x: 1, z: 1 }, rotation: 0 }]),
     );
 
     expectToFill(
@@ -127,7 +127,7 @@ describe("Room", () => {
 
   it("90도 돌린 가구는 가로와 세로가 바뀐 칸 묶음을 채운다", async () => {
     const scene = await renderRoom(
-      layoutWith([{ shape: BED, cell: { x: 1, z: 1 }, rotation: 90 }]),
+      layoutWith([{ id: 1, shape: BED, cell: { x: 1, z: 1 }, rotation: 90 }]),
     );
 
     expectToFill(
@@ -147,7 +147,7 @@ describe("Room", () => {
     async ({ rotation, back }) => {
       const cell = { x: 2, z: 2 };
       const scene = await renderRoom(
-        layoutWith([{ shape: CHAIR, cell, rotation }]),
+        layoutWith([{ id: 1, shape: CHAIR, cell, rotation }]),
       );
       const center = cellCenter(cell);
       const backrest = highestPartOf(scene, "chair").getCenter(new Vector3());
@@ -181,7 +181,7 @@ describe("Room", () => {
     const window = { kind: "window", width: 4 } as const;
     const box = boxNamed(
       await renderRoom(
-        layoutWith([], [{ shape: window, wall: "left", along: 1 }]),
+        layoutWith([], [{ id: 1, shape: window, wall: "left", along: 1 }]),
       ),
       "window",
     );
@@ -198,7 +198,7 @@ describe("Room", () => {
     const window = { kind: "window", width: 4 } as const;
     const box = boxNamed(
       await renderRoom(
-        layoutWith([], [{ shape: window, wall: "back", along: 1 }]),
+        layoutWith([], [{ id: 1, shape: window, wall: "back", along: 1 }]),
       ),
       "window",
     );

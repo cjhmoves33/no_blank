@@ -32,12 +32,14 @@ export const DEFAULT_ROOM: RoomLayout = {
   depth: 12,
   start: { x: 6, z: 9 },
   furniture: [
-    { shape: FURNITURE.bed, cell: { x: 0, z: 0 }, rotation: 0 },
-    { shape: FURNITURE.shelf, cell: { x: 4, z: 0 }, rotation: 0 },
-    { shape: FURNITURE.desk, cell: { x: 8, z: 0 }, rotation: 0 },
-    { shape: FURNITURE.chair, cell: { x: 8, z: 1 }, rotation: 180 },
-    { shape: FURNITURE.plant, cell: { x: 11, z: 0 }, rotation: 0 },
-    { shape: FURNITURE.rug, cell: { x: 4, z: 5 }, rotation: 0 },
+    { id: 1, shape: FURNITURE.bed, cell: { x: 0, z: 0 }, rotation: 0 },
+    { id: 2, shape: FURNITURE.shelf, cell: { x: 4, z: 0 }, rotation: 0 },
+    { id: 3, shape: FURNITURE.desk, cell: { x: 8, z: 0 }, rotation: 0 },
+    { id: 4, shape: FURNITURE.chair, cell: { x: 8, z: 1 }, rotation: 180 },
+    { id: 5, shape: FURNITURE.plant, cell: { x: 11, z: 0 }, rotation: 0 },
+    { id: 6, shape: FURNITURE.rug, cell: { x: 4, z: 5 }, rotation: 0 },
   ],
-  wallFurniture: [{ shape: WALL_FURNITURE.window, wall: "left", along: 6 }],
+  wallFurniture: [
+    { id: 7, shape: WALL_FURNITURE.window, wall: "left", along: 6 },
+  ],
 };
