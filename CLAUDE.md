@@ -68,4 +68,5 @@ expect(received).toEqual([{ kind: "visitorLeft", id: 3 }]);
 - 커밋 메시지와 PR 제목, 본문은 한국어 문장으로 짭니다. 코드 이름과 기술 용어는 영어 그대로 넣습니다. 예: `refactor(gym): lathe로 만든 몸체가 joinSplitNormals를 함께 쓰도록 변경`. 스킬이나 템플릿의 예시가 영어여도 이 규칙을 따릅니다.
 - 이름을 짓거나 주석과 문서를 쓰기 전에 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)를 읽고, 거기 정의된 용어를 씁니다.
 - Next.js 코드를 쓰기 전에 그 앱의 `AGENTS.md`(`apps/web`, `apps/workbench`)를 읽습니다. 이 저장소의 Next.js는 학습 데이터와 다를 수 있습니다.
+- 요청 사이에 남아야 하는 상태와 WebSocket 같은 실시간 연결은 `apps/server`에 두고, web의 서버 코드(Server Component, Route Handler, Server Action)는 요청마다 server나 DB에서 읽어 답하고 끝나게 씁니다. 호스팅은 배포할 때 고르는데(#87), 서버리스 호스팅에서는 요청 사이의 메모리와 파일이 남지 않습니다. 로컬의 `next dev`는 계속 떠 있는 프로세스라서 이 차이가 드러나지 않습니다.
 - `apps/server/src/routes/health.ts`의 `TODO(you)`는 사용자가 직접 작성합니다. 요청받기 전에는 구현하지 않습니다.
