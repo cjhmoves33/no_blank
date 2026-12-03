@@ -1,16 +1,38 @@
 import { once } from "node:events";
 
 import type { HealthResponse } from "@no-blank/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { WebSocket } from "ws";
 
 import { buildApp } from "./app.js";
+import { createTestDb } from "./test/create-test-db.js";
 
 describe("API", () => {
+  let testDb: Awaited<ReturnType<typeof createTestDb>>;
   let app: Awaited<ReturnType<typeof buildApp>>;
 
+  beforeAll(async () => {
+    testDb = await createTestDb();
+  });
+
+  afterAll(async () => {
+    await testDb.close();
+  });
+
   beforeEach(async () => {
-    app = await buildApp();
+    app = await buildApp({
+      db: testDb.db,
+      webOrigin: "http://localhost:3000",
+    });
   });
 
   afterEach(async () => {

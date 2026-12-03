@@ -1,7 +1,7 @@
 import { count, eq } from "drizzle-orm";
 
 import type { Db } from "../db/client.js";
-import { accounts } from "../db/schema.js";
+import { accounts, sessions } from "../db/schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
 
 export interface NewAccount {
@@ -59,13 +59,23 @@ export async function changePassword(
   loginId: string,
   password: string,
 ): Promise<"changed" | "noAccount"> {
-  const changed = await db
-    .update(accounts)
-    .set({ passwordHash: await hashPassword(password) })
-    .where(eq(accounts.loginId, loginId))
-    .returning({ id: accounts.id });
+  const passwordHash = await hashPassword(password);
 
-  return changed.length > 0 ? "changed" : "noAccount";
+  return db.transaction(async (tx) => {
+    const [changed] = await tx
+      .update(accounts)
+      .set({ passwordHash })
+      .where(eq(accounts.loginId, loginId))
+      .returning({ id: accounts.id });
+
+    if (changed === undefined) {
+      return "noAccount";
+    }
+
+    await tx.delete(sessions).where(eq(sessions.accountId, changed.id));
+
+    return "changed";
+  });
 }
 
 export async function checkLogin(
