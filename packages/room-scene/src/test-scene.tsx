@@ -3,7 +3,9 @@ import type { ReactElement } from "react";
 import { Object3D } from "three";
 import { afterEach } from "vitest";
 
-type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
+export type Renderer = Awaited<
+  ReturnType<typeof ReactThreeTestRenderer.create>
+>;
 
 let mounted: Renderer | undefined;
 
@@ -11,6 +13,14 @@ afterEach(async () => {
   await mounted?.unmount();
   mounted = undefined;
 });
+
+export async function renderInteractive(
+  element: ReactElement,
+): Promise<Renderer> {
+  mounted = await ReactThreeTestRenderer.create(element);
+
+  return mounted;
+}
 
 /** 테스트에서 element 를 그린 장면을 월드 행렬까지 갱신해서 돌려줍니다. 장면은 테스트가 끝나면 치웁니다. */
 export async function renderScene(element: ReactElement): Promise<Object3D> {

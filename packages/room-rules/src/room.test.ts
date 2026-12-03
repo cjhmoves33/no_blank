@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  alongAround,
   blockedCells,
   buildRoom,
   type Cell,
@@ -14,6 +15,7 @@ import {
   type Room,
   type RoomLayout,
   type WallFurniture,
+  wallMiddleOf,
 } from "./room.ts";
 
 const BED: FurnitureShape = {
@@ -337,6 +339,22 @@ describe("cellAround", () => {
       expect(
         cellAround(BED, middleCellOf({ shape: BED, cell, rotation }), rotation),
       ).toEqual(cell);
+    },
+  );
+});
+
+describe("wallMiddleOf, alongAround", () => {
+  it.each([
+    { width: 1, along: 3, middle: 3 },
+    { width: 3, along: 3, middle: 4 },
+    { width: 4, along: 3, middle: 4 },
+  ])(
+    "너비 $width칸 창을 $along칸에 걸면 가운데 칸은 $middle칸이다(짝수면 원점 쪽)",
+    ({ width, along, middle }) => {
+      const shape = { kind: "window", width } as const;
+
+      expect(wallMiddleOf({ shape, wall: "back", along })).toBe(middle);
+      expect(alongAround(shape, middle)).toBe(along);
     },
   );
 });

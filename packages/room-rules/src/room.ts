@@ -273,10 +273,12 @@ export function cellAt(point: FloorPoint): Cell {
 }
 
 /** 바닥의 크기(미터)입니다. 너비는 x 방향, 깊이는 z 방향입니다. */
-export function floorSize(layout: RoomLayout): {
+export interface FloorSize {
   readonly width: number;
   readonly depth: number;
-} {
+}
+
+export function floorSize(layout: RoomLayout): FloorSize {
   return { width: layout.width * CELL_SIZE, depth: layout.depth * CELL_SIZE };
 }
 
@@ -452,6 +454,26 @@ export function cellAround(
   const offset = middleOffset(shape, rotation);
 
   return { x: middle.x - offset.x, z: middle.z - offset.z };
+}
+
+/**
+ * 벽에 거는 가구의 가운데 칸입니다. 바닥 가구처럼 너비가 짝수라 가운데 칸이 둘이면 원점 쪽 칸이고,
+ * along 처럼 그 벽에 맞닿은 바닥 칸들을 원점부터 센 번호입니다.
+ */
+export function wallMiddleOf({
+  shape,
+  along,
+}: Omit<WallFurniture, "id">): number {
+  return along + wallMiddleOffset(shape);
+}
+
+/** shape 를 가운데 칸이 middle 에 오게 걸 때, 가구가 시작하는 칸의 번호(along)입니다. */
+export function alongAround(shape: WallFurnitureShape, middle: number): number {
+  return middle - wallMiddleOffset(shape);
+}
+
+function wallMiddleOffset(shape: WallFurnitureShape): number {
+  return Math.floor((shape.width - 1) / 2);
 }
 
 /** 0° 이상 360° 미만으로 바꾼 회전입니다. 꾸미기는 놓거나 옮기거나 돌린 가구의 회전을 이 값으로 바꿔 저장합니다. */
