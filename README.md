@@ -3,14 +3,15 @@
 Next.js(SSR) 클라이언트와 Fastify API 서버로 구성된 TypeScript 풀스택 모노레포입니다.
 
 ```
-브라우저 → web (Next.js, :3000)                 페이지
-브라우저 → server (Fastify, :4000, /api/home)   홈 WebSocket
+브라우저 → web (Next.js, :3000)                                  페이지
+브라우저 → server (Fastify, :4000, /api/home)                    홈 WebSocket
+브라우저 → server (Fastify, :4000, /api/login, logout, session)  로그인과 세션 쿠키
 ```
 
 | 경로                   | 설명                                                                                                                                                                                                                                                      |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`             | Next.js 16 (App Router, SSR). 브라우저가 홈 WebSocket(`/api/home`)에 연결합니다. 연결 코드는 `src/lib/home-connection.ts`입니다.                                                                                                                          |
-| `apps/server`          | Fastify 5 API 서버. 홈 WebSocket(`/api/home`)과 헬스 체크(`/api/health`)를 제공합니다.                                                                                                                                                                    |
+| `apps/server`          | Fastify 5 API 서버. 홈 WebSocket(`/api/home`), 로그인과 세션(`/api/login`, `/api/logout`, `/api/session`), 헬스 체크(`/api/health`)를 제공합니다.                                                                                                         |
 | `apps/workbench`       | 체육관의 한 부분이나 방을 따로 꺼내 가까이 보는 개발용 Next.js 앱(작업대)입니다. 배포하지 않습니다.                                                                                                                                                       |
 | `packages/gym`         | web이 그리는 체육관의 3D 장면입니다. 빌드하지 않고 TS 소스를 그대로 내보내며, 가져다 쓰는 앱이 컴파일합니다.                                                                                                                                              |
 | `packages/ball-motion` | 레킹볼의 흔들림, 비틀림, 기우뚱, 히트스톱을 계산합니다. React와 화면을 모르며, gym처럼 TS 소스를 그대로 내보냅니다.                                                                                                                                       |
@@ -79,6 +80,7 @@ pnpm --filter @no-blank/server account:show
 - 회원가입을 열기 전에는 계정을 하나만 둡니다. 계정이 이미 있으면 `account:create`는 거절합니다.
 - 로그인 아이디는 영문 소문자와 숫자로 3~20자, 이름은 방문자 이름과 같은 1~12자, 비밀번호는 12자 이상입니다.
 - 컨테이너로 띄운 server에서는 `docker compose exec server node dist/accounts/command.js create`로 실행합니다. 비밀번호 바꾸기는 `password`, 계정 보기는 `show`를 붙입니다.
+- 만든 계정으로 http://localhost:3000/login 에서 로그인합니다. 세션은 30일 동안 유지되고, 홈 화면 오른쪽 위의 "로그아웃"으로 끝냅니다. 같은 로그인 아이디로 5번 잇따라 틀리면 5분 동안 막습니다.
 - `apps/server/src/db/schema.ts`를 고치면 `pnpm --filter @no-blank/server db:generate`로 `apps/server/drizzle/`에 마이그레이션을 만들어 함께 커밋합니다.
 
 `git pull`로 다른 사람이 추가한 의존성을 받은 경우에도 `pnpm install`을 따로 실행할 필요가 없습니다. pnpm 11은 스크립트를 실행하기 전에 `node_modules`가 lockfile과 다르면 자동으로 설치합니다(`verifyDepsBeforeRun`의 기본값 `install`).
@@ -86,6 +88,7 @@ pnpm --filter @no-blank/server account:show
 | 서비스       | 주소                             |
 | ------------ | -------------------------------- |
 | web          | http://localhost:3000            |
+| 로그인       | http://localhost:3000/login      |
 | server       | http://localhost:4000/api/health |
 | 홈 WebSocket | ws://localhost:4000/api/home     |
 | 작업대       | http://localhost:3200            |
@@ -109,4 +112,5 @@ pnpm --filter @no-blank/server account:show
 | `HOST`                | server | `localhost`                                            | 서버가 수신할 주소입니다. 컨테이너에서는 `0.0.0.0`을 사용합니다.                                                                                        |
 | `PORT`                | server | `4000`                                                 | 서버 포트입니다.                                                                                                                                        |
 | `DATABASE_URL`        | server | `postgres://no_blank:no_blank@localhost:5432/no_blank` | Postgres 주소입니다. 기본값은 docker-compose의 `db` 서비스에 로컬에서 붙는 주소입니다.                                                                  |
+| `WEB_ORIGIN`          | server | `http://localhost:3000`                                | web의 출처입니다. server는 이 출처에서 온 로그인 요청과 로그아웃 요청만 받고, CORS도 이 출처만 허용합니다. `https`이면 세션 쿠키에 `Secure`를 붙입니다. |
 | `NEXT_PUBLIC_API_URL` | web    | `http://localhost:4000`                                | 브라우저가 쓸 서버 주소입니다. 빌드할 때 값이 박힙니다. 접속 주소는 이 값에 `/api/home`을 붙이고, `https`이면 `wss`, `http`이면 `ws`로 바꾸어 만듭니다. |
