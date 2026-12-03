@@ -15,7 +15,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-no_blank}
       POSTGRES_DB: ${POSTGRES_DB:-no_blank}
     ports:
-      - "5432:5432"
+      # 비밀번호를 정하지 않으면 저장소에 공개된 기본값을 쓰므로, 같은 네트워크의 다른 기기는 붙지 못하게 이 컴퓨터에서만 받습니다.
+      - "127.0.0.1:5432:5432"
     volumes:
       # PostgreSQL 18 이미지부터는 /var/lib/postgresql 을 마운트합니다. (데이터는 하위의 18/docker 에 저장)
       - db-data:/var/lib/postgresql
