@@ -34,3 +34,8 @@ engineStrict: true
 # 그러면 Dependabot 보안 업데이트 PR 이 막 배포된 패치를 lockfile 에 넣었을 때 CI 의 frozen 설치가 실패하므로 엄격 모드는 끕니다.
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: false
+
+# drizzle-kit 이 쓰는 @esbuild-kit/core-utils 는 esbuild ~0.18.20 을 요구하는데, 0.24.2 이하에는 개발 서버가 다른 사이트의 요청에
+# 응답하는 취약점(GHSA-67mh-4wv8-2f99)이 있습니다. drizzle-kit 이 직접 쓰는 esbuild 와 같은 범위로 올립니다.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
