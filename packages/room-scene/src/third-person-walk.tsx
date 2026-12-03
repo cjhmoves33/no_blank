@@ -25,6 +25,8 @@ export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
   readonly start: Stance;
   readonly onFrame?: (frame: SelfFrame) => void;
+  /** 프로토타입: 휠로 바꾸는 카메라 거리(미터)입니다. 없으면 THIRD_PERSON.distance 입니다. */
+  readonly distanceRef?: { readonly current: number };
 }
 
 /**
@@ -35,6 +37,7 @@ export function ThirdPersonWalk({
   room,
   start,
   onFrame,
+  distanceRef,
 }: ThirdPersonWalkProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
@@ -75,7 +78,11 @@ export function ThirdPersonWalk({
     stance.current = walked.stance;
     focus.current = trail(focus.current ?? from.at, walked.stance.at, seconds);
 
-    const view = thirdPersonView(focus.current, angle.current);
+    const view = thirdPersonView(
+      focus.current,
+      angle.current,
+      distanceRef?.current,
+    );
 
     character.current?.pose(walked.stance, walked.walking);
     character.current?.setOpacity(characterOpacity(view, walked.stance.at));

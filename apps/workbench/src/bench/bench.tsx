@@ -11,7 +11,6 @@ import {
 import { buildRoom, DEFAULT_ROOM } from "@no-blank/room-rules";
 import {
   CellOverlay,
-  DioramaCamera,
   Room,
   RoomCanvas,
   startStance,
@@ -23,6 +22,11 @@ import type { Group, Vector3Tuple } from "three";
 
 import { FreeOrbit } from "./free-orbit";
 import type { Subject } from "./subjects";
+import {
+  useZoomPrototype,
+  WalkZoom,
+  ZoomDioramaCamera,
+} from "./zoom-prototype";
 
 const SCREEN: CSSProperties = { position: "fixed", inset: 0 };
 
@@ -105,6 +109,7 @@ function RoomBench() {
   const [shown, setShown] = useState<Group | null>(null);
   const [view, setView] = useState<RoomView>("diorama");
   const [showCells, setShowCells] = useState(true);
+  const zoom = useZoomPrototype();
 
   return (
     <div style={SCREEN}>
@@ -113,11 +118,31 @@ function RoomBench() {
           <Room room={ROOM} />
         </group>
         {showCells ? <CellOverlay room={ROOM} /> : null}
-        {view === "diorama" ? <DioramaCamera room={ROOM} /> : null}
+        {view === "diorama" ? (
+          <ZoomDioramaCamera
+            key={zoom.resets}
+            room={ROOM}
+            settingsRef={zoom.settingsRef}
+            readoutRef={zoom.dioramaZoomRef}
+          />
+        ) : null}
         {view === "free" && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
         ) : null}
-        {view === "walk" ? <ThirdPersonWalk room={ROOM} start={START} /> : null}
+        {view === "walk" ? (
+          <>
+            <WalkZoom
+              key={zoom.resets}
+              settingsRef={zoom.settingsRef}
+              distanceRef={zoom.walkDistanceRef}
+            />
+            <ThirdPersonWalk
+              room={ROOM}
+              start={START}
+              distanceRef={zoom.walkDistanceRef}
+            />
+          </>
+        ) : null}
       </RoomCanvas>
       <Link href="/" style={BACK}>
         목록
@@ -146,6 +171,7 @@ function RoomBench() {
           칸 겹쳐 보기
         </label>
       </div>
+      {zoom.panel}
       {view === "walk" ? (
         <div style={WALK_HINT}>
           WASD로 걷기 · 오른쪽 버튼으로 끌어 시점 돌리기 · C로 마우스 잠금 켜고

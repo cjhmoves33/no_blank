@@ -61,6 +61,7 @@ export function trail(
 export function thirdPersonView(
   focus: FloorPoint,
   angle: ViewAngle,
+  distance: number = THIRD_PERSON.distance,
 ): CameraView {
   const target = new Vector3(
     focus.x,
@@ -76,7 +77,7 @@ export function thirdPersonView(
   return {
     position: target
       .clone()
-      .addScaledVector(back, reach(target, back))
+      .addScaledVector(back, reach(target, back, distance))
       .toArray(),
     target: target.toArray(),
     fov: THIRD_PERSON.fov,
@@ -84,8 +85,8 @@ export function thirdPersonView(
 }
 
 /** 카메라를 target 에서 back 쪽으로 얼마나 멀리 둘지입니다. 뒤쪽 두 벽(x = 0, z = 0)을 넘으면 벽 앞까지 당깁니다. */
-function reach(target: Vector3, back: Vector3): number {
-  let distance: number = THIRD_PERSON.distance;
+function reach(target: Vector3, back: Vector3, wanted: number): number {
+  let distance = wanted;
 
   for (const axis of ["x", "z"] as const) {
     if (back[axis] < 0) {
