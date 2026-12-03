@@ -9,7 +9,6 @@ export interface FurniturePreviewProps {
   readonly preview: Preview;
 }
 
-/** 든 가구를 내려놓으면 놓일 모습입니다. 반투명하게 그리고, 놓을 수 없는 곳이면 빨갛게 그립니다. */
 export function FurniturePreview({ preview }: FurniturePreviewProps) {
   return (
     <group name="preview">

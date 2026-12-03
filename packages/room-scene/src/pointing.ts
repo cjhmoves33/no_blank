@@ -1,15 +1,19 @@
-import { type Cell, CELL_SIZE, cellAt, type Wall } from "@no-blank/room-rules";
+import {
+  type Cell,
+  CELL_SIZE,
+  cellAt,
+  type FloorSize,
+  type Wall,
+} from "@no-blank/room-rules";
 import { Plane, type Ray, Vector3 } from "three";
 
 import { WALL_HEIGHT } from "./measurements";
 
-/** 벽 하나와, 그 벽에 맞닿은 바닥 칸들을 원점부터 셌을 때의 칸 번호입니다. */
 interface WallSpot {
   readonly wall: Wall;
   readonly along: number;
 }
 
-/** 마우스가 가리키는 바닥 칸과 벽입니다. 꾸미기는 든 가구에 따라 둘 가운데 하나를 씁니다. */
 export interface Pointing {
   /**
    * 마우스 아래의 바닥, 벽, 가구에 닿은 곳 바로 아래의 칸입니다. 그런 것이 없으면 바닥 평면을 늘여 닿는 칸이라서
@@ -27,12 +31,6 @@ const FLOOR = new Plane(new Vector3(0, 1, 0), 0);
 // 벽의 앞면은 칸의 경계(x = 0, z = 0)에 있어서, 닿은 점을 그대로 칸으로 바꾸면 계산 오차로 벽 너머 칸이 되기도 합니다.
 // 닿은 점을 카메라 쪽으로 조금 당겨서 방 안쪽 칸이 되게 합니다.
 const TOWARD_CAMERA = 0.001;
-
-/** 바닥의 크기(미터)입니다. floorSize 로 구합니다. */
-interface FloorSize {
-  readonly width: number;
-  readonly depth: number;
-}
 
 const WALLS: readonly {
   readonly wall: Wall;
@@ -97,7 +95,6 @@ function wallSpotOn(ray: Ray, size: FloorSize): WallSpot | null {
   return nearest?.spot ?? null;
 }
 
-/** ray 가 벽 하나의 높이와 길이 안에 닿은 곳과 그 거리입니다. 닿지 않으면 null 입니다. */
 function wallHit(
   ray: Ray,
   { wall, plane, along, length }: (typeof WALLS)[number],

@@ -273,10 +273,12 @@ export function cellAt(point: FloorPoint): Cell {
 }
 
 /** 바닥의 크기(미터)입니다. 너비는 x 방향, 깊이는 z 방향입니다. */
-export function floorSize(layout: RoomLayout): {
+export interface FloorSize {
   readonly width: number;
   readonly depth: number;
-} {
+}
+
+export function floorSize(layout: RoomLayout): FloorSize {
   return { width: layout.width * CELL_SIZE, depth: layout.depth * CELL_SIZE };
 }
 
