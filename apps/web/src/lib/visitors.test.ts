@@ -20,7 +20,7 @@ const BEAR: Visitor = {
 };
 
 describe("updateVisitors", () => {
-  it("welcome 을 받으면 목록을 지금 홈 안에 있는 사람들로 바꾼다", () => {
+  it("welcome 을 받으면 목록을 지금 방 안에 있는 사람들로 바꾼다", () => {
     const stale: Visitor[] = [{ ...MOMO, id: 9, name: "지난 연결" }];
 
     expect(
