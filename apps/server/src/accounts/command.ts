@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline";
+import { clearLine, createInterface, cursorTo } from "node:readline";
 import { Writable } from "node:stream";
 
 import {
@@ -15,13 +15,14 @@ import { changePassword, createAccount, hasAccount } from "./accounts.js";
 
 const USAGE = "create 나 password 를 붙여서 실행해 주세요.";
 
-// readline 은 입력한 글자를 화면에 다시 써 주므로(echo), 비밀번호를 입력받는 동안에는 그 출력을 버립니다.
-let muted = false;
+// readline 은 입력한 글자를 화면에 다시 써 주므로(echo), 비밀번호를 입력받는 동안에는 그 출력을 버리고
+// 입력한 글자 수만큼 * 를 직접 그립니다.
+let masked = false;
 const terminal = createInterface({
   input: process.stdin,
   output: new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      if (!muted) {
+      if (!masked) {
         process.stdout.write(chunk);
       }
 
@@ -38,16 +39,30 @@ terminal.on("SIGINT", () => {
   process.exit(130);
 });
 
+// 터미널에서만 keypress 가 오며, readline 이 먼저 받아 terminal.line 을 고친 뒤에 이 리스너가 불립니다.
+// Enter 를 누르면 readline 이 줄을 비우므로, 그때는 다시 그리지 않아서 * 를 화면에 남깁니다.
+process.stdin.on("keypress", (_text: string, key: { name?: string }) => {
+  if (!masked || key.name === "return" || key.name === "enter") {
+    return;
+  }
+
+  cursorTo(process.stdout, 0);
+  clearLine(process.stdout, 1);
+  process.stdout.write(
+    terminal.getPrompt() + "*".repeat([...terminal.line].length),
+  );
+});
+
 interface Question {
   readonly prompt: string;
   readonly parse: (input: string) => string;
   readonly rule: string;
-  readonly hidden?: boolean;
+  readonly masked?: boolean;
 }
 
-async function ask({ prompt, parse, rule, hidden }: Question): Promise<string> {
+async function ask({ prompt, parse, rule, masked }: Question): Promise<string> {
   for (;;) {
-    const answer = await readLine(prompt, hidden ?? false);
+    const answer = await readLine(prompt, masked ?? false);
 
     try {
       return parse(answer);
@@ -57,17 +72,17 @@ async function ask({ prompt, parse, rule, hidden }: Question): Promise<string> {
   }
 }
 
-async function readLine(prompt: string, hidden: boolean): Promise<string> {
+async function readLine(prompt: string, masking: boolean): Promise<string> {
   // 표준 입력이 먼저 끝나면 readline 이 닫혀서 prompt() 를 부를 수 없으므로, 질문은 직접 쓰고
   // readline 에는 줄을 다시 그릴 때 쓸 질문만 알려 줍니다.
   terminal.setPrompt(prompt);
   process.stdout.write(prompt);
-  muted = hidden;
+  masked = masking;
 
   const { value, done } = await lines.next();
 
-  if (hidden) {
-    muted = false;
+  if (masking) {
+    masked = false;
     process.stdout.write("\n");
   }
 
@@ -95,10 +110,10 @@ const NAME: Question = {
 async function askNewPassword(): Promise<string> {
   for (;;) {
     const password = await ask({
-      prompt: "비밀번호(입력이 화면에 보이지 않습니다): ",
+      prompt: "비밀번호: ",
       parse: parsePassword,
       rule: `비밀번호는 ${SHORTEST_PASSWORD}자 이상입니다.`,
-      hidden: true,
+      masked: true,
     });
     const again = await readLine("비밀번호 확인: ", true);
 

@@ -66,7 +66,7 @@ pnpm dev
 docker compose up -d db
 pnpm --filter @no-blank/server db:migrate
 
-# 2. 운영자 계정 만들기. 로그인 아이디, 이름, 비밀번호를 묻고, 비밀번호는 화면에 보이지 않습니다.
+# 2. 운영자 계정 만들기. 로그인 아이디, 이름, 비밀번호를 묻고, 비밀번호는 입력한 글자 수만큼 * 로 가려 보입니다.
 pnpm --filter @no-blank/server account:create
 
 # 비밀번호 바꾸기
