@@ -1,14 +1,15 @@
 name: PR labels
 
-# pull_request_target은 base 브랜치의 워크플로와 설정으로 돌기 때문에, Dependabot PR에서도 라벨을 붙일 쓰기 권한을 받습니다.
-# PR의 코드는 받아 오지도 실행하지도 않고, 바뀐 파일의 경로만 읽습니다.
+# 공개 저장소에서는 GitHub이 pull_request_target을 기본으로 막으므로 pull_request로 돕니다.
+# pull_request에서는 같은 저장소에서 사람이 연 PR만 라벨을 붙일 쓰기 권한을 받으므로, 포크와 Dependabot의 PR은 건너뜁니다.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 jobs:
   labels:
     name: Label PR by changed paths
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
