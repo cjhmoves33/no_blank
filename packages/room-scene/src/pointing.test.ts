@@ -6,16 +6,13 @@ import { dioramaView } from "./diorama-view";
 import { WALL_HEIGHT } from "./measurements";
 import { pointingOf } from "./pointing";
 
-// 기본 방은 12×12칸(6m × 6m)입니다.
 const EYE = new Vector3(...dioramaView(DEFAULT_ROOM, 16 / 9).position);
 const FLOOR = floorSize(DEFAULT_ROOM);
 
-/** 디오라마 시점의 카메라에서 to 쪽으로 나간 ray 입니다. */
 function rayTo(to: Vector3): Ray {
   return new Ray(EYE, to.clone().sub(EYE).normalize());
 }
 
-/** ray 가 방의 물체에 처음 닿은 곳이 to 일 때 가리키는 곳입니다. */
 function pointingAtHit(to: Vector3) {
   return pointingOf(rayTo(to), FLOOR, to);
 }
@@ -28,7 +25,6 @@ describe("pointingOf", () => {
   });
 
   it("가구의 윗면에 닿으면 그 뒤의 바닥이 아니라 닿은 곳 바로 아래의 칸이다", () => {
-    // 기본 방의 침대(0..1, 0..3칸) 윗면입니다.
     expect(pointingAtHit(new Vector3(0.3, 0.42, 1.2)).floor).toEqual({
       x: 0,
       z: 2,

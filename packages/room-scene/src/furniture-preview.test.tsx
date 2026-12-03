@@ -31,7 +31,6 @@ function windowPreviewOf(problems: readonly WallFurnitureProblem[]): Preview {
   };
 }
 
-/** 장면 안의 상자들과 그 재질입니다. */
 function blocksIn(
   scene: Object3D,
 ): { readonly castShadow: boolean; readonly material: MeshStandardMaterial }[] {
@@ -55,7 +54,6 @@ function blocksIn(
   return blocks;
 }
 
-// 모든 가구를 봅니다. 가구 모델은 상자(Block)가 아닌 모양도 씁니다.
 const KINDS = [
   ...Object.values(FURNITURE).map((shape) => ({
     kind: shape.kind,

@@ -54,7 +54,6 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
 
   return (
     <group onClick={drop}>
-      {/* 마우스가 가리키는 곳은 이 안의 방에서만 찾고, 미리 보기는 빼야 미리 보기가 마우스를 가리지 않습니다. */}
       <group ref={setAimed}>
         <Room
           room={shown}
@@ -68,10 +67,6 @@ export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
   );
 }
 
-/**
- * 마우스를 움직일 때마다 room 에서 가리키는 바닥 칸과 벽을 알립니다. 캔버스 밖으로 나가면 아무 데도 가리키지 않습니다.
- * 가구를 놓아 방이 바뀌어도 다시 구독하지 않아서, 마지막으로 알린 곳을 잊지 않습니다.
- */
 function usePointing(
   room: Object3D | null,
   floor: { readonly width: number; readonly depth: number },

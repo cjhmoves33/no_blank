@@ -14,7 +14,6 @@ afterEach(async () => {
   mounted = undefined;
 });
 
-/** element 를 그린 renderer 입니다. fireEvent 로 눌러 볼 때 씁니다. 장면은 테스트가 끝나면 치웁니다. */
 export async function renderInteractive(
   element: ReactElement,
 ): Promise<Renderer> {

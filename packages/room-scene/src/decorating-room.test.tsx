@@ -18,7 +18,6 @@ const CHAIR: FurnitureShape = {
   walkable: false,
 };
 
-// 침대는 (1..2, 0..2)에, 의자는 (4, 4)에 있습니다.
 const ROOM = buildRoom({
   width: 6,
   depth: 6,
@@ -30,7 +29,6 @@ const ROOM = buildRoom({
   wallFurniture: [],
 });
 
-// 테스트는 node 환경이라 window 가 없으므로, 키를 듣는 곳만 빈 EventTarget 으로 둡니다.
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
 

@@ -218,7 +218,6 @@ type Attempt =
       readonly result: DecorateResult<WallFurnitureProblem>;
     };
 
-/** 든 가구를 마우스가 가리키는 곳에 내려놓아 봅니다. 든 가구가 없거나 놓을 곳을 가리키지 않으면 null 입니다. */
 function attempt(state: Decorating): Attempt | null {
   const { room, held, pointing } = state;
 
