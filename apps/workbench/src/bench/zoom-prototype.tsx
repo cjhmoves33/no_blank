@@ -1,5 +1,6 @@
 // 프로토타입: 디오라마 시점과 3인칭 시점의 휠 줌은 어떤 방식과 범위가 좋을까?
-// 작업대의 /room 화면 왼쪽 아래 패널에서 변형 A~D 를 고르고 값을 바꿉니다. 바꾼 값은 바로 반영됩니다. main 에 병합하지 않습니다.
+// 디오라마 시점에서 커서를 따라 방이 살짝 기울면 어떤 느낌일까?
+// 작업대의 /room 화면 왼쪽 아래 패널에서 값을 바꿉니다. 바꾼 값은 바로 반영됩니다. main 에 병합하지 않습니다.
 
 import type { Room as BuiltRoom } from "@no-blank/room-rules";
 import { aimCamera, type CameraView, dioramaView } from "@no-blank/room-scene";
@@ -24,13 +25,37 @@ interface ZoomSettings {
   readonly edge: "stop" | "spring";
   readonly step: number;
   readonly follow: number;
+  readonly tilt: "on" | "off";
+  readonly tiltWay: "toward" | "away";
+  readonly tiltYaw: number;
+  readonly tiltPitch: number;
+  readonly tiltTime: number;
 }
 
-type Variant = "A" | "B" | "C" | "D";
+type Variant = "정한 값" | "A" | "B" | "C" | "D";
 
-const VARIANT_NAMES: readonly Variant[] = ["A", "B", "C", "D"];
+const VARIANT_NAMES: readonly Variant[] = ["정한 값", "A", "B", "C", "D"];
+
+const TILT = {
+  tilt: "on",
+  tiltWay: "toward",
+  tiltYaw: 3,
+  tiltPitch: 1.5,
+  tiltTime: 0.5,
+} as const;
 
 const VARIANTS: Record<Variant, ZoomSettings> = {
+  "정한 값": {
+    method: "fov",
+    minZoom: 0.9,
+    maxZoom: 1.25,
+    center: "cursor",
+    walkRange: 0.2,
+    edge: "stop",
+    step: 0.08,
+    follow: 0.12,
+    ...TILT,
+  },
   A: {
     method: "fov",
     minZoom: 1,
@@ -40,6 +65,7 @@ const VARIANTS: Record<Variant, ZoomSettings> = {
     edge: "stop",
     step: 0.08,
     follow: 0.12,
+    ...TILT,
   },
   B: {
     method: "fov",
@@ -50,6 +76,7 @@ const VARIANTS: Record<Variant, ZoomSettings> = {
     edge: "spring",
     step: 0.08,
     follow: 0.12,
+    ...TILT,
   },
   C: {
     method: "dolly",
@@ -60,6 +87,7 @@ const VARIANTS: Record<Variant, ZoomSettings> = {
     edge: "stop",
     step: 0.08,
     follow: 0.12,
+    ...TILT,
   },
   D: {
     method: "dolly",
@@ -70,6 +98,7 @@ const VARIANTS: Record<Variant, ZoomSettings> = {
     edge: "spring",
     step: 0.08,
     follow: 0.12,
+    ...TILT,
   },
 };
 
@@ -92,10 +121,10 @@ export interface ZoomPrototype {
 }
 
 export function useZoomPrototype(): ZoomPrototype {
-  const [variant, setVariant] = useState<Variant>("A");
-  const [values, setValues] = useState<ZoomSettings>(VARIANTS.A);
+  const [variant, setVariant] = useState<Variant>("정한 값");
+  const [values, setValues] = useState<ZoomSettings>(VARIANTS["정한 값"]);
   const [resets, setResets] = useState(0);
-  const settingsRef = useRef<ZoomSettings>(VARIANTS.A);
+  const settingsRef = useRef<ZoomSettings>(VARIANTS["정한 값"]);
   const walkDistanceRef = useRef(WALK_DISTANCE);
   const dioramaZoomRef = useRef(1);
 
@@ -179,10 +208,30 @@ export function ZoomDioramaCamera({
   const base = useMemo(() => dioramaView(room.layout, aspect), [room, aspect]);
   const baseRef = useRef(base);
   const zoomRef = useRef<DioramaZoom>(DIORAMA_REST);
+  const cursorRef = useRef<Cursor | null>(null);
+  const tiltRef = useRef<Pan>({ x: 0, y: 0 });
 
   useEffect(() => {
     baseRef.current = base;
   }, [base]);
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      cursorRef.current = cursorOn(surface, event);
+    };
+
+    const onLeave = () => {
+      cursorRef.current = null;
+    };
+
+    surface.addEventListener("pointermove", onMove);
+    surface.addEventListener("pointerleave", onLeave);
+
+    return () => {
+      surface.removeEventListener("pointermove", onMove);
+      surface.removeEventListener("pointerleave", onLeave);
+    };
+  }, [surface]);
 
   useEffect(() => {
     const onWheel = (event: WheelEvent) => {
@@ -250,11 +299,24 @@ export function ZoomDioramaCamera({
       y: zoom.panNow.y + (panTarget.y - zoom.panNow.y) * k,
     };
 
+    const tiltTarget = tiltToward(cursorRef.current, chosen);
+    const tiltK =
+      1 - Math.exp(-Math.min(delta, LONGEST_FRAME) / chosen.tiltTime);
+    const tilt = {
+      x: tiltRef.current.x + (tiltTarget.x - tiltRef.current.x) * tiltK,
+      y: tiltRef.current.y + (tiltTarget.y - tiltRef.current.y) * tiltK,
+    };
+
+    tiltRef.current = tilt;
     zoomRef.current = { ...zoom, now, panTarget, panNow };
     readoutRef.current = now;
     aimCamera(
       camera,
-      zoomedView(base, { zoom: now, pan: panNow, method: chosen.method }),
+      zoomedView(tilted(base, tilt), {
+        zoom: now,
+        pan: panNow,
+        method: chosen.method,
+      }),
     );
   });
 
@@ -368,6 +430,55 @@ function panTowardCursor(pan: Pan, { event, surface, shrink }: CursorShift) {
     x: pan.x + cursorX * (rect.width / rect.height) * shrink,
     y: pan.y + cursorY * shrink,
   };
+}
+
+/** 캔버스 위의 커서 자리입니다. 가운데가 0, 오른쪽과 위쪽 끝이 1 입니다. */
+interface Cursor {
+  readonly x: number;
+  readonly y: number;
+}
+
+function cursorOn(surface: HTMLElement, event: PointerEvent): Cursor {
+  const rect = surface.getBoundingClientRect();
+
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    y: -(((event.clientY - rect.top) / rect.height) * 2 - 1),
+  };
+}
+
+/** 기울 각도(도)입니다. x 는 좌우, y 는 위아래이고, 커서가 캔버스 밖에 있으면 0 입니다. */
+function tiltToward(cursor: Cursor | null, chosen: ZoomSettings): Pan {
+  if (!cursor || chosen.tilt === "off") {
+    return { x: 0, y: 0 };
+  }
+
+  const sign = chosen.tiltWay === "toward" ? -1 : 1;
+
+  return {
+    x: sign * cursor.x * chosen.tiltYaw,
+    y: sign * cursor.y * chosen.tiltPitch,
+  };
+}
+
+/**
+ * 카메라를 보는 점 둘레로 tilt(도)만큼 옮깁니다. 카메라가 커서의 반대쪽으로 가면 가까운 모서리가 커서 쪽으로 오므로,
+ * 방이 커서를 바라보듯 기웁니다.
+ */
+function tilted(view: CameraView, tilt: Pan): CameraView {
+  const position = new Vector3(...view.position);
+  const target = new Vector3(...view.target);
+  const offset = position.clone().sub(target);
+  const distance = offset.length();
+  const forward = offset.clone().negate().normalize();
+  const right = forward.clone().cross(UP).normalize();
+  const up = right.clone().cross(forward);
+  const moved = offset
+    .addScaledVector(right, Math.tan(MathUtils.degToRad(tilt.x)) * distance)
+    .addScaledVector(up, Math.tan(MathUtils.degToRad(tilt.y)) * distance)
+    .setLength(distance);
+
+  return { ...view, position: target.clone().add(moved).toArray() };
 }
 
 /** 휠을 굴린 양을 마우스 휠 칸 수로 바꿉니다. 위로 굴리면 음수입니다. */
@@ -617,6 +728,59 @@ function ZoomPanel({
         show={(value) => `${value.toFixed(2)}초`}
         onSlide={(follow) => {
           change({ follow });
+        }}
+      />
+      <strong>커서 따라 기울기 (디오라마 시점)</strong>
+      <Choice
+        label="기울기"
+        value={values.tilt}
+        options={[
+          ["on", "켜기"],
+          ["off", "끄기"],
+        ]}
+        onPick={(tilt) => {
+          change({ tilt });
+        }}
+      />
+      <Choice
+        label="방향"
+        value={values.tiltWay}
+        options={[
+          ["toward", "방이 커서 쪽으로"],
+          ["away", "반대로"],
+        ]}
+        onPick={(tiltWay) => {
+          change({ tiltWay });
+        }}
+      />
+      <Slider
+        label="좌우 크기"
+        value={values.tiltYaw}
+        range={{ low: 0, high: 8 }}
+        step={0.5}
+        show={(value) => `${value.toFixed(1)}°`}
+        onSlide={(tiltYaw) => {
+          change({ tiltYaw });
+        }}
+      />
+      <Slider
+        label="위아래 크기"
+        value={values.tiltPitch}
+        range={{ low: 0, high: 5 }}
+        step={0.5}
+        show={(value) => `${value.toFixed(1)}°`}
+        onSlide={(tiltPitch) => {
+          change({ tiltPitch });
+        }}
+      />
+      <Slider
+        label="기울기 따라가는 시간"
+        value={values.tiltTime}
+        range={{ low: 0.05, high: 1.5 }}
+        step={0.05}
+        show={(value) => `${value.toFixed(2)}초`}
+        onSlide={(tiltTime) => {
+          change({ tiltTime });
         }}
       />
       <div style={ROW}>
