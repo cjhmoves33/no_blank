@@ -1,0 +1,20 @@
+name: PR labels
+
+# pull_request_target은 base 브랜치의 워크플로와 설정으로 돌기 때문에, Dependabot PR에서도 라벨을 붙일 쓰기 권한을 받습니다.
+# PR의 코드는 받아 오지도 실행하지도 않고, 바뀐 파일의 경로만 읽습니다.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  labels:
+    name: Label PR by changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@v7
+        with:
+          sync-labels: true
