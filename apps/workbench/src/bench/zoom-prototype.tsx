@@ -39,9 +39,9 @@ const VARIANT_NAMES: readonly Variant[] = ["정한 값", "A", "B", "C", "D"];
 const TILT = {
   tilt: "on",
   tiltWay: "toward",
-  tiltYaw: 3,
-  tiltPitch: 1.5,
-  tiltTime: 0.5,
+  tiltYaw: 1.5,
+  tiltPitch: 1,
+  tiltTime: 0.4,
 } as const;
 
 const VARIANTS: Record<Variant, ZoomSettings> = {
