@@ -62,14 +62,19 @@ const ReportRoomError = catchError(
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { visitors, entry, exitFrom, dispatch, track } = useHome();
+  const { visitors, entry, exitFrom, beforeShow, dispatch, track } = useHome();
   const nameTags = useRef<NameTagsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
   const { stage } = entry;
-  const door = doorOf(entry, visitors.length);
   const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
-  const showing = stage.kind === "arriving" || stage.kind === "leaving";
+  const showing = isShow(stage);
+  // 어두워짐 전환은 가장 어두울 때 화면을 바꾸므로, 그때까지는 조작부도 연출 직전의 단계를 보여 줍니다.
+  const controlsEntry =
+    showing && dims && beforeShow !== null
+      ? { ...entry, stage: beforeShow }
+      : entry;
+  const door = doorOf(controlsEntry, visitors.length);
 
   function noticeCharacterLoadFailed(): void {
     setCharactersFailed(true);
@@ -137,7 +142,7 @@ export function HomeScene() {
         <NameTags ref={nameTags} visitors={visitors} />
       )}
       <StageControls
-        entry={entry}
+        entry={controlsEntry}
         door={door}
         visitors={visitors}
         dispatch={dispatch}
@@ -266,10 +271,15 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   }
 }
 
+function isShow(stage: Entry["stage"]): boolean {
+  return stage.kind === "arriving" || stage.kind === "leaving";
+}
+
 interface Home {
   readonly visitors: readonly Visitor[];
   readonly entry: Entry;
   readonly exitFrom: SelfFrame | null;
+  readonly beforeShow: Entry["stage"] | null;
   readonly dispatch: (event: EntryEvent) => void;
   readonly track: (frame: SelfFrame) => void;
 }
@@ -278,23 +288,28 @@ function useHome(): Home {
   const [visitors, receiveVisitors] = useReducer(updateVisitors, NOBODY);
   const [entry, setEntry] = useState(INITIAL_ENTRY);
   const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
+  const [beforeShow, setBeforeShow] = useState<Entry["stage"] | null>(null);
   const current = useRef(INITIAL_ENTRY);
   const connection = useRef<HomeConnection | null>(null);
   const lastFrame = useRef<SelfFrame | null>(null);
   const pace = useRef<MovedPace | null>(null);
 
   const dispatch = useCallback((event: EntryEvent) => {
-    const before = current.current.stage.kind;
+    const before = current.current.stage;
     const { entry: after, send } = stepEntry(current.current, event);
 
     current.current = after;
 
-    if (after.stage.kind === "arriving" && before !== "arriving") {
+    if (isShow(after.stage) && !isShow(before)) {
+      setBeforeShow(before);
+    }
+
+    if (after.stage.kind === "arriving" && before.kind !== "arriving") {
       lastFrame.current = null;
       pace.current = null;
     }
 
-    if (after.stage.kind === "leaving" && before !== "leaving") {
+    if (after.stage.kind === "leaving" && before.kind !== "leaving") {
       setExitFrom(lastFrame.current);
     }
 
@@ -375,5 +390,5 @@ function useHome(): Home {
     };
   }, [dispatch]);
 
-  return { visitors, entry, exitFrom, dispatch, track };
+  return { visitors, entry, exitFrom, beforeShow, dispatch, track };
 }
