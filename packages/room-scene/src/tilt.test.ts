@@ -1,23 +1,27 @@
 import { DEFAULT_ROOM } from "@no-blank/room-rules";
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { type CameraView, dioramaView } from "./diorama-view";
 import { tiltedView, tiltToward } from "./tilt";
 
 const BASE = dioramaView(DEFAULT_ROOM, 16 / 9);
-const UP = new Vector3(0, 1, 0);
 
 function toCamera(view: CameraView): Vector3 {
   return new Vector3(...view.position).sub(new Vector3(...view.target));
 }
 
-/** BASE 화면의 오른쪽과 위쪽 방향입니다. */
 function screenAxes(): { right: Vector3; up: Vector3 } {
-  const forward = toCamera(BASE).negate().normalize();
-  const right = forward.clone().cross(UP).normalize();
+  const camera = new PerspectiveCamera(BASE.fov);
 
-  return { right, up: right.clone().cross(forward) };
+  camera.position.set(...BASE.position);
+  camera.lookAt(...BASE.target);
+  camera.updateMatrixWorld();
+
+  return {
+    right: new Vector3().setFromMatrixColumn(camera.matrixWorld, 0),
+    up: new Vector3().setFromMatrixColumn(camera.matrixWorld, 1),
+  };
 }
 
 function movedOf(view: CameraView): Vector3 {

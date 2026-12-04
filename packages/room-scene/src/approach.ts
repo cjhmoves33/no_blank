@@ -1,6 +1,6 @@
 import type { FloorPoint } from "@no-blank/room-rules";
 
-interface Pace {
+interface Timing {
   readonly seconds: number;
   readonly time: number;
 }
@@ -8,18 +8,18 @@ interface Pace {
 export function approach(
   from: FloorPoint,
   to: FloorPoint,
-  pace: Pace,
+  timing: Timing,
 ): FloorPoint {
   return {
-    x: approachNumber(from.x, to.x, pace),
-    z: approachNumber(from.z, to.z, pace),
+    x: approachNumber(from.x, to.x, timing),
+    z: approachNumber(from.z, to.z, timing),
   };
 }
 
 export function approachNumber(
   from: number,
   to: number,
-  { seconds, time }: Pace,
+  { seconds, time }: Timing,
 ): number {
   return to + (from - to) * Math.exp(-seconds / time);
 }

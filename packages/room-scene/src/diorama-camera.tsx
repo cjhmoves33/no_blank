@@ -8,8 +8,8 @@ import { type CameraView, dioramaView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
 import { useKeptZoom } from "./kept-zoom";
 import { LONGEST_FRAME } from "./measurements";
-import { useCursor } from "./ndc";
 import { followTilt, NO_TILT, type Tilt, tiltedView, tiltToward } from "./tilt";
+import { useCursor } from "./use-cursor";
 import { useWheelZoom } from "./wheel-zoom";
 import { type DioramaZoom, followZoom, zoomDiorama, zoomedView } from "./zoom";
 
@@ -22,6 +22,11 @@ export interface DioramaCameraProps {
 interface Unzoomed {
   readonly view: CameraView;
   readonly aspect: number;
+}
+
+interface Shown {
+  readonly zoom: DioramaZoom;
+  readonly tilt: Tilt;
 }
 
 /**
@@ -45,9 +50,8 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
 
     return { view: dioramaView(room.layout, aspect), aspect };
   }, [room, width, height]);
-  const shownZoom = useRef<DioramaZoom | null>(null);
-  const shownTilt = useRef<Tilt>(NO_TILT);
-  const cursor = useCursor(surface);
+  const shown = useRef<Shown | null>(null);
+  const cursorRef = useCursor(surface);
 
   useWheelZoom(surface, (notches, cursor) => {
     dioramaZoomRef.current = zoomDiorama(
@@ -62,10 +66,11 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
       return;
     }
 
-    lastDioramaViewRef.current = show(camera, unzoomed, {
-      zoom: shownZoom.current ?? dioramaZoomRef.current,
-      tilt: shownTilt.current,
-    });
+    lastDioramaViewRef.current = show(
+      camera,
+      unzoomed,
+      shown.current ?? { zoom: dioramaZoomRef.current, tilt: NO_TILT },
+    );
 
     return () => {
       aimCamera(camera, unzoomed.view);
@@ -78,17 +83,21 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
     }
 
     const seconds = Math.min(delta, LONGEST_FRAME);
-    const target = dioramaZoomRef.current;
-    const zoom = followZoom(shownZoom.current ?? target, target, seconds);
-    const tilt = followTilt(
-      shownTilt.current,
-      tilts ? tiltToward(cursor.current) : NO_TILT,
-      seconds,
-    );
+    const from = shown.current ?? {
+      zoom: dioramaZoomRef.current,
+      tilt: NO_TILT,
+    };
+    const next = {
+      zoom: followZoom(from.zoom, dioramaZoomRef.current, seconds),
+      tilt: followTilt(
+        from.tilt,
+        tilts ? tiltToward(cursorRef.current) : NO_TILT,
+        seconds,
+      ),
+    };
 
-    shownZoom.current = zoom;
-    shownTilt.current = tilt;
-    lastDioramaViewRef.current = show(camera, unzoomed, { zoom, tilt });
+    shown.current = next;
+    lastDioramaViewRef.current = show(camera, unzoomed, next);
   }, MOVES_CAMERA);
 
   return null;
@@ -97,11 +106,11 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
 function show(
   camera: PerspectiveCamera,
   { view, aspect }: Unzoomed,
-  { zoom, tilt }: { readonly zoom: DioramaZoom; readonly tilt: Tilt },
+  { zoom, tilt }: Shown,
 ): CameraView {
-  const shown = zoomedView(tiltedView(view, tilt), zoom, aspect);
+  const shownView = zoomedView(tiltedView(view, tilt), zoom, aspect);
 
-  aimCamera(camera, shown);
+  aimCamera(camera, shownView);
 
-  return shown;
+  return shownView;
 }

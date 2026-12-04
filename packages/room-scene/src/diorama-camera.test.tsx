@@ -1,16 +1,24 @@
 import { buildRoom, DEFAULT_ROOM } from "@no-blank/room-rules";
-import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+import {
+  MathUtils,
+  type PerspectiveCamera,
+  Plane,
+  Raycaster,
+  Vector2,
+  Vector3,
+} from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DioramaCamera } from "./diorama-camera";
 import { dioramaView } from "./diorama-view";
 import { KeepZoom } from "./kept-zoom";
-import { DIORAMA } from "./measurements";
 import { EntryFlight } from "./self-flight";
 import {
   pointerLeave,
   pointerMove,
   renderOnSurface,
+  scaleOf,
+  SURFACE,
   wheelAt,
 } from "./test-scene";
 import { startStance } from "./third-person-view";
@@ -29,9 +37,9 @@ beforeEach(() => {
 const ROOM = buildRoom(DEFAULT_ROOM);
 const FRAME = 1 / 60;
 const SETTLED = 600;
-const RIGHT_EDGE = 1280;
-const MIDDLE_HEIGHT = 400;
-const UNTILTED = dioramaView(ROOM.layout, 1280 / 800);
+const RIGHT_EDGE = SURFACE.width;
+const MIDDLE_HEIGHT = SURFACE.height / 2;
+const UNTILTED = dioramaView(ROOM.layout, SURFACE.width / SURFACE.height);
 const UNTILTED_LOOK = new Vector3(...UNTILTED.target)
   .sub(new Vector3(...UNTILTED.position))
   .normalize();
@@ -40,13 +48,6 @@ const UNTILTED_LOOK = new Vector3(...UNTILTED.target)
 function tiltOf(camera: PerspectiveCamera): number {
   return MathUtils.radToDeg(
     camera.getWorldDirection(new Vector3()).angleTo(UNTILTED_LOOK),
-  );
-}
-
-function scaleOf(camera: PerspectiveCamera): number {
-  return (
-    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
-    Math.tan(MathUtils.degToRad(camera.fov) / 2)
   );
 }
 
@@ -105,6 +106,44 @@ describe("DioramaCamera: 커서 따라 기울기", () => {
 
     expect(tiltOf(camera)).toBeCloseTo(1.5, 3);
     expect(scaleOf(camera)).toBeCloseTo(1.08, 4);
+  });
+
+  it("기울어 있을 때 휠로 확대해도, 커서가 가리키던 곳은 커서 아래에 남는다", async () => {
+    const { renderer, surface, camera } = await renderDiorama(true);
+    const at = { clientX: 1100, clientY: 200 };
+    const cursor = new Vector2(
+      (at.clientX / SURFACE.width) * 2 - 1,
+      -(at.clientY / SURFACE.height) * 2 + 1,
+    );
+
+    surface.dispatchEvent(pointerMove(at.clientX, at.clientY));
+    await renderer.advanceFrames(SETTLED, FRAME);
+    camera.updateMatrixWorld();
+
+    const raycaster = new Raycaster();
+    const targetPlane = new Plane().setFromNormalAndCoplanarPoint(
+      camera.getWorldDirection(new Vector3()),
+      new Vector3(...UNTILTED.target),
+    );
+
+    raycaster.setFromCamera(cursor, camera);
+
+    const pointed = raycaster.ray.intersectPlane(targetPlane, new Vector3());
+
+    if (!pointed) {
+      throw new Error("보는 점의 평면에 닿지 않습니다.");
+    }
+
+    surface.dispatchEvent(wheelAt(-300, at.clientX, at.clientY));
+    await renderer.advanceFrames(SETTLED, FRAME);
+    camera.updateMatrixWorld();
+
+    const shown = pointed.clone().project(camera);
+
+    expect(tiltOf(camera)).toBeGreaterThan(1);
+    expect(scaleOf(camera)).toBeCloseTo(1.15, 4);
+    expect(shown.x).toBeCloseTo(cursor.x, 5);
+    expect(shown.y).toBeCloseTo(cursor.y, 5);
   });
 
   it("입장 연출은 기울어진 화면에서 출발한다", async () => {

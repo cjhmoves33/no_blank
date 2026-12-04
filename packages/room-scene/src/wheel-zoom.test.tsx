@@ -3,7 +3,7 @@ import {
   CHARACTER_HEIGHT,
   DEFAULT_ROOM,
 } from "@no-blank/room-rules";
-import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+import { Vector3 } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DioramaCamera } from "./diorama-camera";
@@ -11,7 +11,7 @@ import { dioramaView } from "./diorama-view";
 import { KeepZoom } from "./kept-zoom";
 import { DIORAMA } from "./measurements";
 import { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
-import { renderOnSurface, wheelAt } from "./test-scene";
+import { renderOnSurface, scaleOf, SURFACE, wheelAt } from "./test-scene";
 import { startStance } from "./third-person-view";
 import { type SelfFrame, ThirdPersonWalk } from "./third-person-walk";
 
@@ -39,20 +39,13 @@ const SETTLED = 240;
 const WHOLE_FLIGHT = 70;
 const STILL: SelfFrame = {
   stance: START,
-  view: dioramaView(ROOM.layout, 1280 / 800),
+  view: dioramaView(ROOM.layout, SURFACE.width / SURFACE.height),
 };
 const LOOK_AT_START = new Vector3(
   START.at.x,
   CHARACTER_HEIGHT * 0.75,
   START.at.z,
 );
-
-function scaleOf(camera: PerspectiveCamera): number {
-  return (
-    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
-    Math.tan(MathUtils.degToRad(camera.fov) / 2)
-  );
-}
 
 describe("디오라마 시점의 휠 줌", () => {
   it("휠을 위로 한 칸 굴리면 0.25초 동안 남은 차이의 63%를 따라가고, 결국 1.08배가 된다", async () => {
@@ -86,7 +79,7 @@ describe("디오라마 시점에서 빠질 때", () => {
     await renderer.advanceFrames(SETTLED, FRAME);
     await renderer.update(<KeepZoom>{null}</KeepZoom>);
 
-    const unzoomed = dioramaView(ROOM.layout, 1280 / 800);
+    const unzoomed = dioramaView(ROOM.layout, SURFACE.width / SURFACE.height);
 
     expect(camera.fov).toBe(DIORAMA.fov);
     expect(

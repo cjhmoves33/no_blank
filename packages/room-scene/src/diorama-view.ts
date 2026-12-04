@@ -15,6 +15,20 @@ export interface CameraView {
   readonly fov: number;
 }
 
+const UP = new Vector3(0, 1, 0);
+
+export function screenAxesOf(view: CameraView): {
+  readonly right: Vector3;
+  readonly up: Vector3;
+} {
+  const forward = new Vector3(...view.target)
+    .sub(new Vector3(...view.position))
+    .normalize();
+  const right = forward.clone().cross(UP).normalize();
+
+  return { right, up: right.clone().cross(forward) };
+}
+
 /** 방 전체가 화면에 담기는 디오라마 시점입니다. aspect 는 화면의 가로 ÷ 세로입니다. */
 export function dioramaView(layout: RoomLayout, aspect: number): CameraView {
   const { width, depth } = floorSize(layout);

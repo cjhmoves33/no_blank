@@ -10,9 +10,9 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
-import { useCursor } from "./ndc";
 import { POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
+import { useCursor } from "./use-cursor";
 import { isShortcut, isTyping } from "./walk-controls";
 
 export interface DecoratingRoomProps {
@@ -71,7 +71,7 @@ function usePointing(
   const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
-  const cursor = useCursor(surface);
+  const cursorRef = useCursor(surface);
   const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
@@ -87,14 +87,14 @@ function usePointing(
   }, [surface, dispatch]);
 
   useFrame(() => {
-    if (!room || !cursor.current) {
+    if (!room || !cursorRef.current) {
       return;
     }
 
     // three.js 는 카메라의 월드 행렬을 그릴 때에야 갱신하므로, 이 프레임에 옮긴 카메라로 찾으려면 먼저 갱신합니다.
     camera.updateMatrixWorld();
     raycaster.setFromCamera(
-      new Vector2(cursor.current.x, cursor.current.y),
+      new Vector2(cursorRef.current.x, cursorRef.current.y),
       camera,
     );
 

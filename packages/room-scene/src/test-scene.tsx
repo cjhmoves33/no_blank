@@ -1,7 +1,9 @@
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import type { ReactElement } from "react";
-import { Object3D, PerspectiveCamera } from "three";
+import { MathUtils, Object3D, PerspectiveCamera } from "three";
 import { afterEach } from "vitest";
+
+import { DIORAMA } from "./measurements";
 
 export type Renderer = Awaited<
   ReturnType<typeof ReactThreeTestRenderer.create>
@@ -22,7 +24,7 @@ export async function renderInteractive(
   return mounted;
 }
 
-const SURFACE = { width: 1280, height: 800 } as const;
+export const SURFACE = { width: 1280, height: 800 } as const;
 
 /** @react-three/test-renderer 의 캔버스는 addEventListener 가 아무것도 하지 않으므로, 리스너를 surface 로 옮깁니다. */
 export async function renderOnSurface(element: ReactElement): Promise<{
@@ -86,4 +88,12 @@ export async function renderScene(element: ReactElement): Promise<Object3D> {
   scene.updateMatrixWorld(true);
 
   return scene;
+}
+
+/** 디오라마 시점의 화각에 대해 camera 의 화각이 몇 배 확대된 것인지입니다. */
+export function scaleOf(camera: PerspectiveCamera): number {
+  return (
+    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
+    Math.tan(MathUtils.degToRad(camera.fov) / 2)
+  );
 }
