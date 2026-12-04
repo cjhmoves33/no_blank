@@ -90,7 +90,6 @@ export async function renderScene(element: ReactElement): Promise<Object3D> {
   return scene;
 }
 
-/** 디오라마 시점의 화각에 대해 camera 의 화각이 몇 배 확대된 것인지입니다. */
 export function scaleOf(camera: PerspectiveCamera): number {
   return (
     Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /

@@ -44,7 +44,6 @@ const UNTILTED_LOOK = new Vector3(...UNTILTED.target)
   .sub(new Vector3(...UNTILTED.position))
   .normalize();
 
-/** 기울지 않은 디오라마 시점에 대해 카메라가 바라보는 방향이 돈 각도(도)입니다. */
 function tiltOf(camera: PerspectiveCamera): number {
   return MathUtils.radToDeg(
     camera.getWorldDirection(new Vector3()).angleTo(UNTILTED_LOOK),

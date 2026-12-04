@@ -5,28 +5,29 @@ import { type CameraView, screenAxesOf } from "./diorama-view";
 import { TILT } from "./measurements";
 import type { NdcPoint } from "./ndc";
 
-/** 라디안입니다. */
 export interface Tilt {
-  readonly yaw: number;
-  readonly pitch: number;
+  readonly yawDegrees: number;
+  readonly pitchDegrees: number;
 }
 
-export const NO_TILT: Tilt = { yaw: 0, pitch: 0 };
+export const NO_TILT: Tilt = { yawDegrees: 0, pitchDegrees: 0 };
 
-// 카메라가 커서의 반대쪽으로 가야 방의 가까운 모서리가 커서 쪽으로 와서, 방이 커서를 바라보듯 기웁니다.
-export function tiltToward(cursor: NdcPoint | null): Tilt {
+export function cameraTiltAwayFrom(cursor: NdcPoint | null): Tilt {
   if (!cursor) {
     return NO_TILT;
   }
 
   return {
-    yaw: -cursor.x * MathUtils.degToRad(TILT.yaw),
-    pitch: -cursor.y * MathUtils.degToRad(TILT.pitch),
+    yawDegrees: -cursor.x * TILT.yawDegrees,
+    pitchDegrees: -cursor.y * TILT.pitchDegrees,
   };
 }
 
-export function tiltedView(view: CameraView, { yaw, pitch }: Tilt): CameraView {
-  if (yaw === 0 && pitch === 0) {
+export function tiltedView(
+  view: CameraView,
+  { yawDegrees, pitchDegrees }: Tilt,
+): CameraView {
+  if (yawDegrees === 0 && pitchDegrees === 0) {
     return view;
   }
 
@@ -35,8 +36,8 @@ export function tiltedView(view: CameraView, { yaw, pitch }: Tilt): CameraView {
   const distance = offset.length();
   const { right, up } = screenAxesOf(view);
   const moved = offset
-    .addScaledVector(right, Math.tan(yaw) * distance)
-    .addScaledVector(up, Math.tan(pitch) * distance)
+    .addScaledVector(right, Math.tan(MathUtils.degToRad(yawDegrees)) * distance)
+    .addScaledVector(up, Math.tan(MathUtils.degToRad(pitchDegrees)) * distance)
     .setLength(distance);
 
   return { ...view, position: target.add(moved).toArray() };
@@ -46,7 +47,11 @@ export function followTilt(shown: Tilt, target: Tilt, seconds: number): Tilt {
   const timing = { seconds, time: TILT.followTime };
 
   return {
-    yaw: approachNumber(shown.yaw, target.yaw, timing),
-    pitch: approachNumber(shown.pitch, target.pitch, timing),
+    yawDegrees: approachNumber(shown.yawDegrees, target.yawDegrees, timing),
+    pitchDegrees: approachNumber(
+      shown.pitchDegrees,
+      target.pitchDegrees,
+      timing,
+    ),
   };
 }

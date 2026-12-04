@@ -8,14 +8,19 @@ import { type CameraView, dioramaView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
 import { useKeptZoom } from "./kept-zoom";
 import { LONGEST_FRAME } from "./measurements";
-import { followTilt, NO_TILT, type Tilt, tiltedView, tiltToward } from "./tilt";
+import {
+  cameraTiltAwayFrom,
+  followTilt,
+  NO_TILT,
+  type Tilt,
+  tiltedView,
+} from "./tilt";
 import { useCursor } from "./use-cursor";
 import { useWheelZoom } from "./wheel-zoom";
 import { type DioramaZoom, followZoom, zoomDiorama, zoomedView } from "./zoom";
 
 export interface DioramaCameraProps {
   readonly room: BuiltRoom;
-  /** 커서를 따라 기울지입니다. 동작 줄이기를 켰거나 꾸미는 동안에는 false 로 둡니다. */
   readonly tilts: boolean;
 }
 
@@ -91,7 +96,7 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
       zoom: followZoom(from.zoom, dioramaZoomRef.current, seconds),
       tilt: followTilt(
         from.tilt,
-        tilts ? tiltToward(cursorRef.current) : NO_TILT,
+        tilts ? cameraTiltAwayFrom(cursorRef.current) : NO_TILT,
         seconds,
       ),
     };
