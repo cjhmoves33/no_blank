@@ -58,7 +58,7 @@ describe("디오라마 시점의 휠 줌", () => {
   it("휠을 위로 한 칸 굴리면 0.25초 동안 남은 차이의 63%를 따라가고, 결국 1.08배가 된다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -78,7 +78,7 @@ describe("디오라마 시점에서 빠질 때", () => {
   it("줌했더라도 카메라를 줌하지 않은 디오라마 화면으로 되돌려, 다음 시점이 좁힌 화각에서 시작하지 않는다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -97,7 +97,10 @@ describe("디오라마 시점에서 빠질 때", () => {
 
 describe("캔버스 위의 휠", () => {
   it.each([
-    { view: "디오라마 시점", element: <DioramaCamera room={ROOM} /> },
+    {
+      view: "디오라마 시점",
+      element: <DioramaCamera room={ROOM} tilts={false} />,
+    },
     {
       view: "3인칭 시점",
       element: <ThirdPersonWalk room={ROOM} start={START} />,
@@ -155,7 +158,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
     await renderer.advanceFrames(SETTLED, FRAME);
     await renderer.update(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
     await renderer.advanceFrames(1, FRAME);
@@ -172,7 +175,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
   it("나가기 연출은 들어가기 전에 휠로 정한 디오라마 줌으로 돌아간다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -216,7 +219,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
   it("입장 연출은 줌이 따라가는 도중에도 그 순간 보이던 화면에서 출발한다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 

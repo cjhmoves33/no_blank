@@ -1,6 +1,6 @@
 import { type FloorSize, floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
@@ -10,7 +10,7 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
-import { ndcOf, type NdcPoint } from "./ndc";
+import { useCursor } from "./ndc";
 import { POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
 import { isShortcut, isTyping } from "./walk-controls";
@@ -71,24 +71,17 @@ function usePointing(
   const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
-  const cursor = useRef<NdcPoint | null>(null);
+  const cursor = useCursor(surface);
   const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
-      cursor.current = ndcOf(surface, event);
-    };
-
     const leave = () => {
-      cursor.current = null;
       dispatch({ type: "point", pointing: POINTING_NOWHERE });
     };
 
-    surface.addEventListener("pointermove", move);
     surface.addEventListener("pointerleave", leave);
 
     return () => {
-      surface.removeEventListener("pointermove", move);
       surface.removeEventListener("pointerleave", leave);
     };
   }, [surface, dispatch]);

@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from "three";
 
+import { approachNumber } from "./approach";
 import type { CameraView } from "./diorama-view";
 import { THIRD_PERSON, ZOOM } from "./measurements";
 import type { NdcPoint } from "./ndc";
@@ -99,7 +100,7 @@ export function zoomDistance(distance: number, notches: number): number {
 }
 
 export function follow(shown: number, target: number, seconds: number): number {
-  return target + (shown - target) * Math.exp(-seconds / ZOOM.followTime);
+  return approachNumber(shown, target, { seconds, time: ZOOM.followTime });
 }
 
 export function followZoom(

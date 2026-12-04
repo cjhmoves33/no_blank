@@ -62,11 +62,15 @@ export function wheelAt(
   });
 }
 
-export function pointerMove(): Event {
-  return Object.assign(new Event("pointermove"), {
-    clientX: SURFACE.width / 2,
-    clientY: SURFACE.height / 2,
-  });
+export function pointerMove(
+  clientX = SURFACE.width / 2,
+  clientY = SURFACE.height / 2,
+): Event {
+  return Object.assign(new Event("pointermove"), { clientX, clientY });
+}
+
+export function pointerLeave(): Event {
+  return new Event("pointerleave");
 }
 
 /** 테스트에서 element 를 그린 장면을 월드 행렬까지 갱신해서 돌려줍니다. 장면은 테스트가 끝나면 치웁니다. */
