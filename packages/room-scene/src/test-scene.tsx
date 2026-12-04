@@ -66,13 +66,12 @@ export function wheelAt(
   });
 }
 
-/** 캔버스의 clientX, clientY 에서 일어난 포인터 이벤트입니다. */
-export function pointerAt(
-  type: "pointermove" | "pointerleave",
-  clientX = SURFACE.width / 2,
-  clientY = SURFACE.height / 2,
-): Event {
-  return Object.assign(new Event(type), { clientX, clientY });
+/** 포인터를 캔버스 가운데로 옮기는 이벤트입니다. */
+export function pointerMove(): Event {
+  return Object.assign(new Event("pointermove"), {
+    clientX: SURFACE.width / 2,
+    clientY: SURFACE.height / 2,
+  });
 }
 
 /** 테스트에서 element 를 그린 장면을 월드 행렬까지 갱신해서 돌려줍니다. 장면은 테스트가 끝나면 치웁니다. */

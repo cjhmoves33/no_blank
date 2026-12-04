@@ -35,6 +35,15 @@ describe("wheelNotches", () => {
     );
   });
 
+  it.each([100, -120])(
+    "Ctrl 을 누른 채 마우스 휠을 한 칸(%ipx) 굴려도 한 칸이다",
+    (deltaY) => {
+      expect(wheelNotches({ deltaY, deltaMode: PIXELS, ctrlKey: true })).toBe(
+        Math.sign(deltaY),
+      );
+    },
+  );
+
   it("핀치(Ctrl+휠)는 같은 양을 굴린 휠의 네 배로 센다", () => {
     expect(wheelNotches({ deltaY: 25, deltaMode: PIXELS, ctrlKey: true })).toBe(
       1,

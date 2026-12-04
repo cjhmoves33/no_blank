@@ -12,12 +12,10 @@ export function useWheelZoom(
 
   useEffect(() => {
     const wheel = (event: WheelEvent) => {
-      // 핀치는 브라우저가 Ctrl+휠로 보내므로, 막지 않으면 페이지가 확대됩니다.
-      event.preventDefault();
       zoom(wheelNotches(event), screenPointOf(surface, event));
     };
 
-    surface.addEventListener("wheel", wheel, { passive: false });
+    surface.addEventListener("wheel", wheel);
 
     return () => {
       surface.removeEventListener("wheel", wheel);

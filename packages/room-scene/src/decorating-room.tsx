@@ -99,7 +99,7 @@ function usePointing(
       return;
     }
 
-    // 이 프레임에 카메라를 옮긴 자리로 찾도록, 그리기 전에 카메라의 행렬을 갱신합니다.
+    // 이 프레임에 카메라를 옮긴 자리로 찾도록, 그리기 전에 카메라의 월드 행렬을 갱신합니다.
     camera.updateMatrixWorld();
     raycaster.setFromCamera(
       new Vector2(cursor.current.x, cursor.current.y),

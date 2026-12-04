@@ -47,11 +47,14 @@ export function ThirdPersonWalk({
   const character = useRef<CharacterHandle>(null);
   const stance = useRef<Stance | null>(null);
   const focus = useRef<FloorPoint | null>(null);
-  const { distanceRef } = useKeptZoom();
-  const distance = useRef<number | null>(null);
+  const { thirdPersonDistanceRef } = useKeptZoom();
+  const shownDistance = useRef<number | null>(null);
 
   useWheelZoom(surface, (notches) => {
-    distanceRef.current = zoomDistance(distanceRef.current, notches);
+    thirdPersonDistanceRef.current = zoomDistance(
+      thirdPersonDistanceRef.current,
+      notches,
+    );
   });
 
   // 이 시점을 떠난 뒤의 시점이 3인칭 카메라의 화각과 자리에서 시작하지 않도록, 들어오기 전의 카메라로 되돌립니다.
@@ -84,16 +87,16 @@ export function ThirdPersonWalk({
 
     stance.current = walked.stance;
     focus.current = trail(focus.current ?? from.at, walked.stance.at, seconds);
-    distance.current = follow(
-      distance.current ?? distanceRef.current,
-      distanceRef.current,
+    shownDistance.current = follow(
+      shownDistance.current ?? thirdPersonDistanceRef.current,
+      thirdPersonDistanceRef.current,
       seconds,
     );
 
     const view = thirdPersonView(
       focus.current,
       angle.current,
-      distance.current,
+      shownDistance.current,
     );
 
     character.current?.pose(walked.stance, walked.walking);

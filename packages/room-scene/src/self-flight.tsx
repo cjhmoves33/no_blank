@@ -31,13 +31,17 @@ export interface EntryFlightProps {
  */
 export function EntryFlight({ room, start, onFrame, onEnd }: EntryFlightProps) {
   const aspect = useAspect();
-  const { lastDioramaViewRef, distanceRef } = useKeptZoom();
+  const { lastDioramaViewRef, thirdPersonDistanceRef } = useKeptZoom();
 
   return (
     <Flight
       routeOf={() => ({
         from: lastDioramaViewRef.current ?? dioramaView(room.layout, aspect),
-        to: thirdPersonView(start.at, ENTRY_VIEW_ANGLE, distanceRef.current),
+        to: thirdPersonView(
+          start.at,
+          ENTRY_VIEW_ANGLE,
+          thirdPersonDistanceRef.current,
+        ),
       })}
       stance={start}
       onView={(view) => onFrame?.({ stance: start, view })}
@@ -58,7 +62,7 @@ export interface ExitFlightProps {
  */
 export function ExitFlight({ room, from, onEnd }: ExitFlightProps) {
   const aspect = useAspect();
-  const { dioramaRef } = useKeptZoom();
+  const { dioramaZoomRef } = useKeptZoom();
 
   return (
     <Flight
@@ -66,7 +70,7 @@ export function ExitFlight({ room, from, onEnd }: ExitFlightProps) {
         from: from.view,
         to: zoomedView(
           dioramaView(room.layout, aspect),
-          dioramaRef.current,
+          dioramaZoomRef.current,
           aspect,
         ),
       })}

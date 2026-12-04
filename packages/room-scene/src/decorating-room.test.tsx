@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decorate, type DecoratingAction, startDecorating } from "./decorating";
 import { DecoratingRoom } from "./decorating-room";
 import {
-  pointerAt,
+  pointerMove,
   type Renderer,
   renderInteractive,
   renderOnSurface,
@@ -127,7 +127,7 @@ describe("DecoratingRoom: 가리키는 곳", () => {
 
     look(camera, [0.25, 6, 2.25], { x: 0.25, z: 2.25 });
     camera.updateMatrixWorld();
-    surface.dispatchEvent(pointerAt("pointermove"));
+    surface.dispatchEvent(pointerMove());
     await renderer.advanceFrames(1, FRAME);
     look(camera, [1.75, 6, 3.75], { x: 1.75, z: 1.75 });
     await renderer.advanceFrames(1, FRAME);

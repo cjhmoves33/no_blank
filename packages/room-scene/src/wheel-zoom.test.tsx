@@ -7,8 +7,10 @@ import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DioramaCamera } from "./diorama-camera";
+import { dioramaView } from "./diorama-view";
 import { KeepZoom } from "./kept-zoom";
-import { EntryFlight, ExitFlight } from "./self-flight";
+import { DIORAMA } from "./measurements";
+import { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
 import { renderOnSurface, wheelAt } from "./test-scene";
 import { startStance } from "./third-person-view";
 import { type SelfFrame, ThirdPersonWalk } from "./third-person-walk";
@@ -35,16 +37,20 @@ const DOWN_ONE_NOTCH = 100;
 const START = startStance(ROOM, []);
 const SETTLED = 240;
 const WHOLE_FLIGHT = 70;
+const STILL: SelfFrame = {
+  stance: START,
+  view: dioramaView(ROOM.layout, 1280 / 800),
+};
 const LOOK_AT_START = new Vector3(
   START.at.x,
   CHARACTER_HEIGHT * 0.75,
   START.at.z,
 );
 
-/** 디오라마 시점의 화각 14°에 대해 지금 화각이 몇 배 확대된 것인지입니다. */
+/** 디오라마 시점의 화각에 대해 지금 화각이 몇 배 확대된 것인지입니다. */
 function scaleOf(camera: PerspectiveCamera): number {
   return (
-    Math.tan(MathUtils.degToRad(14) / 2) /
+    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
     Math.tan(MathUtils.degToRad(camera.fov) / 2)
   );
 }
@@ -69,6 +75,27 @@ describe("디오라마 시점의 휠 줌", () => {
   });
 });
 
+describe("디오라마 시점에서 빠질 때", () => {
+  it("줌했더라도 카메라를 줌하지 않은 디오라마 화면으로 되돌려, 다음 시점이 좁힌 화각에서 시작하지 않는다", async () => {
+    const { renderer, surface, camera } = await renderOnSurface(
+      <KeepZoom>
+        <DioramaCamera room={ROOM} />
+      </KeepZoom>,
+    );
+
+    surface.dispatchEvent(wheelAt(UP_ONE_NOTCH * 2, 1100, 150));
+    await renderer.advanceFrames(SETTLED, FRAME);
+    await renderer.update(<KeepZoom>{null}</KeepZoom>);
+
+    const unzoomed = dioramaView(ROOM.layout, 1280 / 800);
+
+    expect(camera.fov).toBe(DIORAMA.fov);
+    expect(
+      camera.position.distanceTo(new Vector3(...unzoomed.position)),
+    ).toBeCloseTo(0, 9);
+  });
+});
+
 describe("캔버스 위의 휠", () => {
   it.each([
     { view: "디오라마 시점", element: <DioramaCamera room={ROOM} /> },
@@ -76,6 +103,15 @@ describe("캔버스 위의 휠", () => {
       view: "3인칭 시점",
       element: <ThirdPersonWalk room={ROOM} start={START} />,
     },
+    {
+      view: "입장 연출",
+      element: <EntryFlight room={ROOM} start={START} onEnd={() => {}} />,
+    },
+    {
+      view: "나가기 연출",
+      element: <ExitFlight room={ROOM} from={STILL} onEnd={() => {}} />,
+    },
+    { view: "동작 줄이기의 나가기", element: <SelfStill frame={STILL} /> },
   ])(
     "$view 에서 핀치(Ctrl+휠)로 페이지가 확대되지 않게 막는다",
     async ({ element }) => {

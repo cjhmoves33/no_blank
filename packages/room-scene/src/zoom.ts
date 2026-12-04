@@ -32,7 +32,7 @@ export function wheelNotches({
     notches = deltaY;
   }
 
-  return ctrlKey ? notches * ZOOM.pinchBoost : notches;
+  return ctrlKey ? MathUtils.clamp(notches * ZOOM.pinchBoost, -1, 1) : notches;
 }
 
 /** 커서가 cursor 에 있을 때 휠을 notches 칸 굴린 뒤의 줌입니다. */
@@ -50,13 +50,13 @@ export function zoomDiorama(
   // 1배 화면에서 지금 화면의 반폭은 1/scale 이므로, 커서 아래의 곳은 1배 화면에서 center + cursor/scale 에 있습니다.
   // 확대한 뒤에도 그 자리가 같도록 center 를 옮기되, 지금 화면이 1배 화면 밖으로 나가지 않게 막습니다.
   const shift = 1 / zoom.scale - 1 / scale;
-  const room = Math.max(0, 1 - 1 / scale);
+  const leeway = Math.max(0, 1 - 1 / scale);
 
   return {
     scale,
     center: {
-      x: MathUtils.clamp(zoom.center.x + cursor.x * shift, -room, room),
-      y: MathUtils.clamp(zoom.center.y + cursor.y * shift, -room, room),
+      x: MathUtils.clamp(zoom.center.x + cursor.x * shift, -leeway, leeway),
+      y: MathUtils.clamp(zoom.center.y + cursor.y * shift, -leeway, leeway),
     },
   };
 }
