@@ -1,5 +1,5 @@
 {
-  "id": "15a89573-3540-49a9-b5c5-230894ed7233",
+  "id": "7d7b725c-4f23-496b-b914-ee99ef6f4d53",
   "prevId": "062df172-a8bf-457e-8046-0fe3bed754a7",
   "version": "7",
   "dialect": "postgresql",
@@ -43,6 +43,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "password_version": {
+          "name": "password_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -77,6 +84,12 @@
         },
         "account_id": {
           "name": "account_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_version": {
+          "name": "password_version",
           "type": "integer",
           "primaryKey": false,
           "notNull": true

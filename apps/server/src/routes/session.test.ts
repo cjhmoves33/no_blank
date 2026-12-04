@@ -9,7 +9,12 @@ import {
   vi,
 } from "vitest";
 
-import { changePassword, createSoleAccount } from "../accounts/accounts.js";
+import {
+  changePassword,
+  checkLogin,
+  createSoleAccount,
+} from "../accounts/accounts.js";
+import { findSessionAccount, startSession } from "../accounts/sessions.js";
 import { buildApp } from "../app.js";
 import { accounts } from "../db/schema.js";
 import { createTestDb } from "../test/create-test-db.js";
@@ -114,7 +119,7 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
 
   it.each([
     ["틀린 비밀번호", { loginId: "operator", password: "wrong horse battery" }],
-    ["없는 아이디", { loginId: "nobody", password: PASSWORD }],
+    ["없는 로그인 아이디", { loginId: "nobody", password: PASSWORD }],
     ["규칙에 맞지 않는 아이디", { loginId: "Operator", password: PASSWORD }],
     ["12자보다 짧은 비밀번호", { loginId: "operator", password: "short" }],
   ])("%s 는 모두 같은 401 을 받고 쿠키는 받지 않는다", async (_label, body) => {
@@ -202,6 +207,20 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
     expect(await sessionWith(second)).toEqual({ account: null });
   });
 
+  it("비밀번호를 바꾸기 전에 확인한 로그인으로, 바꾼 뒤에 만든 세션은 인정하지 않는다", async () => {
+    const checked = await checkLogin(testDb.db, "operator", PASSWORD);
+
+    if (checked === null) {
+      throw new Error("로그인을 확인하지 못했습니다");
+    }
+
+    await changePassword(testDb.db, "operator", "second horse battery");
+
+    const token = await startSession(testDb.db, checked);
+
+    expect(await findSessionAccount(testDb.db, token)).toBeNull();
+  });
+
   describe("잇따른 실패", () => {
     const WRONG = { loginId: "operator", password: "wrong horse battery" };
     const RIGHT = { loginId: "operator", password: PASSWORD };
@@ -226,7 +245,7 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
       expect((await logIn(RIGHT)).statusCode).toBe(204);
     });
 
-    it("없는 아이디도 똑같이 막아서, 막히는지로 계정이 있는지 알 수 없다", async () => {
+    it("없는 로그인 아이디도 똑같이 막아서, 막히는지로 계정이 있는지 알 수 없다", async () => {
       await failTimes(5, { loginId: "nobody", password: PASSWORD });
 
       expect(
@@ -234,8 +253,36 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
       ).toBe(429);
     });
 
-    it("다른 아이디의 실패는 세지 않는다", async () => {
+    it("다른 로그인 아이디의 실패는 세지 않는다", async () => {
       await failTimes(5, { loginId: "nobody", password: PASSWORD });
+
+      expect((await logIn(RIGHT)).statusCode).toBe(204);
+    });
+
+    it("동시에 보낸 시도도 5번까지만 비밀번호를 확인하고, 나머지는 429 를 받는다", async () => {
+      const responses = await Promise.all([
+        ...Array.from({ length: 19 }, () => logIn(WRONG)),
+        logIn(RIGHT),
+      ]);
+      const statuses = responses.map((response) => response.statusCode);
+
+      expect(statuses.filter((status) => status === 401)).toHaveLength(5);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(15);
+      expect(statuses.at(-1)).toBe(429);
+    });
+
+    it("막힘이 풀려도 마지막으로 틀린 지 15분이 지나기 전에는, 한 번 더 틀리면 다시 막힌다", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await failTimes(5);
+      vi.setSystemTime(Date.now() + 5 * MINUTE);
+      await failTimes(1);
+
+      expect((await logIn(RIGHT)).statusCode).toBe(429);
+    });
+
+    it("규칙에 맞지 않는 아이디나 비밀번호는 어떤 계정의 것도 될 수 없으므로 세지 않는다", async () => {
+      await failTimes(6, { loginId: "Not An Id", password: PASSWORD });
+      await failTimes(6, { loginId: "operator", password: "short" });
 
       expect((await logIn(RIGHT)).statusCode).toBe(204);
     });

@@ -2,7 +2,7 @@ export interface Env {
   HOST: string;
   PORT: number;
   DATABASE_URL: string;
-  /** 로그인 요청과 홈 WebSocket 을 보낼 수 있는 web 의 출처입니다. 예: `https://example.com` */
+  /** 로그인 요청과 로그아웃 요청을 보낼 수 있는 web 의 출처입니다. 예: `https://example.com` */
   WEB_ORIGIN: string;
 }
 

@@ -36,7 +36,7 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
   { db, webOrigin },
 ) => {
   const throttle = createLoginThrottle();
-  const cookie = sessionCookie(webOrigin.startsWith("https:"));
+  const cookie = sessionCookie(new URL(webOrigin).protocol === "https:");
 
   // 브라우저가 쿠키를 저절로 실어 보내므로, 다른 사이트의 페이지가 보낸 요청을 Origin 으로 거릅니다(ADR 0006).
   async function fromWebOnly(
@@ -52,27 +52,30 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
     loginId,
     password,
   }: LoginRequest): Promise<Attempt> {
-    const until = throttle.blockedUntil(loginId);
+    const validId = parsedOrNull(parseLoginId, loginId);
+    const validPassword = parsedOrNull(parsePassword, password);
+
+    // 규칙에 맞지 않는 아이디나 비밀번호는 어떤 계정의 것도 될 수 없으므로 세지 않습니다.
+    // 세면 해시를 확인하지 않는 값싼 요청만으로 실패 기록을 한없이 늘릴 수 있습니다.
+    if (validId === null || validPassword === null) {
+      return { kind: "wrong" };
+    }
+
+    const until = throttle.admit(validId);
 
     if (until !== null) {
       return { kind: "blocked", until };
     }
 
-    const valid = validCredentials(loginId, password);
-    const account =
-      valid === null
-        ? null
-        : await checkLogin(db, valid.loginId, valid.password);
+    const account = await checkLogin(db, validId, validPassword);
 
     if (account === null) {
-      throttle.recordFailure(loginId);
-
       return { kind: "wrong" };
     }
 
-    throttle.recordSuccess(loginId);
+    throttle.forgive(validId);
 
-    return { kind: "loggedIn", token: await startSession(db, account.id) };
+    return { kind: "loggedIn", token: await startSession(db, account) };
   }
 
   app.addHook("onRequest", async (request, reply) => {
@@ -151,16 +154,12 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
   });
 };
 
-/** 규칙에 맞지 않는 아이디나 비밀번호는 해시를 확인할 필요 없이 틀린 로그인입니다. */
-function validCredentials(
-  loginId: string,
-  password: string,
-): LoginRequest | null {
+function parsedOrNull(
+  parse: (input: unknown) => string,
+  input: string,
+): string | null {
   try {
-    return {
-      loginId: parseLoginId(loginId),
-      password: parsePassword(password),
-    };
+    return parse(input);
   } catch {
     return null;
   }

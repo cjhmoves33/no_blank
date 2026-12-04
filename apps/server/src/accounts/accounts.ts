@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 import type { Db } from "../db/client.js";
 import { accounts, sessions } from "../db/schema.js";
@@ -14,6 +14,8 @@ export interface Account {
   readonly id: number;
   readonly loginId: string;
   readonly name: string;
+  /** 비밀번호를 바꿀 때마다 1씩 늘어서, 바꾸기 전에 확인한 로그인으로 만든 세션을 알아볼 수 있습니다. */
+  readonly passwordVersion: number;
 }
 
 export async function hasAnyAccount(db: Db): Promise<boolean> {
@@ -64,7 +66,10 @@ export async function changePassword(
   return db.transaction(async (tx) => {
     const [changed] = await tx
       .update(accounts)
-      .set({ passwordHash })
+      .set({
+        passwordHash,
+        passwordVersion: sql`${accounts.passwordVersion} + 1`,
+      })
       .where(eq(accounts.loginId, loginId))
       .returning({ id: accounts.id });
 
@@ -91,7 +96,12 @@ export async function checkLogin(
   const matches = await verifyEvenWithoutAccount(password, found?.passwordHash);
 
   return found !== undefined && matches
-    ? { id: found.id, loginId: found.loginId, name: found.name }
+    ? {
+        id: found.id,
+        loginId: found.loginId,
+        name: found.name,
+        passwordVersion: found.passwordVersion,
+      }
     : null;
 }
 
