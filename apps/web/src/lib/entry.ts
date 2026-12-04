@@ -13,7 +13,7 @@ import type { HomeEvent } from "./home-connection";
 
 type Link = "connecting" | "linked" | "stopped";
 
-type ExitReason = "disconnected" | "away";
+type ExitReason = "disconnected" | "away" | "elsewhere";
 
 type Stage =
   | { readonly kind: "watching"; readonly notice: ExitReason | null }
@@ -35,6 +35,7 @@ type CharacterModel = "loading" | "loaded" | "failed";
 
 export interface Entry {
   readonly link: Link;
+  readonly asOwner: boolean;
   readonly hidden: boolean;
   readonly character: CharacterModel;
   readonly roomFailed: boolean;
@@ -43,7 +44,7 @@ export interface Entry {
 
 export type EntryEvent =
   | HomeEvent
-  | { readonly kind: "open" }
+  | { readonly kind: "open"; readonly start: Stance }
   | { readonly kind: "close" }
   | { readonly kind: "exit" }
   | { readonly kind: "characterLoaded" }
@@ -81,6 +82,7 @@ interface Stepped {
 
 export const INITIAL_ENTRY: Entry = {
   link: "connecting",
+  asOwner: false,
   hidden: false,
   character: "loading",
   roomFailed: false,
@@ -92,6 +94,7 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
   const next = {
     ...entry,
     link: linkAfter(entry.link, event),
+    asOwner: event.kind === "welcome" ? event.asOwner : entry.asOwner,
     hidden: hiddenAfter(entry.hidden, event),
     character: characterAfter(entry.character, event),
     roomFailed: entry.roomFailed || event.kind === "roomFailed",
@@ -133,7 +136,7 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "loading";
   }
 
-  return seatsTaken >= VISITOR_SEATS ? "full" : "open";
+  return seatsTaken >= VISITOR_SEATS && !entry.asOwner ? "full" : "open";
 }
 
 export function headcountOf(
@@ -182,6 +185,7 @@ export function namingHint(door: Door, typed: string): Hint {
 const NOTICE_TEXT: Record<ExitReason, string> = {
   disconnected: "연결이 끊겨 방에서 나왔습니다",
   away: "자리를 10분 넘게 비워 방에서 나왔습니다",
+  elsewhere: "다른 곳에서 입장해서 방에서 나왔습니다",
 };
 
 export function leftNotice(entry: Entry): string | null {
@@ -225,11 +229,13 @@ function hiddenAfter(hidden: boolean, event: EntryEvent): boolean {
 }
 
 function fromWatching(entry: Entry, event: EntryEvent): Stepped {
-  if (event.kind === "open") {
-    return stay({ ...entry, stage: { kind: "naming" } });
+  if (event.kind !== "open") {
+    return stay(entry);
   }
 
-  return stay(entry);
+  return entry.asOwner
+    ? enterAsOwner(entry, event.start)
+    : stay({ ...entry, stage: { kind: "naming" } });
 }
 
 function fromNaming(entry: Entry, event: EntryEvent): Stepped {
@@ -237,28 +243,54 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
     return stay({ ...entry, stage: { kind: "watching", notice: null } });
   }
 
+  if (event.kind === "open" && entry.asOwner) {
+    return enterAsOwner(entry, event.start);
+  }
+
   if (
     event.kind !== "submit" ||
-    entry.link !== "linked" ||
-    entry.character !== "loaded" ||
-    entry.roomFailed ||
+    !readyToEnter(entry) ||
     nameProblem(event.typed) !== null
   ) {
     return stay(entry);
   }
 
-  const { typed, start } = event;
+  const { at, facing } = event.start;
 
+  return startEntering(entry, event.start, {
+    kind: "enter",
+    name: parseName(event.typed),
+    at,
+    facing,
+  });
+}
+
+function enterAsOwner(entry: Entry, start: Stance): Stepped {
+  if (!readyToEnter(entry)) {
+    return stay(entry);
+  }
+
+  return startEntering(entry, start, {
+    kind: "enterAsOwner",
+    at: start.at,
+    facing: start.facing,
+  });
+}
+
+function readyToEnter(entry: Entry): boolean {
+  return (
+    entry.link === "linked" && entry.character === "loaded" && !entry.roomFailed
+  );
+}
+
+function startEntering(
+  entry: Entry,
+  start: Stance,
+  message: ClientMessage,
+): Stepped {
   return {
     entry: { ...entry, stage: { kind: "entering", start } },
-    send: [
-      {
-        kind: "enter",
-        name: parseName(typed),
-        at: start.at,
-        facing: start.facing,
-      },
-    ],
+    send: [message],
   };
 }
 
@@ -268,7 +300,12 @@ function fromEntering(
   event: EntryEvent,
 ): Stepped {
   if (event.kind === "entryRefused" || event.kind === "disconnected") {
-    return stay({ ...entry, stage: { kind: "naming" } });
+    return stay({
+      ...entry,
+      stage: entry.asOwner
+        ? { kind: "watching", notice: null }
+        : { kind: "naming" },
+    });
   }
 
   if (event.kind !== "entered") {
@@ -299,6 +336,10 @@ function fromSeated(entry: Entry, seated: Seated, event: EntryEvent): Stepped {
 
   if (event.kind === "visitorLeft" && event.id === seated.id) {
     return stay(sentOut(entry, "away"));
+  }
+
+  if (event.kind === "enteredElsewhere") {
+    return stay(sentOut(entry, "elsewhere"));
   }
 
   if (event.kind === "tabHidden") {

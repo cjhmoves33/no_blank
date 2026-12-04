@@ -36,8 +36,13 @@ function play(events: readonly EntryEvent[], from = READY): Played {
 }
 
 const START: Stance = { at: { x: 1.5, z: 2.5 }, facing: 0.8 };
-const WELCOME: EntryEvent = { kind: "welcome", visitors: [] };
-const OPEN: EntryEvent = { kind: "open" };
+const WELCOME: EntryEvent = { kind: "welcome", visitors: [], asOwner: false };
+const OWNER_WELCOME: EntryEvent = {
+  kind: "welcome",
+  visitors: [],
+  asOwner: true,
+};
+const OPEN: EntryEvent = { kind: "open", start: START };
 const CLOSE: EntryEvent = { kind: "close" };
 const DISCONNECTED: EntryEvent = { kind: "disconnected" };
 const ENTERED: EntryEvent = { kind: "entered", id: 7 };
@@ -343,6 +348,77 @@ describe("나가기", () => {
     );
 
     expect(leftNotice(entry)).toBeNull();
+  });
+});
+
+describe("주인", () => {
+  it("입장하기를 누르면 이름 창 없이 주인으로 입장하겠다고 보내고 들어가는 중이 된다", () => {
+    const { entry, sent } = play([OWNER_WELCOME, OPEN]);
+
+    expect(entry.stage).toEqual({ kind: "entering", start: START });
+    expect(sent).toEqual([
+      { kind: "enterAsOwner", at: START.at, facing: START.facing },
+    ]);
+  });
+
+  it("방문자 자리가 모두 차 있어도 주인에게는 입장하기가 잠기지 않는다", () => {
+    const owner = play([OWNER_WELCOME]).entry;
+    const visitor = play([WELCOME]).entry;
+
+    expect(doorOf(owner, VISITOR_SEATS)).toBe("open");
+    expect(doorOf(visitor, VISITOR_SEATS)).toBe("full");
+  });
+
+  it("방문자의 연결은 입장하기를 누르면 주인으로 입장하지 않고 이름 창을 연다", () => {
+    const { entry, sent } = play([WELCOME, OPEN]);
+
+    expect(entry.stage).toEqual({ kind: "naming" });
+    expect(sent).toEqual([]);
+  });
+
+  it("이름 창을 연 채로 다시 연결해 주인이라는 welcome 을 받으면, 입장하기를 눌러 주인으로 입장한다", () => {
+    const { entry, sent } = play([
+      WELCOME,
+      OPEN,
+      DISCONNECTED,
+      OWNER_WELCOME,
+      OPEN,
+    ]);
+
+    expect(entry.stage).toEqual({ kind: "entering", start: START });
+    expect(sent).toEqual([
+      { kind: "enterAsOwner", at: START.at, facing: START.facing },
+    ]);
+  });
+
+  it("들어가는 중에 연결이 끊기면 이름 창 대신 관중으로 돌아간다", () => {
+    const { entry } = play([OWNER_WELCOME, OPEN, DISCONNECTED]);
+
+    expect(entry.stage).toEqual({ kind: "watching", notice: null });
+  });
+
+  it("다른 곳에서 입장하면 나가기 연출 뒤에 다른 곳에서 입장해서 나왔다고 알린다", () => {
+    const inside = play([OWNER_WELCOME, OPEN, ENTERED, SHOW_ENDED]).entry;
+    const leaving = play([{ kind: "enteredElsewhere" }], inside);
+    const out = play(
+      [{ kind: "visitorLeft", id: 7 }, SHOW_ENDED],
+      leaving.entry,
+    );
+
+    expect(leaving.entry.stage.kind).toBe("leaving");
+    expect(leaving.sent).toEqual([]);
+    expect(leftNotice(out.entry)).toBe(
+      "다른 곳에서 입장해서 방에서 나왔습니다",
+    );
+  });
+
+  it("다시 연결해 주인이 아니라는 welcome 을 받으면, 입장하기를 눌러 이름 창을 열고 적은 이름으로 입장한다", () => {
+    const opened = play([OWNER_WELCOME, DISCONNECTED, WELCOME, OPEN]);
+    const submitted = play([submit("모모")], opened.entry);
+
+    expect(opened.entry.stage).toEqual({ kind: "naming" });
+    expect(opened.sent).toEqual([]);
+    expect(submitted.sent).toEqual([ENTER]);
   });
 });
 

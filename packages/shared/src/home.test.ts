@@ -82,6 +82,11 @@ describe("parseClientMessage", () => {
       },
       { kind: "enter", name: "민수", at: AT, facing: FACING },
     ],
+    [
+      "이름을 실어도 버리는 enterAsOwner",
+      { kind: "enterAsOwner", name: "민수", at: AT, facing: FACING },
+      { kind: "enterAsOwner", at: AT, facing: FACING },
+    ],
     ["leave", { kind: "leave", extra: 1 }, { kind: "leave" }],
     [
       "moved",
@@ -112,6 +117,7 @@ describe("parseClientMessage", () => {
     ],
     ["위치가 없는 enter", { kind: "enter", name: "민수", facing: FACING }],
     ["방향이 없는 enter", { kind: "enter", name: "민수", at: AT }],
+    ["위치가 없는 enterAsOwner", { kind: "enterAsOwner", facing: FACING }],
     ["위치가 없는 moved", { kind: "moved", facing: FACING }],
     ["위치가 null", { kind: "moved", at: null, facing: FACING }],
     ["z 가 없는 위치", { kind: "moved", at: { x: 1 }, facing: FACING }],
@@ -131,13 +137,21 @@ describe("parseClientMessage", () => {
 });
 
 describe("parseServerMessage", () => {
-  const MINSU = { id: 1, name: "민수", at: AT, facing: FACING, away: false };
+  const MINSU = {
+    id: 1,
+    name: "민수",
+    at: AT,
+    facing: FACING,
+    away: false,
+    owner: false,
+  };
   const JIWOO = {
     id: 3,
     name: "지우",
     at: { x: 0.5, z: 1 },
     facing: 0,
     away: true,
+    owner: true,
   };
 
   it.each([
@@ -149,14 +163,15 @@ describe("parseServerMessage", () => {
           { ...MINSU, at: { ...AT, y: 1 }, extra: 1 },
           { ...JIWOO, name: " 지우 " },
         ],
+        asOwner: false,
         extra: 1,
       },
-      { kind: "welcome", visitors: [MINSU, JIWOO] },
+      { kind: "welcome", visitors: [MINSU, JIWOO], asOwner: false },
     ],
     [
-      "아무도 없는 welcome",
-      { kind: "welcome", visitors: [] },
-      { kind: "welcome", visitors: [] },
+      "주인의 연결이 받는 welcome",
+      { kind: "welcome", visitors: [], asOwner: true },
+      { kind: "welcome", visitors: [], asOwner: true },
     ],
     [
       "entered",
@@ -169,6 +184,11 @@ describe("parseServerMessage", () => {
       { kind: "entryRefused" },
     ],
     [
+      "enteredElsewhere",
+      { kind: "enteredElsewhere", extra: 1 },
+      { kind: "enteredElsewhere" },
+    ],
+    [
       "visitorArrived",
       {
         kind: "visitorArrived",
@@ -176,9 +196,17 @@ describe("parseServerMessage", () => {
         name: "민수",
         at: AT,
         facing: FACING,
+        owner: true,
         away: true,
       },
-      { kind: "visitorArrived", id: 1, name: "민수", at: AT, facing: FACING },
+      {
+        kind: "visitorArrived",
+        id: 1,
+        name: "민수",
+        at: AT,
+        facing: FACING,
+        owner: true,
+      },
     ],
     [
       "visitorLeft",
@@ -211,24 +239,46 @@ describe("parseServerMessage", () => {
     ["알 수 없는 kind", { kind: "trophyAwarded", id: 1 }],
     ["웹만 보내는 kind", { kind: "leave" }],
     ["지운 kind", { kind: "ball", ball: {} }],
-    ["방문자 목록이 없는 welcome", { kind: "welcome" }],
-    ["방문자 목록이 배열이 아닌 welcome", { kind: "welcome", visitors: {} }],
+    ["방문자 목록이 없는 welcome", { kind: "welcome", asOwner: false }],
+    [
+      "방문자 목록이 배열이 아닌 welcome",
+      { kind: "welcome", visitors: {}, asOwner: false },
+    ],
+    ["주인인지가 없는 welcome", { kind: "welcome", visitors: [] }],
+    [
+      "주인인지가 boolean 이 아닌 welcome",
+      { kind: "welcome", visitors: [], asOwner: "운영자" },
+    ],
     [
       "자리 비움이 빠진 방문자",
       {
         kind: "welcome",
-        visitors: [{ id: 1, name: "민수", at: AT, facing: 0 }],
+        visitors: [{ id: 1, name: "민수", at: AT, facing: 0, owner: false }],
+        asOwner: false,
       },
     ],
     [
       "자리 비움이 boolean 이 아닌 방문자",
-      { kind: "welcome", visitors: [{ ...MINSU, away: "no" }] },
+      {
+        kind: "welcome",
+        visitors: [{ ...MINSU, away: "no" }],
+        asOwner: false,
+      },
+    ],
+    [
+      "주인인지가 빠진 방문자",
+      {
+        kind: "welcome",
+        visitors: [{ id: 1, name: "민수", at: AT, facing: 0, away: false }],
+        asOwner: false,
+      },
     ],
     [
       "이름이 열세 글자인 방문자",
       {
         kind: "welcome",
         visitors: [{ ...MINSU, name: "가나다라마바사아자차카타파" }],
+        asOwner: false,
       },
     ],
     ["id 가 없는 entered", { kind: "entered" }],
@@ -243,11 +293,16 @@ describe("parseServerMessage", () => {
         name: "민수",
         at: AT,
         facing: Number.NaN,
+        owner: false,
       },
     ],
     [
       "이름이 없는 visitorArrived",
-      { kind: "visitorArrived", id: 1, at: AT, facing: 0 },
+      { kind: "visitorArrived", id: 1, at: AT, facing: 0, owner: false },
+    ],
+    [
+      "주인인지가 없는 visitorArrived",
+      { kind: "visitorArrived", id: 1, name: "민수", at: AT, facing: 0 },
     ],
     ["id 가 없는 wentAway", { kind: "wentAway" }],
     ["id 가 없는 cameBack", { kind: "cameBack" }],

@@ -26,6 +26,7 @@ const CHANGES_VISITORS: Record<HomeEvent["kind"], boolean> = {
   disconnected: true,
   entered: false,
   entryRefused: false,
+  enteredElsewhere: false,
   stoppedRetrying: false,
   resumedRetrying: false,
 };
@@ -42,9 +43,9 @@ export function updateVisitors(
     case "welcome":
       return event.visitors;
     case "visitorArrived": {
-      const { id, name, at, facing } = event;
+      const { id, name, at, facing, owner } = event;
 
-      return [...visitors, { id, name, at, facing, away: false }];
+      return [...visitors, { id, name, at, facing, away: false, owner }];
     }
 
     case "visitorLeft":
@@ -69,4 +70,8 @@ export function updateVisitors(
     case "disconnected":
       return [];
   }
+}
+
+export function visitorSeatsTaken(visitors: readonly Visitor[]): number {
+  return visitors.filter(({ owner }) => !owner).length;
 }

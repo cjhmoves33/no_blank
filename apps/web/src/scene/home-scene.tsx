@@ -42,7 +42,11 @@ import { lastName, rememberName } from "@/lib/last-name";
 import { type MovedPace, paceMoved, startMovedPace } from "@/lib/moved-pace";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import { changesVisitors, updateVisitors } from "@/lib/visitors";
+import {
+  changesVisitors,
+  updateVisitors,
+  visitorSeatsTaken,
+} from "@/lib/visitors";
 
 import { AccountCorner } from "./account-corner";
 import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
@@ -78,8 +82,9 @@ export function HomeScene() {
     showing && dims && beforeShow !== null
       ? { ...entry, stage: beforeShow }
       : entry;
-  const door = doorOf(controlsEntry, visitors.length);
-  const headcount = headcountOf(controlsEntry, visitors.length);
+  const seatsTaken = visitorSeatsTaken(visitors);
+  const door = doorOf(controlsEntry, seatsTaken);
+  const headcount = headcountOf(controlsEntry, seatsTaken);
 
   function noticeCharacterLoadFailed(): void {
     setCharactersFailed(true);
@@ -211,14 +216,21 @@ function StageControls({
               setTyped(lastName());
             }
 
-            dispatch({ kind: "open" });
+            dispatch({
+              kind: "open",
+              start: startStance(
+                ROOM,
+                visitors.map(({ at }) => at),
+              ),
+            });
           }}
         />
       ) : null}
       {/* 이름 창이 문제 안내를 가리지 않게, 화면 위 가운데에서 안내 아래로 쌓습니다. */}
       <div className="fixed top-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5">
         {notices}
-        {stage.kind === "naming" || stage.kind === "entering" ? (
+        {!entry.asOwner &&
+        (stage.kind === "naming" || stage.kind === "entering") ? (
           <NameWindow
             door={door}
             typed={typed}

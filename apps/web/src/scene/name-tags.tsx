@@ -36,7 +36,7 @@ export function NameTags({ ref, visitors }: NameTagsProps) {
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden">
-      {visitors.map(({ id, name, away }) => (
+      {visitors.map(({ id, name, away, owner }) => (
         <div
           key={id}
           ref={(tag) => {
@@ -55,6 +55,11 @@ export function NameTags({ ref, visitors }: NameTagsProps) {
           >
             <div className="rounded-full bg-white/90 px-2.5 py-0.5 text-sm font-semibold text-[#3a3046] shadow-[0_2px_8px_rgba(80,60,100,0.18)]">
               {name}
+              {owner ? (
+                <span className="ml-1.5 rounded-full bg-[#b38cf0] px-1.5 py-px text-[11px] font-bold text-white">
+                  주인
+                </span>
+              ) : null}
               {away ? " 💤" : null}
             </div>
             <div className="h-0 w-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-white/90" />

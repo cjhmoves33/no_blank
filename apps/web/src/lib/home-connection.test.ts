@@ -198,11 +198,14 @@ describe("connectToHome", () => {
 
     connectToHome((event) => received.push(event));
     accept(latestSocket());
-    send(latestSocket(), JSON.stringify({ kind: "welcome", visitors: [] }));
+    send(
+      latestSocket(),
+      JSON.stringify({ kind: "welcome", visitors: [], asOwner: false }),
+    );
     hangUp(latestSocket());
 
     expect(received).toEqual([
-      { kind: "welcome", visitors: [] },
+      { kind: "welcome", visitors: [], asOwner: false },
       { kind: "disconnected" },
     ]);
   });

@@ -27,7 +27,7 @@ export function AccountCorner() {
 
     try {
       await logOut();
-      setAccount(null);
+      reconnectHomeLoggedOut();
     } finally {
       setLoggingOut(false);
     }
@@ -52,4 +52,8 @@ export function AccountCorner() {
       </button>
     </p>
   );
+}
+
+function reconnectHomeLoggedOut(): void {
+  window.location.reload();
 }
