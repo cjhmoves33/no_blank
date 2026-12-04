@@ -12,9 +12,12 @@ import { aimCamera } from "./aim-camera";
 import { type CharacterHandle, SelfCharacter } from "./character";
 import type { CameraView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
+import { useKeptZoom } from "./kept-zoom";
 import { LONGEST_FRAME } from "./measurements";
 import { characterOpacity, thirdPersonView, trail } from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
+import { useWheelZoom } from "./wheel-zoom";
+import { follow, zoomDistance } from "./zoom";
 
 export interface SelfFrame {
   readonly stance: Stance;
@@ -28,7 +31,8 @@ export interface ThirdPersonWalkProps {
 }
 
 /**
- * 자기 캐릭터로 방 안을 걷는 3인칭 시점입니다. WASD 로 걷고, 오른쪽 버튼으로 끌거나 마우스 잠금으로 시점을 돌립니다.
+ * 자기 캐릭터로 방 안을 걷는 3인칭 시점입니다. WASD 로 걷고, 오른쪽 버튼으로 끌거나 마우스 잠금으로 시점을 돌리며,
+ * 휠로 캐릭터와의 거리를 조금 줄이거나 늘립니다.
  * 캐릭터는 start 에서 나타나고, 카메라는 그 등 뒤에서 시작합니다.
  */
 export function ThirdPersonWalk({
@@ -43,6 +47,15 @@ export function ThirdPersonWalk({
   const character = useRef<CharacterHandle>(null);
   const stance = useRef<Stance | null>(null);
   const focus = useRef<FloorPoint | null>(null);
+  const { thirdPersonDistanceRef } = useKeptZoom();
+  const shownDistance = useRef<number | null>(null);
+
+  useWheelZoom(surface, (notches) => {
+    thirdPersonDistanceRef.current = zoomDistance(
+      thirdPersonDistanceRef.current,
+      notches,
+    );
+  });
 
   // 이 시점을 떠난 뒤의 시점이 3인칭 카메라의 화각과 자리에서 시작하지 않도록, 들어오기 전의 카메라로 되돌립니다.
   // 같은 커밋에서 DioramaCamera 가 카메라를 겨누기 전에 되돌려야 하므로 useLayoutEffect 를 씁니다.
@@ -74,8 +87,17 @@ export function ThirdPersonWalk({
 
     stance.current = walked.stance;
     focus.current = trail(focus.current ?? from.at, walked.stance.at, seconds);
+    shownDistance.current = follow(
+      shownDistance.current ?? thirdPersonDistanceRef.current,
+      thirdPersonDistanceRef.current,
+      seconds,
+    );
 
-    const view = thirdPersonView(focus.current, angle.current);
+    const view = thirdPersonView(
+      focus.current,
+      angle.current,
+      shownDistance.current,
+    );
 
     character.current?.pose(walked.stance, walked.walking);
     character.current?.setOpacity(characterOpacity(view, walked.stance.at));

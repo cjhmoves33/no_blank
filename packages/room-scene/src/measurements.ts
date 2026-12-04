@@ -46,6 +46,21 @@ export const THIRD_PERSON = {
   hideWithin: 0.5,
 } as const;
 
+/**
+ * 브라우저는 마우스 휠 한 칸을 notchPixels px 나 notchLines 줄로 보냅니다.
+ * 트랙패드 핀치는 Ctrl+휠로 오는데 한 번에 오는 양이 작아서 pinchBoost 배로 셉니다.
+ */
+export const ZOOM = {
+  dioramaLowest: 0.95,
+  dioramaHighest: 1.15,
+  thirdPersonRange: 0.2,
+  perNotch: 0.08,
+  notchPixels: 100,
+  notchLines: 3,
+  pinchBoost: 4,
+  followTime: 0.25,
+} as const;
+
 /** time 은 이슈 #64 의 "약 0.1초에 걸쳐 보간"을, 초당 20번 받으며 걷는 캐릭터가 약 0.1초 늦게 따라오는 것으로 읽은 값입니다. */
 export const GLIDE = { time: 0.1, settle: 0.01 } as const;
 

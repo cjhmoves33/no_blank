@@ -1,9 +1,15 @@
 import { buildRoom, type FurnitureShape } from "@no-blank/room-rules";
+import type { PerspectiveCamera, Vector3Tuple } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decorate, type DecoratingAction, startDecorating } from "./decorating";
 import { DecoratingRoom } from "./decorating-room";
-import { type Renderer, renderInteractive } from "./test-scene";
+import {
+  pointerMove,
+  type Renderer,
+  renderInteractive,
+  renderOnSurface,
+} from "./test-scene";
 
 const BED: FurnitureShape = {
   kind: "bed",
@@ -93,5 +99,41 @@ describe("DecoratingRoom", () => {
     await click(renderer, "bed");
 
     expect(dispatched).toEqual([{ type: "drop" }]);
+  });
+});
+
+const FRAME = 1 / 60;
+
+function look(
+  camera: PerspectiveCamera,
+  from: Vector3Tuple,
+  at: { readonly x: number; readonly z: number },
+): void {
+  camera.up.set(0, 0, -1);
+  camera.position.set(...from);
+  camera.lookAt(at.x, 0, at.z);
+}
+
+describe("DecoratingRoom: 가리키는 곳", () => {
+  it("커서가 멈춰 있어도 카메라가 움직이면, 그 프레임에 커서 아래의 칸을 다시 알린다", async () => {
+    const dispatched: DecoratingAction[] = [];
+    const { renderer, surface, camera } = await renderOnSurface(
+      <DecoratingRoom
+        decorating={startDecorating(ROOM)}
+        dispatch={(action) => dispatched.push(action)}
+      />,
+    );
+
+    look(camera, [0.25, 6, 2.25], { x: 0.25, z: 2.25 });
+    camera.updateMatrixWorld();
+    surface.dispatchEvent(pointerMove());
+    await renderer.advanceFrames(1, FRAME);
+    look(camera, [1.75, 6, 3.75], { x: 1.75, z: 1.75 });
+    await renderer.advanceFrames(1, FRAME);
+
+    expect(dispatched.at(-1)).toEqual({
+      type: "point",
+      pointing: { floor: { x: 3, z: 3 }, wall: null },
+    });
   });
 });

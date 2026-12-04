@@ -1,6 +1,6 @@
 import { type FloorSize, floorSize } from "@no-blank/room-rules";
-import { type ThreeEvent, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
@@ -10,7 +10,8 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
-import { type Pointing, POINTING_NOWHERE, pointingOf } from "./pointing";
+import { ndcOf, type NdcPoint } from "./ndc";
+import { POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
 import { isShortcut, isTyping } from "./walk-controls";
 
@@ -70,34 +71,17 @@ function usePointing(
   const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
+  const cursor = useRef<NdcPoint | null>(null);
+  const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
-    if (!room) {
-      return;
-    }
-
-    const raycaster = new Raycaster();
-    const screen = new Vector2();
-    const report = (pointing: Pointing) => {
-      dispatch({ type: "point", pointing });
-    };
-
     const move = (event: PointerEvent) => {
-      const rect = surface.getBoundingClientRect();
-
-      screen.set(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      raycaster.setFromCamera(screen, camera);
-
-      const [first] = raycaster.intersectObject(room, true);
-
-      report(pointingOf(raycaster.ray, { width, depth }, first?.point ?? null));
+      cursor.current = ndcOf(surface, event);
     };
 
     const leave = () => {
-      report(POINTING_NOWHERE);
+      cursor.current = null;
+      dispatch({ type: "point", pointing: POINTING_NOWHERE });
     };
 
     surface.addEventListener("pointermove", move);
@@ -107,7 +91,31 @@ function usePointing(
       surface.removeEventListener("pointermove", move);
       surface.removeEventListener("pointerleave", leave);
     };
-  }, [room, camera, surface, width, depth, dispatch]);
+  }, [surface, dispatch]);
+
+  useFrame(() => {
+    if (!room || !cursor.current) {
+      return;
+    }
+
+    // three.js 는 카메라의 월드 행렬을 그릴 때에야 갱신하므로, 이 프레임에 옮긴 카메라로 찾으려면 먼저 갱신합니다.
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(
+      new Vector2(cursor.current.x, cursor.current.y),
+      camera,
+    );
+
+    const [first] = raycaster.intersectObject(room, true);
+
+    dispatch({
+      type: "point",
+      pointing: pointingOf(
+        raycaster.ray,
+        { width, depth },
+        first?.point ?? null,
+      ),
+    });
+  });
 }
 
 function useKeyActions(dispatch: (action: DecoratingAction) => void): void {

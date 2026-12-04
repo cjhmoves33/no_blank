@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import { type CameraView, dioramaView } from "./diorama-view";
 import { flightView } from "./flight-view";
+import { THIRD_PERSON } from "./measurements";
 import { ENTRY_VIEW_ANGLE, thirdPersonView } from "./third-person-view";
 
 const DIORAMA_VIEW = dioramaView(DEFAULT_ROOM, 16 / 9);
 const ENTRY_VIEW = thirdPersonView(
   startPosition(buildRoom(DEFAULT_ROOM), []),
   ENTRY_VIEW_ANGLE,
+  THIRD_PERSON.distance,
 );
 
 function reachOf({ position, target, fov }: CameraView): number {

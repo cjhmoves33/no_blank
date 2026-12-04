@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { type ReactNode, useMemo } from "react";
 import { NoToneMapping, Object3D } from "three";
 
+import { KeepZoom } from "./kept-zoom";
 import { DIORAMA } from "./measurements";
 import { LIGHT, PALETTE } from "./palette";
 
@@ -17,14 +18,17 @@ const RENDERER = { toneMapping: NoToneMapping };
 const CAMERA = { fov: DIORAMA.fov, near: 0.05, far: 500 };
 const SHADOW_MAP: [number, number] = [2048, 2048];
 
-/** 방을 그리는 캔버스입니다. 배경, 빛, 그림자를 담고, 카메라는 자식이 정합니다. */
+/**
+ * 방을 그리는 캔버스입니다. 배경, 빛, 그림자를 담고, 카메라는 자식이 정합니다.
+ * 휠로 정한 줌은 캔버스가 있는 동안 남아서, 시점이 바뀌었다가 돌아와도 그대로입니다.
+ */
 export function RoomCanvas({ room, children }: RoomCanvasProps) {
   return (
     <Canvas dpr={[1, 2]} shadows="percentage" gl={RENDERER} camera={CAMERA}>
       <color attach="background" args={[PALETTE.background]} />
       <hemisphereLight args={[LIGHT.sky, LIGHT.ground, LIGHT.skyIntensity]} />
       <Sunlight room={room} />
-      {children}
+      <KeepZoom>{children}</KeepZoom>
     </Canvas>
   );
 }
