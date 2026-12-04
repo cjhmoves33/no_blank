@@ -212,23 +212,17 @@ function StageControls({
           headcount={headcount}
           notice={leftNotice(entry)}
           onOpen={() => {
-            if (entry.asOwner) {
-              dispatch({
-                kind: "enterAsOwner",
-                start: startStance(
-                  ROOM,
-                  visitors.map(({ at }) => at),
-                ),
-              });
-
-              return;
-            }
-
             if (stage.kind === "watching") {
               setTyped(lastName());
             }
 
-            dispatch({ kind: "open" });
+            dispatch({
+              kind: "open",
+              start: startStance(
+                ROOM,
+                visitors.map(({ at }) => at),
+              ),
+            });
           }}
         />
       ) : null}

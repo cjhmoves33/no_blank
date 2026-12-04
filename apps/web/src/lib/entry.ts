@@ -44,7 +44,7 @@ export interface Entry {
 
 export type EntryEvent =
   | HomeEvent
-  | { readonly kind: "open" }
+  | { readonly kind: "open"; readonly start: Stance }
   | { readonly kind: "close" }
   | { readonly kind: "exit" }
   | { readonly kind: "characterLoaded" }
@@ -53,8 +53,7 @@ export type EntryEvent =
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
   | { readonly kind: "showEnded" }
-  | { readonly kind: "submit"; readonly typed: string; readonly start: Stance }
-  | { readonly kind: "enterAsOwner"; readonly start: Stance };
+  | { readonly kind: "submit"; readonly typed: string; readonly start: Stance };
 
 export type Door =
   | "connecting"
@@ -230,26 +229,22 @@ function hiddenAfter(hidden: boolean, event: EntryEvent): boolean {
 }
 
 function fromWatching(entry: Entry, event: EntryEvent): Stepped {
-  if (event.kind === "open") {
-    return stay({ ...entry, stage: { kind: "naming" } });
+  if (event.kind !== "open") {
+    return stay(entry);
   }
 
-  if (event.kind === "enterAsOwner" && entry.asOwner && readyToEnter(entry)) {
-    const { at, facing } = event.start;
-
-    return startEntering(entry, event.start, {
-      kind: "enterAsOwner",
-      at,
-      facing,
-    });
-  }
-
-  return stay(entry);
+  return entry.asOwner
+    ? enterAsOwner(entry, event.start)
+    : stay({ ...entry, stage: { kind: "naming" } });
 }
 
 function fromNaming(entry: Entry, event: EntryEvent): Stepped {
   if (event.kind === "close") {
     return stay({ ...entry, stage: { kind: "watching", notice: null } });
+  }
+
+  if (event.kind === "open" && entry.asOwner) {
+    return enterAsOwner(entry, event.start);
   }
 
   if (
@@ -267,6 +262,18 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
     name: parseName(event.typed),
     at,
     facing,
+  });
+}
+
+function enterAsOwner(entry: Entry, start: Stance): Stepped {
+  if (!readyToEnter(entry)) {
+    return stay(entry);
+  }
+
+  return startEntering(entry, start, {
+    kind: "enterAsOwner",
+    at: start.at,
+    facing: start.facing,
   });
 }
 
