@@ -8,7 +8,7 @@ import { apiUrl } from "./api-url";
 
 export type LoginResult = "loggedIn" | "wrong" | "blocked" | "failed";
 
-export type SessionAccount = SessionResponse["account"];
+export type LoggedInAccount = SessionResponse["account"];
 
 const LOGIN_RESULT: Partial<Record<number, LoginResult>> = {
   204: "loggedIn",
@@ -43,7 +43,7 @@ export async function logOut(): Promise<void> {
   }
 }
 
-export async function currentAccount(): Promise<SessionAccount> {
+export async function currentAccount(): Promise<LoggedInAccount> {
   const response = await fetch(apiUrl("/api/session"), {
     credentials: "include",
     cache: "no-store",

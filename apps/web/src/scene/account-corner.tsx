@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { currentAccount, logOut, type SessionAccount } from "@/lib/session";
+import { currentAccount, type LoggedInAccount, logOut } from "@/lib/session";
 
 export function AccountCorner() {
-  const [account, setAccount] = useState<SessionAccount>(null);
-  const [leaving, setLeaving] = useState(false);
+  const [account, setAccount] = useState<LoggedInAccount>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -24,14 +24,14 @@ export function AccountCorner() {
     };
   }, []);
 
-  async function leave(): Promise<void> {
-    setLeaving(true);
+  async function submitLogOut(): Promise<void> {
+    setLoggingOut(true);
 
     try {
       await logOut();
       setAccount(null);
     } finally {
-      setLeaving(false);
+      setLoggingOut(false);
     }
   }
 
@@ -44,10 +44,10 @@ export function AccountCorner() {
       운영자로 로그인함 ·
       <button
         type="button"
-        disabled={leaving}
+        disabled={loggingOut}
         className="cursor-pointer font-bold text-[#8f63d6] disabled:cursor-default disabled:text-[#b2a6c0]"
         onClick={() => {
-          void leave().catch(() => {});
+          void submitLogOut().catch(() => {});
         }}
       >
         로그아웃
