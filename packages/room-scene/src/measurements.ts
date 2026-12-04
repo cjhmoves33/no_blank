@@ -46,6 +46,25 @@ export const THIRD_PERSON = {
   hideWithin: 0.5,
 } as const;
 
+/**
+ * 휠로 하는 줌입니다.
+ * - 디오라마 시점은 배율을 dioramaLowest~dioramaHighest 배 안에서, 3인칭 시점은 캐릭터와의 거리를 THIRD_PERSON.distance 의
+ *   ±thirdPersonRange 안에서 바꿉니다.
+ * - 휠 한 칸에 perNotch 만큼 바뀝니다. 마우스 휠 한 칸은 notchPixels px 이고, 줄 단위로 오는 휠은 notchLines 줄입니다.
+ *   핀치는 브라우저가 Ctrl+휠로 보내는데 한 번에 오는 양이 작아서 pinchBoost 배로 셉니다.
+ * - followTime 은 화면이 줌을 따라가는 정도로, 남은 차이가 1/e 로 줄어드는 시간(초)입니다.
+ */
+export const ZOOM = {
+  dioramaLowest: 0.95,
+  dioramaHighest: 1.15,
+  thirdPersonRange: 0.2,
+  perNotch: 0.08,
+  notchPixels: 100,
+  notchLines: 3,
+  pinchBoost: 4,
+  followTime: 0.25,
+} as const;
+
 /** time 은 이슈 #64 의 "약 0.1초에 걸쳐 보간"을, 초당 20번 받으며 걷는 캐릭터가 약 0.1초 늦게 따라오는 것으로 읽은 값입니다. */
 export const GLIDE = { time: 0.1, settle: 0.01 } as const;
 
