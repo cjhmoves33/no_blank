@@ -23,3 +23,5 @@ export {
   parseServerMessage,
   VISITOR_SEATS,
 } from "./home.js";
+export type { LoginRequest, SessionResponse } from "./session.js";
+export { parseLoginRequestShape, parseSessionResponse } from "./session.js";

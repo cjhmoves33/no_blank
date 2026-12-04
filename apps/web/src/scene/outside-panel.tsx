@@ -1,7 +1,8 @@
 import type { Door, Headcount } from "@/lib/entry";
 import type { Profile } from "@/lib/owner-profile";
 
-import { DOOR_LABEL, LIVE_BUTTON, LOCKED_BUTTON } from "./door-label";
+import { LIVE_BUTTON, LOCKED_BUTTON } from "./control-styles";
+import { DOOR_LABEL } from "./door-label";
 import { ProfileCard } from "./profile-card";
 
 export interface OutsidePanelProps {

@@ -1,7 +1,7 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 import type { Db } from "../db/client.js";
-import { accounts } from "../db/schema.js";
+import { accounts, sessions } from "../db/schema.js";
 import { hashPassword, verifyPassword } from "./password.js";
 
 export interface NewAccount {
@@ -14,6 +14,7 @@ export interface Account {
   readonly id: number;
   readonly loginId: string;
   readonly name: string;
+  readonly passwordVersion: number;
 }
 
 export async function hasAnyAccount(db: Db): Promise<boolean> {
@@ -59,13 +60,26 @@ export async function changePassword(
   loginId: string,
   password: string,
 ): Promise<"changed" | "noAccount"> {
-  const changed = await db
-    .update(accounts)
-    .set({ passwordHash: await hashPassword(password) })
-    .where(eq(accounts.loginId, loginId))
-    .returning({ id: accounts.id });
+  const passwordHash = await hashPassword(password);
 
-  return changed.length > 0 ? "changed" : "noAccount";
+  return db.transaction(async (tx) => {
+    const [changed] = await tx
+      .update(accounts)
+      .set({
+        passwordHash,
+        passwordVersion: sql`${accounts.passwordVersion} + 1`,
+      })
+      .where(eq(accounts.loginId, loginId))
+      .returning({ id: accounts.id });
+
+    if (changed === undefined) {
+      return "noAccount";
+    }
+
+    await tx.delete(sessions).where(eq(sessions.accountId, changed.id));
+
+    return "changed";
+  });
 }
 
 export async function checkLogin(
@@ -81,7 +95,12 @@ export async function checkLogin(
   const matches = await verifyEvenWithoutAccount(password, found?.passwordHash);
 
   return found !== undefined && matches
-    ? { id: found.id, loginId: found.loginId, name: found.name }
+    ? {
+        id: found.id,
+        loginId: found.loginId,
+        name: found.name,
+        passwordVersion: found.passwordVersion,
+      }
     : null;
 }
 

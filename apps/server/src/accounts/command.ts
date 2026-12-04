@@ -177,7 +177,7 @@ async function passwordCommand(db: Db): Promise<number> {
     return 1;
   }
 
-  console.log("비밀번호를 바꿨습니다.");
+  console.log("비밀번호를 바꿨습니다. 로그인해 있던 곳은 모두 로그아웃됩니다.");
 
   return 0;
 }

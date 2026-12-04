@@ -6,35 +6,54 @@ const LOCAL_DATABASE_URL =
   "postgres://no_blank:no_blank@localhost:5432/no_blank";
 
 describe("parseEnv", () => {
-  it("HOST, PORT, DATABASE_URL 이 없으면 기본값을 사용한다", () => {
+  it("값이 없으면 기본값을 사용한다", () => {
     expect(parseEnv({})).toEqual({
       HOST: "localhost",
       PORT: 4000,
       DATABASE_URL: LOCAL_DATABASE_URL,
+      WEB_ORIGIN: "http://localhost:3000",
     });
   });
 
   it("빈 문자열은 값이 없는 것으로 본다", () => {
-    expect(parseEnv({ HOST: "", PORT: "", DATABASE_URL: "" })).toEqual({
+    expect(
+      parseEnv({ HOST: "", PORT: "", DATABASE_URL: "", WEB_ORIGIN: "" }),
+    ).toEqual({
       HOST: "localhost",
       PORT: 4000,
       DATABASE_URL: LOCAL_DATABASE_URL,
+      WEB_ORIGIN: "http://localhost:3000",
     });
   });
 
-  it("HOST, PORT, DATABASE_URL 을 읽는다", () => {
+  it("HOST, PORT, DATABASE_URL, WEB_ORIGIN 을 읽는다", () => {
     expect(
       parseEnv({
         HOST: "0.0.0.0",
         PORT: "8080",
         DATABASE_URL: "postgresql://app:secret@db:5432/app",
+        WEB_ORIGIN: "https://example.com",
       }),
     ).toEqual({
       HOST: "0.0.0.0",
       PORT: 8080,
       DATABASE_URL: "postgresql://app:secret@db:5432/app",
+      WEB_ORIGIN: "https://example.com",
     });
   });
+
+  it("WEB_ORIGIN 은 브라우저가 보내는 Origin 과 같은 모양으로 맞춘다", () => {
+    expect(
+      parseEnv({ WEB_ORIGIN: "https://Example.com:443/" }).WEB_ORIGIN,
+    ).toBe("https://example.com");
+  });
+
+  it.each(["example.com", "ftp://example.com", "web 주소"])(
+    "WEB_ORIGIN=%s 는 거부한다",
+    (WEB_ORIGIN) => {
+      expect(() => parseEnv({ WEB_ORIGIN })).toThrow(/^WEB_ORIGIN must/);
+    },
+  );
 
   it.each(["abc", "0", "70000", "3.5"])("PORT=%s 는 거부한다", (PORT) => {
     expect(() => parseEnv({ PORT })).toThrow(

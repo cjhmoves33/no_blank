@@ -44,6 +44,7 @@ import { OWNER_PROFILE } from "@/lib/owner-profile";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { changesVisitors, updateVisitors } from "@/lib/visitors";
 
+import { AccountCorner } from "./account-corner";
 import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
 import { InsideControls } from "./inside-controls";
 import { NameTags, type NameTagsHandle } from "./name-tags";
@@ -159,6 +160,7 @@ export function HomeScene() {
         }
         dispatch={dispatch}
       />
+      <AccountCorner />
       <DimCurtain ref={curtain} />
     </div>
   );

@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef } from "react";
 
 import { type Door, namingHint } from "@/lib/entry";
 
-import { DOOR_LABEL, LIVE_BUTTON, LOCKED_BUTTON } from "./door-label";
+import { LIVE_BUTTON, LOCKED_BUTTON, TEXT_INPUT } from "./control-styles";
+import { DOOR_LABEL } from "./door-label";
 
 export interface NameWindowProps {
   readonly door: Door;
@@ -71,7 +72,7 @@ export function NameWindow({
           placeholder="이름"
           aria-label="들어갈 때 쓸 이름"
           disabled={entering}
-          className="h-11 min-w-0 flex-1 rounded-full border-2 border-[#d9c8f3] bg-white px-4 text-[15px] text-[#3a3046] outline-none"
+          className={`min-w-0 flex-1 ${TEXT_INPUT}`}
           onFocus={(event) => {
             event.currentTarget.select();
           }}
