@@ -13,7 +13,7 @@ import type { HomeEvent } from "./home-connection";
 
 type Link = "connecting" | "linked" | "stopped";
 
-type ExitReason = "disconnected" | "away";
+type ExitReason = "disconnected" | "away" | "elsewhere";
 
 type Stage =
   | { readonly kind: "watching"; readonly notice: ExitReason | null }
@@ -35,6 +35,8 @@ type CharacterModel = "loading" | "loaded" | "failed";
 
 export interface Entry {
   readonly link: Link;
+  /** 이 연결이 로그인한 주인의 것이면 그 계정의 이름입니다. 주인은 이름 창 없이 이 이름으로 입장합니다. */
+  readonly ownerName: string | null;
   readonly hidden: boolean;
   readonly character: CharacterModel;
   readonly roomFailed: boolean;
@@ -52,7 +54,8 @@ export type EntryEvent =
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
   | { readonly kind: "showEnded" }
-  | { readonly kind: "submit"; readonly typed: string; readonly start: Stance };
+  | { readonly kind: "submit"; readonly typed: string; readonly start: Stance }
+  | { readonly kind: "enterAsOwner"; readonly start: Stance };
 
 export type Door =
   | "connecting"
@@ -81,6 +84,7 @@ interface Stepped {
 
 export const INITIAL_ENTRY: Entry = {
   link: "connecting",
+  ownerName: null,
   hidden: false,
   character: "loading",
   roomFailed: false,
@@ -92,6 +96,7 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
   const next = {
     ...entry,
     link: linkAfter(entry.link, event),
+    ownerName: event.kind === "welcome" ? event.ownerName : entry.ownerName,
     hidden: hiddenAfter(entry.hidden, event),
     character: characterAfter(entry.character, event),
     roomFailed: entry.roomFailed || event.kind === "roomFailed",
@@ -133,7 +138,9 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "loading";
   }
 
-  return seatsTaken >= VISITOR_SEATS ? "full" : "open";
+  return seatsTaken >= VISITOR_SEATS && entry.ownerName === null
+    ? "full"
+    : "open";
 }
 
 export function headcountOf(
@@ -182,6 +189,7 @@ export function namingHint(door: Door, typed: string): Hint {
 const NOTICE_TEXT: Record<ExitReason, string> = {
   disconnected: "연결이 끊겨 방에서 나왔습니다",
   away: "자리를 10분 넘게 비워 방에서 나왔습니다",
+  elsewhere: "다른 곳에서 입장해서 방에서 나왔습니다",
 };
 
 export function leftNotice(entry: Entry): string | null {
@@ -229,6 +237,14 @@ function fromWatching(entry: Entry, event: EntryEvent): Stepped {
     return stay({ ...entry, stage: { kind: "naming" } });
   }
 
+  if (
+    event.kind === "enterAsOwner" &&
+    entry.ownerName !== null &&
+    readyToEnter(entry)
+  ) {
+    return startEntering(entry, entry.ownerName, event.start);
+  }
+
   return stay(entry);
 }
 
@@ -239,26 +255,25 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
 
   if (
     event.kind !== "submit" ||
-    entry.link !== "linked" ||
-    entry.character !== "loaded" ||
-    entry.roomFailed ||
+    !readyToEnter(entry) ||
     nameProblem(event.typed) !== null
   ) {
     return stay(entry);
   }
 
-  const { typed, start } = event;
+  return startEntering(entry, parseName(event.typed), event.start);
+}
 
+function readyToEnter(entry: Entry): boolean {
+  return (
+    entry.link === "linked" && entry.character === "loaded" && !entry.roomFailed
+  );
+}
+
+function startEntering(entry: Entry, name: string, start: Stance): Stepped {
   return {
     entry: { ...entry, stage: { kind: "entering", start } },
-    send: [
-      {
-        kind: "enter",
-        name: parseName(typed),
-        at: start.at,
-        facing: start.facing,
-      },
-    ],
+    send: [{ kind: "enter", name, at: start.at, facing: start.facing }],
   };
 }
 
@@ -268,7 +283,13 @@ function fromEntering(
   event: EntryEvent,
 ): Stepped {
   if (event.kind === "entryRefused" || event.kind === "disconnected") {
-    return stay({ ...entry, stage: { kind: "naming" } });
+    return stay({
+      ...entry,
+      stage:
+        entry.ownerName === null
+          ? { kind: "naming" }
+          : { kind: "watching", notice: null },
+    });
   }
 
   if (event.kind !== "entered") {
@@ -299,6 +320,10 @@ function fromSeated(entry: Entry, seated: Seated, event: EntryEvent): Stepped {
 
   if (event.kind === "visitorLeft" && event.id === seated.id) {
     return stay(sentOut(entry, "away"));
+  }
+
+  if (event.kind === "enteredElsewhere") {
+    return stay(sentOut(entry, "elsewhere"));
   }
 
   if (event.kind === "tabHidden") {
