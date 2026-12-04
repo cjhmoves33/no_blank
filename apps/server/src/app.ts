@@ -19,7 +19,7 @@ export async function buildApp({ logger = false, db, webOrigin }: AppOptions) {
 
   await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
   await app.register(healthRoutes, { prefix: "/api" });
-  await app.register(homeRoutes, { prefix: "/api" });
+  await app.register(homeRoutes, { prefix: "/api", db, webOrigin });
   await app.register(sessionRoutes, { prefix: "/api", db, webOrigin });
 
   return app;

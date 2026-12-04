@@ -12,6 +12,12 @@ const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
 /** 홈에 연결한 사람 하나입니다. 다시 연결하면 새 ConnectionId 를 받습니다. */
 export type ConnectionId = string;
 
+/** 세션 쿠키로 알아본, 로그인한 주인입니다. */
+export interface Owner {
+  readonly accountId: number;
+  readonly name: string;
+}
+
 interface Seat {
   readonly connection: ConnectionId;
   readonly id: VisitorId;
@@ -19,16 +25,22 @@ interface Seat {
   readonly at: FloorPoint;
   readonly facing: Facing;
   readonly awaySince: number | null;
+  readonly owner: boolean;
 }
 
 export interface Home {
   readonly connections: readonly ConnectionId[];
+  readonly owners: ReadonlyMap<ConnectionId, Owner>;
   readonly seats: readonly Seat[];
   readonly nextId: VisitorId;
 }
 
 export type HomeEvent =
-  | { readonly kind: "connected"; readonly connection: ConnectionId }
+  | {
+      readonly kind: "connected";
+      readonly connection: ConnectionId;
+      readonly owner: Owner | null;
+    }
   | { readonly kind: "disconnected"; readonly connection: ConnectionId }
   | {
       readonly kind: "enter";
@@ -63,18 +75,15 @@ interface Stepped {
 }
 
 export function emptyHome(): Home {
-  return { connections: [], seats: [], nextId: 1 };
+  return { connections: [], owners: new Map(), seats: [], nextId: 1 };
 }
 
 export function step(home: Home, event: HomeEvent): Stepped {
   switch (event.kind) {
     case "connected":
-      return connect(home, event.connection);
+      return connect(home, event);
     case "disconnected":
-      return leave(
-        { ...home, connections: everyoneBut(home, event.connection) },
-        event.connection,
-      );
+      return leave(disconnect(home, event.connection), event.connection);
     case "enter":
       return enter(home, event);
     case "moved":
@@ -90,14 +99,32 @@ export function step(home: Home, event: HomeEvent): Stepped {
   }
 }
 
-function connect(home: Home, connection: ConnectionId): Stepped {
+function connect(
+  home: Home,
+  { connection, owner }: Extract<HomeEvent, { kind: "connected" }>,
+): Stepped {
+  const owners = new Map(home.owners);
+
+  if (owner !== null) {
+    owners.set(connection, owner);
+  }
+
   return {
-    home: { ...home, connections: [...home.connections, connection] },
+    home: { ...home, connections: [...home.connections, connection], owners },
     deliveries: send([connection], {
       kind: "welcome",
       visitors: home.seats.map(visitorOf),
+      ownerName: owner?.name ?? null,
     }),
   };
+}
+
+function disconnect(home: Home, connection: ConnectionId): Home {
+  const owners = new Map(home.owners);
+
+  owners.delete(connection);
+
+  return { ...home, connections: everyoneBut(home, connection), owners };
 }
 
 function enter(
@@ -108,10 +135,54 @@ function enter(
     return { home, deliveries: [] };
   }
 
-  if (home.seats.length >= VISITOR_SEATS) {
+  const owner = home.owners.get(connection);
+
+  if (owner !== undefined) {
+    const vacated = vacateOwnerSeat(home);
+    const seated = sit(vacated.home, {
+      connection,
+      name: owner.name,
+      at,
+      facing,
+      owner: true,
+    });
+
+    return {
+      home: seated.home,
+      deliveries: [...vacated.deliveries, ...seated.deliveries],
+    };
+  }
+
+  if (visitorsIn(home) >= VISITOR_SEATS) {
     return { home, deliveries: send([connection], { kind: "entryRefused" }) };
   }
 
+  return sit(home, { connection, name, at, facing, owner: false });
+}
+
+/** 주인 자리는 하나이므로, 다른 연결이 앉아 있으면 그 연결을 방에서 내보냅니다. */
+function vacateOwnerSeat(home: Home): Stepped {
+  const previous = home.seats.find(({ owner }) => owner);
+
+  if (previous === undefined) {
+    return { home, deliveries: [] };
+  }
+
+  const left = leave(home, previous.connection);
+
+  return {
+    home: left.home,
+    deliveries: [
+      ...send([previous.connection], { kind: "enteredElsewhere" }),
+      ...left.deliveries,
+    ],
+  };
+}
+
+function sit(
+  home: Home,
+  { connection, name, at, facing, owner }: Omit<Seat, "id" | "awaySince">,
+): Stepped {
   const id = home.nextId;
 
   return {
@@ -119,7 +190,7 @@ function enter(
       ...home,
       seats: [
         ...home.seats,
-        { connection, id, name, at, facing, awaySince: null },
+        { connection, id, name, at, facing, awaySince: null, owner },
       ],
       nextId: id + 1,
     },
@@ -131,9 +202,14 @@ function enter(
         name,
         at,
         facing,
+        owner,
       }),
     ],
   };
+}
+
+function visitorsIn(home: Home): number {
+  return home.seats.filter(({ owner }) => !owner).length;
 }
 
 function move(
@@ -229,8 +305,8 @@ function reseat(home: Home, changed: Seat): Home {
   };
 }
 
-function visitorOf({ id, name, at, facing, awaySince }: Seat): Visitor {
-  return { id, name, at, facing, away: awaySince !== null };
+function visitorOf({ id, name, at, facing, awaySince, owner }: Seat): Visitor {
+  return { id, name, at, facing, away: awaySince !== null, owner };
 }
 
 function everyoneBut(home: Home, connection: ConnectionId): ConnectionId[] {

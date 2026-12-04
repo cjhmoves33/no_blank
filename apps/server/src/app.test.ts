@@ -13,8 +13,12 @@ import {
 } from "vitest";
 import { WebSocket } from "ws";
 
+import { createSoleAccount } from "./accounts/accounts.js";
 import { buildApp } from "./app.js";
+import { accounts } from "./db/schema.js";
 import { createTestDb } from "./test/create-test-db.js";
+
+const WEB = "http://localhost:3000";
 
 describe("API", () => {
   let testDb: Awaited<ReturnType<typeof createTestDb>>;
@@ -29,10 +33,7 @@ describe("API", () => {
   });
 
   beforeEach(async () => {
-    app = await buildApp({
-      db: testDb.db,
-      webOrigin: "http://localhost:3000",
-    });
+    app = await buildApp({ db: testDb.db, webOrigin: WEB });
   });
 
   afterEach(async () => {
@@ -70,12 +71,23 @@ describe("API", () => {
       vi.useRealTimers();
     });
 
-    async function connect({ autoPong = true } = {}) {
+    function homeUrl(): URL {
       const url = new URL("/api/home", origin);
 
       url.protocol = "ws:";
 
-      const socket = new WebSocket(url, { autoPong });
+      return url;
+    }
+
+    async function connect({
+      autoPong = true,
+      cookie,
+    }: { autoPong?: boolean; cookie?: string } = {}) {
+      const socket = new WebSocket(homeUrl(), {
+        autoPong,
+        origin: WEB,
+        headers: cookie === undefined ? {} : { cookie },
+      });
       const inbox: unknown[] = [];
       const closes: number[] = [];
 
@@ -123,11 +135,80 @@ describe("API", () => {
       });
     }
 
+    it.each([
+      ["다른 사이트", "https://evil.example"],
+      ["Origin 이 없는 연결", undefined],
+    ])("%s 은 업그레이드 전에 403 으로 거절한다", async (_label, from) => {
+      const socket = new WebSocket(
+        homeUrl(),
+        from === undefined ? {} : { origin: from },
+      );
+      const status = await new Promise<number | undefined>((resolve) => {
+        socket.on("unexpected-response", (_request, response) => {
+          resolve(response.statusCode);
+        });
+      });
+
+      expect(status).toBe(403);
+    });
+
+    describe("주인", () => {
+      async function ownerCookie(): Promise<string> {
+        await testDb.db.delete(accounts);
+        await createSoleAccount(testDb.db, {
+          loginId: "operator",
+          name: "운영자",
+          password: "correct horse battery",
+        });
+
+        const response = await app.inject({
+          method: "POST",
+          url: "/api/login",
+          headers: { origin: WEB },
+          payload: { loginId: "operator", password: "correct horse battery" },
+        });
+
+        return String(response.headers["set-cookie"]).split(";")[0] ?? "";
+      }
+
+      it("로그인한 세션 쿠키로 연결하면 welcome 에서 계정의 이름을 받고, 그 이름으로 주인 자리에 입장한다", async () => {
+        const owner = await connect({ cookie: await ownerCookie() });
+        const visitor = await connect();
+
+        expect(owner.inbox).toEqual([
+          { kind: "welcome", visitors: [], ownerName: "운영자" },
+        ]);
+
+        const id = await enter(owner, "아무개");
+
+        await vi.waitFor(() => {
+          expect(visitor.inbox).toContainEqual({
+            kind: "visitorArrived",
+            id,
+            name: "운영자",
+            at: AT,
+            facing: FACING,
+            owner: true,
+          });
+        });
+      });
+
+      it("모르는 쿠키로 연결하면 방문자로 시작한다", async () => {
+        const visitor = await connect({ cookie: "session=forged" });
+
+        expect(visitor.inbox).toEqual([
+          { kind: "welcome", visitors: [], ownerName: null },
+        ]);
+      });
+    });
+
     it("연결한 사람은 관중으로 시작하고, 입장하면 다른 사람이 그 이름과 위치를 듣는다", async () => {
       const first = await connect();
       const second = await connect();
 
-      expect(first.inbox).toEqual([{ kind: "welcome", visitors: [] }]);
+      expect(first.inbox).toEqual([
+        { kind: "welcome", visitors: [], ownerName: null },
+      ]);
 
       const id = await enter(first, "민수");
 
@@ -138,6 +219,7 @@ describe("API", () => {
           name: "민수",
           at: AT,
           facing: FACING,
+          owner: false,
         });
       });
     });
@@ -199,7 +281,7 @@ describe("API", () => {
       const id = await enter(listener, "지수");
 
       expect(listener.inbox).toEqual([
-        { kind: "welcome", visitors: [] },
+        { kind: "welcome", visitors: [], ownerName: null },
         { kind: "entered", id },
       ]);
     });

@@ -19,7 +19,13 @@ const AT = { x: 2.25, z: 4.75 };
 const FACING = -2.4;
 
 function connect(connection: ConnectionId): HomeEvent {
-  return { kind: "connected", connection };
+  return { kind: "connected", connection, owner: null };
+}
+
+const OPERATOR = { accountId: 1, name: "운영자" };
+
+function connectAsOwner(connection: ConnectionId): HomeEvent {
+  return { kind: "connected", connection, owner: OPERATOR };
 }
 
 function enter(connection: ConnectionId, name: string): HomeEvent {
@@ -63,10 +69,10 @@ function play(events: readonly HomeEvent[], home: Home = emptyHome()) {
 
 describe("연결", () => {
   it("연결한 사람은 관중으로 시작해, 아무도 없는 홈의 welcome 을 받는다", () => {
-    const { deliveries } = play([{ kind: "connected", connection: first }]);
+    const { deliveries } = play([connect(first)]);
 
     expect(inbox(deliveries, first)).toEqual([
-      { kind: "welcome", visitors: [] },
+      { kind: "welcome", visitors: [], ownerName: null },
     ]);
     expect(inbox(deliveries, second)).toEqual([]);
   });
@@ -86,7 +92,14 @@ describe("입장", () => {
 
     for (const other of [second, third]) {
       expect(inbox(deliveries, other)).toEqual([
-        { kind: "visitorArrived", id, name: "민수", at: AT, facing: FACING },
+        {
+          kind: "visitorArrived",
+          id,
+          name: "민수",
+          at: AT,
+          facing: FACING,
+          owner: false,
+        },
       ]);
     }
   });
@@ -110,6 +123,7 @@ describe("입장", () => {
             at: AT,
             facing: FACING,
             away: false,
+            owner: false,
           },
           {
             id: idOf(bothIn.deliveries, second),
@@ -117,8 +131,10 @@ describe("입장", () => {
             at: AT,
             facing: FACING,
             away: false,
+            owner: false,
           },
         ],
+        ownerName: null,
       },
     ]);
   });
@@ -153,6 +169,128 @@ describe("입장", () => {
       { to: fifth, message: { kind: "entryRefused" } },
     ]);
     expect(refused.home).toEqual(full.home);
+  });
+});
+
+describe("주인 자리", () => {
+  it("주인의 연결은 welcome 에서 계정의 이름을 받고, 방문자의 연결은 null 을 받는다", () => {
+    const { deliveries } = play([connectAsOwner(first), connect(second)]);
+    const owner = play([connectAsOwner(first)]);
+
+    expect(inbox(owner.deliveries, first)).toEqual([
+      { kind: "welcome", visitors: [], ownerName: "운영자" },
+    ]);
+    expect(inbox(deliveries, second)).toEqual([
+      { kind: "welcome", visitors: [], ownerName: null },
+    ]);
+  });
+
+  it("주인은 보낸 이름 대신 계정의 이름으로 입장하고, 다른 모두는 주인이 나타났다고 듣는다", () => {
+    const { deliveries } = play([
+      connectAsOwner(first),
+      connect(second),
+      enter(first, "다른 이름"),
+    ]);
+
+    expect(inbox(deliveries, second)).toEqual([
+      {
+        kind: "visitorArrived",
+        id: idOf(deliveries, first),
+        name: "운영자",
+        at: AT,
+        facing: FACING,
+        owner: true,
+      },
+    ]);
+  });
+
+  it("방문자 자리 넷이 모두 차 있어도 주인은 입장한다", () => {
+    const { deliveries } = play([
+      connect(first),
+      connect(second),
+      connect(third),
+      connect(fourth),
+      connectAsOwner(fifth),
+      enter(first, "민수"),
+      enter(second, "지우"),
+      enter(third, "서연"),
+      enter(fourth, "하준"),
+      enter(fifth, "운영자"),
+    ]);
+
+    expect(idOf(deliveries, fifth)).toEqual(expect.any(Number));
+  });
+
+  it("주인이 안에 있어도 방문자는 네 명까지 입장하고, 다섯째는 거절을 듣는다", () => {
+    const fourIn = play([
+      connectAsOwner(first),
+      enter(first, "운영자"),
+      connect(second),
+      connect(third),
+      connect(fourth),
+      connect(fifth),
+      enter(second, "민수"),
+      enter(third, "지우"),
+      enter(fourth, "서연"),
+      enter(fifth, "하준"),
+    ]);
+    const { deliveries } = play(
+      [connect(sixth), enter(sixth, "도윤")],
+      fourIn.home,
+    );
+
+    expect(idOf(fourIn.deliveries, fifth)).toEqual(expect.any(Number));
+    expect(inbox(deliveries, sixth)).toEqual([{ kind: "entryRefused" }]);
+  });
+
+  it("같은 계정의 다른 연결이 입장하면 앞의 연결은 방에서 나와 관중이 되고, 다른 모두는 주인이 바뀌어 나타났다고 듣는다", () => {
+    const firstIn = play([
+      connectAsOwner(first),
+      connectAsOwner(second),
+      connect(third),
+      enter(first, "운영자"),
+    ]);
+    const before = idOf(firstIn.deliveries, first);
+    const { deliveries, home } = play([enter(second, "운영자")], firstIn.home);
+    const after = idOf(deliveries, second);
+
+    expect(inbox(deliveries, first)).toEqual([
+      { kind: "enteredElsewhere" },
+      { kind: "visitorLeft", id: before },
+      expect.objectContaining({ kind: "visitorArrived", id: after }),
+    ]);
+    expect(inbox(deliveries, third)).toEqual([
+      { kind: "visitorLeft", id: before },
+      expect.objectContaining({
+        kind: "visitorArrived",
+        id: after,
+        owner: true,
+      }),
+    ]);
+    expect(inbox(play([connect(fourth)], home).deliveries, fourth)).toEqual([
+      {
+        kind: "welcome",
+        visitors: [expect.objectContaining({ id: after, owner: true })],
+        ownerName: null,
+      },
+    ]);
+  });
+
+  it("방문자의 연결이 보낸 enter 는 주인 자리를 건드리지 않는다", () => {
+    const { deliveries } = play([
+      connectAsOwner(first),
+      connect(second),
+      enter(first, "운영자"),
+      enter(second, "운영자"),
+    ]);
+
+    expect(inbox(deliveries, first)).toEqual([
+      expect.objectContaining({
+        kind: "visitorArrived",
+        name: "운영자",
+        owner: false,
+      }),
+    ]);
   });
 });
 
@@ -201,8 +339,10 @@ describe("위치", () => {
             at: ELSEWHERE,
             facing: 1.2,
             away: false,
+            owner: false,
           },
         ],
+        ownerName: null,
       },
     ]);
   });
@@ -227,7 +367,7 @@ describe("나가기", () => {
 
     expect(
       inbox(play([connect(fourth)], left.home).deliveries, fourth),
-    ).toEqual([{ kind: "welcome", visitors: [] }]);
+    ).toEqual([{ kind: "welcome", visitors: [], ownerName: null }]);
   });
 
   it("나간 사람은 관중으로 남아 다른 사람의 움직임을 듣고, 다시 입장하면 새 번호를 받는다", () => {
@@ -292,7 +432,7 @@ describe("연결 끊김", () => {
     ]);
     expect(
       inbox(play([connect(fourth)], gone.home).deliveries, fourth),
-    ).toEqual([{ kind: "welcome", visitors: [] }]);
+    ).toEqual([{ kind: "welcome", visitors: [], ownerName: null }]);
   });
 
   it("관중의 연결이 끊기면 아무에게도 알리지 않고, 그 뒤의 소식도 보내지 않는다", () => {
@@ -357,6 +497,7 @@ describe("자리 비움", () => {
           expect.objectContaining({ name: "민수", away: false }),
           expect.objectContaining({ name: "지우", away: true }),
         ],
+        ownerName: null,
       },
     ]);
   });

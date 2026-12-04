@@ -5,25 +5,27 @@ import {
   parsePassword,
   type SessionResponse,
 } from "@no-blank/shared";
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 
 import { checkLogin } from "../accounts/accounts.js";
 import { createLoginThrottle } from "../accounts/login-throttle.js";
 import {
   endSession,
   findSessionAccount,
-  SESSION_DAYS,
   startSession,
 } from "../accounts/sessions.js";
 import type { Db } from "../db/client.js";
+import {
+  fromWebOnly,
+  readSessionToken,
+  sessionCookie,
+} from "./session-cookie.js";
 
 export interface SessionRoutesOptions {
   readonly db: Db;
   readonly webOrigin: string;
 }
 
-const COOKIE_NAME = "session";
-const SESSION_SECONDS = SESSION_DAYS * 24 * 60 * 60;
 const LOGIN_BODY_LIMIT_BYTES = 1024;
 
 type Attempt =
@@ -36,17 +38,8 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
   { db, webOrigin },
 ) => {
   const throttle = createLoginThrottle();
-  const cookie = sessionCookie(new URL(webOrigin).protocol === "https:");
-
-  // 브라우저가 쿠키를 저절로 실어 보내므로, 다른 사이트의 페이지가 보낸 요청을 Origin 으로 거릅니다(ADR 0006).
-  async function fromWebOnly(
-    request: FastifyRequest,
-    reply: FastifyReply,
-  ): Promise<FastifyReply | undefined> {
-    return request.headers.origin === webOrigin
-      ? undefined
-      : reply.code(403).send();
-  }
+  const cookie = sessionCookie(webOrigin);
+  const fromWeb = fromWebOnly(webOrigin);
 
   async function attempt(request: LoginRequest): Promise<Attempt> {
     const possible = possibleCredentials(request);
@@ -94,7 +87,7 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
 
   app.post(
     "/login",
-    { onRequest: fromWebOnly, bodyLimit: LOGIN_BODY_LIMIT_BYTES },
+    { onRequest: fromWeb, bodyLimit: LOGIN_BODY_LIMIT_BYTES },
     async (request, reply) => {
       let credentials: LoginRequest;
 
@@ -126,8 +119,8 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
     },
   );
 
-  app.post("/logout", { onRequest: fromWebOnly }, async (request, reply) => {
-    const token = cookie.read(request.headers.cookie);
+  app.post("/logout", { onRequest: fromWeb }, async (request, reply) => {
+    const token = readSessionToken(request.headers.cookie);
 
     if (token !== null) {
       await endSession(db, token);
@@ -137,7 +130,7 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
   });
 
   app.get("/session", async (request, reply) => {
-    const token = cookie.read(request.headers.cookie);
+    const token = readSessionToken(request.headers.cookie);
     const account = token === null ? null : await findSessionAccount(db, token);
 
     reply.header("cache-control", "no-store");
@@ -160,33 +153,4 @@ function possibleCredentials({
   } catch {
     return null;
   }
-}
-
-function sessionCookie(secure: boolean) {
-  const attributes = [
-    "Path=/api",
-    "HttpOnly",
-    "SameSite=Lax",
-    ...(secure ? ["Secure"] : []),
-  ].join("; ");
-
-  return {
-    issue(token: string): string {
-      return `${COOKIE_NAME}=${token}; ${attributes}; Max-Age=${SESSION_SECONDS}`;
-    },
-    clear(): string {
-      return `${COOKIE_NAME}=; ${attributes}; Max-Age=0`;
-    },
-    read(header: string | undefined): string | null {
-      for (const pair of header?.split(";") ?? []) {
-        const [name, value] = pair.trim().split("=", 2);
-
-        if (name === COOKIE_NAME && value !== undefined && value !== "") {
-          return value;
-        }
-      }
-
-      return null;
-    },
-  };
 }
