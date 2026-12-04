@@ -9,15 +9,13 @@ export function AccountCorner() {
   useEffect(() => {
     let current = true;
 
-    currentAccount().then(
-      (found) => {
+    void currentAccount()
+      .catch(() => null)
+      .then((found) => {
         if (current) {
           setAccount(found);
         }
-      },
-      // server 에 닿지 못하면 로그인했는지 모르므로 아무것도 보여 주지 않습니다.
-      () => {},
-    );
+      });
 
     return () => {
       current = false;

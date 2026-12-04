@@ -1,4 +1,4 @@
-/** POST /api/login 의 본문입니다. 규칙(parseLoginId, parsePassword)은 server 가 따로 확인합니다. */
+/** POST /api/login 의 본문입니다. */
 export interface LoginRequest {
   readonly loginId: string;
   readonly password: string;
@@ -9,8 +9,7 @@ export interface SessionResponse {
   readonly account: { readonly name: string } | null;
 }
 
-/** 모양만 확인합니다. 규칙에 맞지 않는 아이디나 비밀번호는 틀린 로그인과 같은 응답을 받아야 하므로 여기서 거르지 않습니다. */
-export function parseLoginRequest(input: unknown): LoginRequest {
+export function parseLoginRequestShape(input: unknown): LoginRequest {
   if (
     typeof input === "object" &&
     input !== null &&

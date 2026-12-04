@@ -1,7 +1,7 @@
 import {
   type LoginRequest,
   parseLoginId,
-  parseLoginRequest,
+  parseLoginRequestShape,
   parsePassword,
   type SessionResponse,
 } from "@no-blank/shared";
@@ -48,32 +48,26 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
       : reply.code(403).send();
   }
 
-  async function attempt({
-    loginId,
-    password,
-  }: LoginRequest): Promise<Attempt> {
-    const validId = parsedOrNull(parseLoginId, loginId);
-    const validPassword = parsedOrNull(parsePassword, password);
+  async function attempt(request: LoginRequest): Promise<Attempt> {
+    const possible = possibleCredentials(request);
 
-    // 규칙에 맞지 않는 아이디나 비밀번호는 어떤 계정의 것도 될 수 없으므로 세지 않습니다.
-    // 세면 해시를 확인하지 않는 값싼 요청만으로 실패 기록을 한없이 늘릴 수 있습니다.
-    if (validId === null || validPassword === null) {
+    if (possible === null) {
       return { kind: "wrong" };
     }
 
-    const until = throttle.admit(validId);
+    const admission = throttle.countUnlessBlocked(possible.loginId);
 
-    if (until !== null) {
-      return { kind: "blocked", until };
+    if (admission.kind === "blocked") {
+      return admission;
     }
 
-    const account = await checkLogin(db, validId, validPassword);
+    const account = await checkLogin(db, possible.loginId, possible.password);
 
     if (account === null) {
       return { kind: "wrong" };
     }
 
-    throttle.forgive(validId);
+    throttle.forgive(possible.loginId);
 
     return { kind: "loggedIn", token: await startSession(db, account) };
   }
@@ -105,7 +99,7 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
       let credentials: LoginRequest;
 
       try {
-        credentials = parseLoginRequest(request.body);
+        credentials = parseLoginRequestShape(request.body);
       } catch {
         return reply.code(400).send();
       }
@@ -154,12 +148,15 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
   });
 };
 
-function parsedOrNull(
-  parse: (input: unknown) => string,
-  input: string,
-): string | null {
+function possibleCredentials({
+  loginId,
+  password,
+}: LoginRequest): LoginRequest | null {
   try {
-    return parse(input);
+    return {
+      loginId: parseLoginId(loginId),
+      password: parsePassword(password),
+    };
   } catch {
     return null;
   }

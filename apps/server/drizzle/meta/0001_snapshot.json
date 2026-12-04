@@ -1,5 +1,5 @@
 {
-  "id": "7d7b725c-4f23-496b-b914-ee99ef6f4d53",
+  "id": "13c094ce-6af7-4cc1-bb90-c5d69e858801",
   "prevId": "062df172-a8bf-457e-8046-0fe3bed754a7",
   "version": "7",
   "dialect": "postgresql",
@@ -88,8 +88,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "password_version": {
-          "name": "password_version",
+        "verified_password_version": {
+          "name": "verified_password_version",
           "type": "integer",
           "primaryKey": false,
           "notNull": true

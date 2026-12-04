@@ -1,7 +1,7 @@
 CREATE TABLE "sessions" (
 	"token_hash" text PRIMARY KEY NOT NULL,
 	"account_id" integer NOT NULL,
-	"password_version" integer NOT NULL,
+	"verified_password_version" integer NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );

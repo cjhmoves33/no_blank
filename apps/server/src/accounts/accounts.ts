@@ -14,7 +14,6 @@ export interface Account {
   readonly id: number;
   readonly loginId: string;
   readonly name: string;
-  /** 비밀번호를 바꿀 때마다 1씩 늘어서, 바꾸기 전에 확인한 로그인으로 만든 세션을 알아볼 수 있습니다. */
   readonly passwordVersion: number;
 }
 

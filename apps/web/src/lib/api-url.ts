@@ -1,6 +1,5 @@
 const API_ORIGIN = parseApiOrigin(process.env.NEXT_PUBLIC_API_URL);
 
-/** 브라우저가 server 에 보낼 주소입니다. 빌드할 때 NEXT_PUBLIC_API_URL 이 박힙니다. */
 export function apiUrl(path: `/api/${string}`): URL {
   return new URL(path, API_ORIGIN);
 }

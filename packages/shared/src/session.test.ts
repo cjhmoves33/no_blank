@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { parseLoginRequest, parseSessionResponse } from "./session.js";
+import { parseLoginRequestShape, parseSessionResponse } from "./session.js";
 
-describe("parseLoginRequest", () => {
+describe("parseLoginRequestShape", () => {
   it("아이디와 비밀번호를 읽고, 알 수 없는 필드는 버린다", () => {
     expect(
-      parseLoginRequest({ loginId: "operator", password: "pw", remember: 1 }),
+      parseLoginRequestShape({
+        loginId: "operator",
+        password: "pw",
+        remember: 1,
+      }),
     ).toEqual({ loginId: "operator", password: "pw" });
   });
 
   it("규칙에 맞지 않는 값도 문자열이면 그대로 읽는다", () => {
-    expect(parseLoginRequest({ loginId: "Op Erator", password: "" })).toEqual({
+    expect(
+      parseLoginRequestShape({ loginId: "Op Erator", password: "" }),
+    ).toEqual({
       loginId: "Op Erator",
       password: "",
     });
@@ -22,7 +28,7 @@ describe("parseLoginRequest", () => {
     ["비밀번호가 없는 본문", { loginId: "operator" }],
     ["문자열이 아닌 아이디", { loginId: 1, password: "pw" }],
   ])("%s 는 거부한다", (_label, input) => {
-    expect(() => parseLoginRequest(input)).toThrow("Invalid session data");
+    expect(() => parseLoginRequestShape(input)).toThrow("Invalid session data");
   });
 });
 

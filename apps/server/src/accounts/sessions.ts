@@ -16,7 +16,6 @@ export interface SessionAccount {
   readonly name: string;
 }
 
-/** 브라우저에 줄 토큰을 돌려줍니다. DB 에는 토큰의 해시만 남기므로, DB 가 새어도 세션을 가로챌 수 없습니다. */
 export async function startSession(
   db: Db,
   { id, passwordVersion }: Pick<Account, "id" | "passwordVersion">,
@@ -26,7 +25,7 @@ export async function startSession(
   await db.insert(sessions).values({
     tokenHash: hashToken(token),
     accountId: id,
-    passwordVersion,
+    verifiedPasswordVersion: passwordVersion,
     expiresAt: new Date(Date.now() + SESSION_DAYS * DAY_MILLISECONDS),
   });
 
@@ -44,7 +43,7 @@ export async function findSessionAccount(
       accounts,
       and(
         eq(sessions.accountId, accounts.id),
-        eq(sessions.passwordVersion, accounts.passwordVersion),
+        eq(sessions.verifiedPasswordVersion, accounts.passwordVersion),
       ),
     )
     .where(

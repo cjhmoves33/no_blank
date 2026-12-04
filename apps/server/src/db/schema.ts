@@ -16,7 +16,7 @@ export const sessions = pgTable("sessions", {
   accountId: integer("account_id")
     .notNull()
     .references(() => accounts.id, { onDelete: "cascade" }),
-  passwordVersion: integer("password_version").notNull(),
+  verifiedPasswordVersion: integer("verified_password_version").notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
