@@ -10,20 +10,23 @@ export type Facing = number;
 /** 입장할 때마다 서버가 새로 주는 번호입니다. 나갔다가 다시 입장하면 새 번호를 받습니다. */
 export type VisitorId = number;
 
-/** 한 방에 함께 입장해 있을 수 있는 사람 수입니다. */
+/** 한 방에 함께 입장해 있을 수 있는 방문자 수입니다. 주인 자리는 이와 별도입니다. */
 export const VISITOR_SEATS = 4;
 
+/** 방 안에 입장해 있는 사람입니다. 주인도 owner 가 true 인 Visitor 로 다닙니다. */
 export interface Visitor {
   readonly id: VisitorId;
   readonly name: string;
   readonly at: FloorPoint;
   readonly facing: Facing;
   readonly away: boolean;
+  readonly owner: boolean;
 }
 
 export type ClientMessage =
   | {
       readonly kind: "enter";
+      /** 주인의 연결이면 server 는 이 이름 대신 계정의 이름을 씁니다. */
       readonly name: string;
       /** 웹이 시작 칸에서 정한, 캐릭터가 나타날 위치입니다. */
       readonly at: FloorPoint;
@@ -42,6 +45,8 @@ export type ServerMessage =
   | {
       readonly kind: "welcome";
       readonly visitors: readonly Visitor[];
+      /** 이 연결이 로그인한 주인의 것이면 그 계정의 이름입니다. */
+      readonly ownerName: string | null;
     }
   | { readonly kind: "entered"; readonly id: VisitorId }
   | { readonly kind: "entryRefused" }
@@ -51,7 +56,10 @@ export type ServerMessage =
       readonly name: string;
       readonly at: FloorPoint;
       readonly facing: Facing;
+      readonly owner: boolean;
     }
+  /** 같은 계정이 다른 연결에서 주인 자리에 입장해서, 이 연결의 주인은 방에서 나왔습니다. */
+  | { readonly kind: "enteredElsewhere" }
   | { readonly kind: "visitorLeft"; readonly id: VisitorId }
   | {
       readonly kind: "moved";
@@ -97,6 +105,7 @@ export function parseServerMessage(input: unknown): ServerMessage {
     case "cameBack":
       return { kind, id: parseIdOf(input) };
     case "entryRefused":
+    case "enteredElsewhere":
       return { kind };
     case "visitorArrived":
       return { kind, ...parseArrival(input) };
@@ -158,9 +167,14 @@ function parseWelcome(input: unknown): ServerMessage {
     typeof input === "object" &&
     input !== null &&
     "visitors" in input &&
-    Array.isArray(input.visitors)
+    Array.isArray(input.visitors) &&
+    "ownerName" in input
   ) {
-    return { kind: "welcome", visitors: input.visitors.map(parseVisitor) };
+    return {
+      kind: "welcome",
+      visitors: input.visitors.map(parseVisitor),
+      ownerName: input.ownerName === null ? null : parseName(input.ownerName),
+    };
   }
 
   throw invalid("a welcome");
@@ -176,15 +190,25 @@ function parseVisitor(input: unknown): Visitor {
     return { ...parseArrival(input), away: input.away };
   }
 
-  throw invalid("{ id, name, at, facing, away }");
+  throw invalid("{ id, name, at, facing, owner, away }");
 }
 
 function parseArrival(input: unknown): Omit<Visitor, "away"> {
-  return {
-    id: parseIdOf(input),
-    name: parseNameOf(input),
-    ...parseAtAndFacing(input),
-  };
+  if (
+    typeof input === "object" &&
+    input !== null &&
+    "owner" in input &&
+    typeof input.owner === "boolean"
+  ) {
+    return {
+      id: parseIdOf(input),
+      name: parseNameOf(input),
+      ...parseAtAndFacing(input),
+      owner: input.owner,
+    };
+  }
+
+  throw invalid("{ id, name, at, facing, owner }");
 }
 
 function parseNameOf(input: unknown): string {
