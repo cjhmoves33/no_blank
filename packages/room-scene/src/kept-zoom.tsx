@@ -1,0 +1,44 @@
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  use,
+  useState,
+} from "react";
+
+import type { CameraView } from "./diorama-view";
+import { THIRD_PERSON } from "./measurements";
+import { type DioramaZoom, NO_ZOOM } from "./zoom";
+
+/** 시점이 바뀌어 카메라를 움직이는 컴포넌트가 바뀌어도 남겨 둘 줌 값입니다. */
+export interface KeptZoom {
+  /** 휠로 정한 디오라마 시점의 줌입니다. */
+  readonly dioramaRef: RefObject<DioramaZoom>;
+  /** 디오라마 시점이 마지막으로 보여 준 화면입니다. 디오라마 시점을 아직 보여 주지 않았으면 null 입니다. */
+  readonly lastDioramaViewRef: RefObject<CameraView | null>;
+  /** 휠로 정한 3인칭 시점의 거리(미터)입니다. */
+  readonly distanceRef: RefObject<number>;
+}
+
+const KeptZoomContext = createContext<KeptZoom | null>(null);
+
+/** children 안에서 바뀌는 시점들이 같은 줌 값을 남겨 두고 씁니다. 값은 이 컴포넌트가 있는 동안 남습니다. */
+export function KeepZoom({ children }: { readonly children: ReactNode }) {
+  const [kept] = useState<KeptZoom>(() => ({
+    dioramaRef: { current: NO_ZOOM },
+    lastDioramaViewRef: { current: null },
+    distanceRef: { current: THIRD_PERSON.distance },
+  }));
+
+  return <KeptZoomContext value={kept}>{children}</KeptZoomContext>;
+}
+
+export function useKeptZoom(): KeptZoom {
+  const kept = use(KeptZoomContext);
+
+  if (!kept) {
+    throw new Error("KeepZoom 안에서만 쓸 수 있습니다.");
+  }
+
+  return kept;
+}

@@ -1,6 +1,6 @@
 import type { Room as BuiltRoom, Stance } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
@@ -8,6 +8,7 @@ import { type CharacterHandle, SelfCharacter } from "./character";
 import { type CameraView, dioramaView } from "./diorama-view";
 import { flightView } from "./flight-view";
 import { MOVES_CAMERA } from "./frame-order";
+import { useKeptZoom } from "./kept-zoom";
 import { FLIGHT, LONGEST_FRAME } from "./measurements";
 import {
   characterOpacity,
@@ -15,6 +16,7 @@ import {
   thirdPersonView,
 } from "./third-person-view";
 import type { SelfFrame } from "./third-person-walk";
+import { zoomedView } from "./zoom";
 
 export interface EntryFlightProps {
   readonly room: BuiltRoom;
@@ -23,17 +25,20 @@ export interface EntryFlightProps {
   readonly onEnd: () => void;
 }
 
-/** 입장 연출입니다. 캐릭터는 시작 칸에 서 있고, 카메라가 디오라마 시점에서 그 등 뒤의 3인칭 시점으로 날아 들어갑니다. */
+/**
+ * 입장 연출입니다. 캐릭터는 시작 칸에 서 있고, 카메라가 디오라마 시점에서 그 등 뒤의 3인칭 시점으로 날아 들어갑니다.
+ * 디오라마 시점이 마지막으로 보여 준 화면에서 출발해서, 휠로 정한 3인칭 거리에 도착합니다.
+ */
 export function EntryFlight({ room, start, onFrame, onEnd }: EntryFlightProps) {
   const aspect = useAspect();
-  const [route] = useState(() => ({
-    from: dioramaView(room.layout, aspect),
-    to: thirdPersonView(start.at, ENTRY_VIEW_ANGLE),
-  }));
+  const { lastDioramaViewRef, distanceRef } = useKeptZoom();
 
   return (
     <Flight
-      route={route}
+      routeOf={() => ({
+        from: lastDioramaViewRef.current ?? dioramaView(room.layout, aspect),
+        to: thirdPersonView(start.at, ENTRY_VIEW_ANGLE, distanceRef.current),
+      })}
       stance={start}
       onView={(view) => onFrame?.({ stance: start, view })}
       onEnd={onEnd}
@@ -47,15 +52,28 @@ export interface ExitFlightProps {
   readonly onEnd: () => void;
 }
 
-/** 나가기 연출입니다. 캐릭터는 마지막 자리에 서 있고, 카메라가 그 자리의 시점에서 디오라마 시점으로 빠져나옵니다. */
+/**
+ * 나가기 연출입니다. 캐릭터는 마지막 자리에 서 있고, 카메라가 그 자리의 시점에서 디오라마 시점으로 빠져나옵니다.
+ * 들어가기 전에 휠로 정한 디오라마 줌으로 돌아갑니다.
+ */
 export function ExitFlight({ room, from, onEnd }: ExitFlightProps) {
   const aspect = useAspect();
-  const [route] = useState(() => ({
-    from: from.view,
-    to: dioramaView(room.layout, aspect),
-  }));
+  const { dioramaRef } = useKeptZoom();
 
-  return <Flight route={route} stance={from.stance} onEnd={onEnd} />;
+  return (
+    <Flight
+      routeOf={() => ({
+        from: from.view,
+        to: zoomedView(
+          dioramaView(room.layout, aspect),
+          dioramaRef.current,
+          aspect,
+        ),
+      })}
+      stance={from.stance}
+      onEnd={onEnd}
+    />
+  );
 }
 
 export interface SelfStillProps {
@@ -63,31 +81,47 @@ export interface SelfStillProps {
 }
 
 export function SelfStill({ frame }: SelfStillProps) {
-  const [route] = useState(() => ({ from: frame.view, to: frame.view }));
-
-  return <Flight route={route} stance={frame.stance} onEnd={stayStill} />;
+  return (
+    <Flight
+      routeOf={() => ({ from: frame.view, to: frame.view })}
+      stance={frame.stance}
+      onEnd={stayStill}
+    />
+  );
 }
 
 function stayStill(): void {}
 
+interface Route {
+  readonly from: CameraView;
+  readonly to: CameraView;
+}
+
 interface FlightProps {
-  readonly route: { readonly from: CameraView; readonly to: CameraView };
+  /** 카메라가 날아갈 길입니다. 연출의 첫 프레임에 한 번만 부릅니다. */
+  readonly routeOf: () => Route;
   readonly stance: Stance;
   readonly onView?: (view: CameraView) => void;
   readonly onEnd: () => void;
 }
 
-function Flight({ route, stance, onView, onEnd }: FlightProps) {
+function Flight({ routeOf, stance, onView, onEnd }: FlightProps) {
   const camera = useThree((state) => state.camera);
+  const route = useRef<Route | null>(null);
   const character = useRef<CharacterHandle>(null);
   const elapsed = useRef(0);
   const ended = useRef(false);
 
   useFrame((_state, delta) => {
     elapsed.current += Math.min(delta, LONGEST_FRAME);
+    route.current ??= routeOf();
 
     const progress = Math.min(elapsed.current / FLIGHT.seconds, 1);
-    const view = flightView(route.from, route.to, easeInOut(progress));
+    const view = flightView(
+      route.current.from,
+      route.current.to,
+      easeInOut(progress),
+    );
 
     if (camera instanceof PerspectiveCamera) {
       aimCamera(camera, view);
