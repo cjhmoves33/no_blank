@@ -24,10 +24,7 @@ export async function renderInteractive(
 
 const SURFACE = { width: 1280, height: 800 } as const;
 
-/**
- * 휠과 포인터 이벤트를 받는 캔버스에 element 를 그립니다. 테스트 렌더러의 캔버스는 이벤트를 받지 않으므로,
- * 캔버스에 붙는 리스너를 surface 로 옮기고 캔버스의 자리를 화면 왼쪽 위 1280×800 으로 둡니다. camera 는 캔버스의 카메라입니다.
- */
+/** @react-three/test-renderer 의 캔버스는 addEventListener 가 아무것도 하지 않으므로, 리스너를 surface 로 옮깁니다. */
 export async function renderOnSurface(element: ReactElement): Promise<{
   readonly renderer: Renderer;
   readonly surface: EventTarget;
@@ -51,7 +48,6 @@ export async function renderOnSurface(element: ReactElement): Promise<{
   return { renderer: mounted, surface, camera };
 }
 
-/** 캔버스의 clientX, clientY 에서 휠을 deltaY px 굴리는 이벤트입니다. */
 export function wheelAt(
   deltaY: number,
   clientX = SURFACE.width / 2,
@@ -66,7 +62,6 @@ export function wheelAt(
   });
 }
 
-/** 포인터를 캔버스 가운데로 옮기는 이벤트입니다. */
 export function pointerMove(): Event {
   return Object.assign(new Event("pointermove"), {
     clientX: SURFACE.width / 2,

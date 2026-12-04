@@ -2,15 +2,17 @@ import { MathUtils, Vector3 } from "three";
 
 import type { CameraView } from "./diorama-view";
 import { THIRD_PERSON, ZOOM } from "./measurements";
-import type { ScreenPoint } from "./screen-point";
+import type { NdcPoint } from "./ndc";
 
-/** 디오라마 시점의 줌입니다. scale 은 배율이고, center 는 1배일 때의 화면에서 지금 화면의 가운데가 있는 자리입니다. */
 export interface DioramaZoom {
   readonly scale: number;
-  readonly center: ScreenPoint;
+  readonly centerOnUnzoomed: NdcPoint;
 }
 
-export const NO_ZOOM: DioramaZoom = { scale: 1, center: { x: 0, y: 0 } };
+export const NO_ZOOM: DioramaZoom = {
+  scale: 1,
+  centerOnUnzoomed: { x: 0, y: 0 },
+};
 
 export type WheelInput = Pick<WheelEvent, "deltaY" | "deltaMode" | "ctrlKey">;
 
@@ -18,7 +20,6 @@ export type WheelInput = Pick<WheelEvent, "deltaY" | "deltaMode" | "ctrlKey">;
 const DELTA_LINE = 1;
 const DELTA_PAGE = 2;
 
-/** 휠을 굴린 양을 마우스 휠의 칸 수로 바꿉니다. 아래로 굴리면 양수입니다. */
 export function wheelNotches({
   deltaY,
   deltaMode,
@@ -32,14 +33,14 @@ export function wheelNotches({
     notches = deltaY;
   }
 
+  // 브라우저가 보내는 Ctrl+휠은 핀치와 Ctrl 을 누른 마우스 휠을 구별할 수 없으므로, 한 번에 한 칸까지만 셉니다.
   return ctrlKey ? MathUtils.clamp(notches * ZOOM.pinchBoost, -1, 1) : notches;
 }
 
-/** 커서가 cursor 에 있을 때 휠을 notches 칸 굴린 뒤의 줌입니다. */
 export function zoomDiorama(
   zoom: DioramaZoom,
   notches: number,
-  cursor: ScreenPoint,
+  cursor: NdcPoint,
 ): DioramaZoom {
   const scale = MathUtils.clamp(
     zoom.scale * (1 + ZOOM.perNotch) ** -notches,
@@ -47,29 +48,28 @@ export function zoomDiorama(
     ZOOM.dioramaHighest,
   );
 
-  // 1배 화면에서 지금 화면의 반폭은 1/scale 이므로, 커서 아래의 곳은 1배 화면에서 center + cursor/scale 에 있습니다.
-  // 확대한 뒤에도 그 자리가 같도록 center 를 옮기되, 지금 화면이 1배 화면 밖으로 나가지 않게 막습니다.
-  const shift = 1 / zoom.scale - 1 / scale;
   const leeway = Math.max(0, 1 - 1 / scale);
+  const stayUnderCursor = (center: number, at: number) =>
+    MathUtils.clamp(
+      center + at * (1 / zoom.scale - 1 / scale),
+      -leeway,
+      leeway,
+    );
 
   return {
     scale,
-    center: {
-      x: MathUtils.clamp(zoom.center.x + cursor.x * shift, -leeway, leeway),
-      y: MathUtils.clamp(zoom.center.y + cursor.y * shift, -leeway, leeway),
+    centerOnUnzoomed: {
+      x: stayUnderCursor(zoom.centerOnUnzoomed.x, cursor.x),
+      y: stayUnderCursor(zoom.centerOnUnzoomed.y, cursor.y),
     },
   };
 }
 
 const UP = new Vector3(0, 1, 0);
 
-/**
- * base 를 zoom 만큼 확대한 화면입니다. 카메라는 방향을 그대로 두고 화면과 나란히 옮기며, 화각만 좁힙니다.
- * aspect 는 화면의 가로 ÷ 세로입니다.
- */
 export function zoomedView(
   base: CameraView,
-  { scale, center }: DioramaZoom,
+  { scale, centerOnUnzoomed }: DioramaZoom,
   aspect: number,
 ): CameraView {
   const position = new Vector3(...base.position);
@@ -80,8 +80,8 @@ export function zoomedView(
   const right = forward.clone().cross(UP).normalize();
   const up = right.clone().cross(forward).normalize();
   const shift = right
-    .multiplyScalar(center.x * halfHeight * aspect)
-    .addScaledVector(up, center.y * halfHeight);
+    .multiplyScalar(centerOnUnzoomed.x * halfHeight * aspect)
+    .addScaledVector(up, centerOnUnzoomed.y * halfHeight);
 
   return {
     position: position.add(shift).toArray(),
@@ -90,7 +90,6 @@ export function zoomedView(
   };
 }
 
-/** 3인칭 시점에서 캐릭터와의 거리가 distance 일 때 휠을 notches 칸 굴린 뒤의 거리입니다. 아래로 굴리면 멀어집니다. */
 export function zoomDistance(distance: number, notches: number): number {
   return MathUtils.clamp(
     distance * (1 + ZOOM.perNotch) ** notches,
@@ -99,7 +98,6 @@ export function zoomDistance(distance: number, notches: number): number {
   );
 }
 
-/** 화면에 보이는 값 shown 이 휠로 정한 값 target 을 seconds 초 동안 따라간 뒤의 값입니다. */
 export function follow(shown: number, target: number, seconds: number): number {
   return target + (shown - target) * Math.exp(-seconds / ZOOM.followTime);
 }
@@ -111,9 +109,9 @@ export function followZoom(
 ): DioramaZoom {
   return {
     scale: follow(shown.scale, target.scale, seconds),
-    center: {
-      x: follow(shown.center.x, target.center.x, seconds),
-      y: follow(shown.center.y, target.center.y, seconds),
+    centerOnUnzoomed: {
+      x: follow(shown.centerOnUnzoomed.x, target.centerOnUnzoomed.x, seconds),
+      y: follow(shown.centerOnUnzoomed.y, target.centerOnUnzoomed.y, seconds),
     },
   };
 }

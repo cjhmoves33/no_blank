@@ -10,9 +10,9 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
+import { ndcOf, type NdcPoint } from "./ndc";
 import { POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
-import { type ScreenPoint, screenPointOf } from "./screen-point";
 import { isShortcut, isTyping } from "./walk-controls";
 
 export interface DecoratingRoomProps {
@@ -71,12 +71,12 @@ function usePointing(
   const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
-  const cursor = useRef<ScreenPoint | null>(null);
+  const cursor = useRef<NdcPoint | null>(null);
   const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
     const move = (event: PointerEvent) => {
-      cursor.current = screenPointOf(surface, event);
+      cursor.current = ndcOf(surface, event);
     };
 
     const leave = () => {
@@ -93,13 +93,12 @@ function usePointing(
     };
   }, [surface, dispatch]);
 
-  // 휠로 줌하면 커서가 멈춰 있어도 카메라가 움직이므로, 가리키는 곳을 프레임마다 다시 찾습니다.
   useFrame(() => {
     if (!room || !cursor.current) {
       return;
     }
 
-    // 이 프레임에 카메라를 옮긴 자리로 찾도록, 그리기 전에 카메라의 월드 행렬을 갱신합니다.
+    // three.js 는 카메라의 월드 행렬을 그릴 때에야 갱신하므로, 이 프레임에 옮긴 카메라로 찾으려면 먼저 갱신합니다.
     camera.updateMatrixWorld();
     raycaster.setFromCamera(
       new Vector2(cursor.current.x, cursor.current.y),

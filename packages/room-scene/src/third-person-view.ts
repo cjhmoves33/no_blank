@@ -58,7 +58,6 @@ export function trail(
   return approach(from, to, { seconds, time: THIRD_PERSON.trailTime });
 }
 
-/** 캐릭터의 보는 점 focus 에서 distance 미터 떨어져 angle 로 보는 시점입니다. 뒤쪽 벽 밖으로 나가면 벽 앞까지 당깁니다. */
 export function thirdPersonView(
   focus: FloorPoint,
   angle: ViewAngle,

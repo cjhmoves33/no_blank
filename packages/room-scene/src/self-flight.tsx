@@ -35,7 +35,7 @@ export function EntryFlight({ room, start, onFrame, onEnd }: EntryFlightProps) {
 
   return (
     <Flight
-      routeOf={() => ({
+      routeAtStart={() => ({
         from: lastDioramaViewRef.current ?? dioramaView(room.layout, aspect),
         to: thirdPersonView(
           start.at,
@@ -66,7 +66,7 @@ export function ExitFlight({ room, from, onEnd }: ExitFlightProps) {
 
   return (
     <Flight
-      routeOf={() => ({
+      routeAtStart={() => ({
         from: from.view,
         to: zoomedView(
           dioramaView(room.layout, aspect),
@@ -87,7 +87,7 @@ export interface SelfStillProps {
 export function SelfStill({ frame }: SelfStillProps) {
   return (
     <Flight
-      routeOf={() => ({ from: frame.view, to: frame.view })}
+      routeAtStart={() => ({ from: frame.view, to: frame.view })}
       stance={frame.stance}
       onEnd={stayStill}
     />
@@ -102,14 +102,13 @@ interface Route {
 }
 
 interface FlightProps {
-  /** 카메라가 날아갈 길입니다. 연출의 첫 프레임에 한 번만 부릅니다. */
-  readonly routeOf: () => Route;
+  readonly routeAtStart: () => Route;
   readonly stance: Stance;
   readonly onView?: (view: CameraView) => void;
   readonly onEnd: () => void;
 }
 
-function Flight({ routeOf, stance, onView, onEnd }: FlightProps) {
+function Flight({ routeAtStart, stance, onView, onEnd }: FlightProps) {
   const camera = useThree((state) => state.camera);
   const route = useRef<Route | null>(null);
   const character = useRef<CharacterHandle>(null);
@@ -118,7 +117,7 @@ function Flight({ routeOf, stance, onView, onEnd }: FlightProps) {
 
   useFrame((_state, delta) => {
     elapsed.current += Math.min(delta, LONGEST_FRAME);
-    route.current ??= routeOf();
+    route.current ??= routeAtStart();
 
     const progress = Math.min(elapsed.current / FLIGHT.seconds, 1);
     const view = flightView(

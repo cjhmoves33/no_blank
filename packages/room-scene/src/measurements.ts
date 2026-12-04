@@ -47,13 +47,8 @@ export const THIRD_PERSON = {
 } as const;
 
 /**
- * 휠로 하는 줌입니다.
- * - 디오라마 시점은 배율을 dioramaLowest~dioramaHighest 배 안에서, 3인칭 시점은 캐릭터와의 거리를 THIRD_PERSON.distance 의
- *   ±thirdPersonRange 안에서 바꿉니다.
- * - 휠 한 칸에 perNotch 만큼 바뀝니다. 마우스 휠 한 칸은 notchPixels px 이고, 줄 단위로 오는 휠은 notchLines 줄입니다.
- *   핀치는 브라우저가 Ctrl+휠로 보내는데 한 번에 오는 양이 작아서 pinchBoost 배로 셉니다. Ctrl 을 누른 마우스 휠과
- *   구별할 수 없으므로, 그 한 칸이 범위 끝까지 가지 않게 Ctrl+휠은 한 번에 한 칸까지만 셉니다.
- * - followTime 은 화면이 줌을 따라가는 정도로, 남은 차이가 1/e 로 줄어드는 시간(초)입니다.
+ * 브라우저는 마우스 휠 한 칸을 notchPixels px 나 notchLines 줄로 보냅니다.
+ * 트랙패드 핀치는 Ctrl+휠로 오는데 한 번에 오는 양이 작아서 pinchBoost 배로 셉니다.
  */
 export const ZOOM = {
   dioramaLowest: 0.95,

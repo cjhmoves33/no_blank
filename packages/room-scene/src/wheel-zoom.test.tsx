@@ -47,7 +47,6 @@ const LOOK_AT_START = new Vector3(
   START.at.z,
 );
 
-/** 디오라마 시점의 화각에 대해 지금 화각이 몇 배 확대된 것인지입니다. */
 function scaleOf(camera: PerspectiveCamera): number {
   return (
     Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /

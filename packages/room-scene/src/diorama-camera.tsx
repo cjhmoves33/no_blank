@@ -15,7 +15,6 @@ export interface DioramaCameraProps {
   readonly room: BuiltRoom;
 }
 
-/** 방 전체가 화면에 꼭 담기는 1배 화면과, 그 화면의 가로 ÷ 세로입니다. */
 interface Unzoomed {
   readonly view: CameraView;
   readonly aspect: number;

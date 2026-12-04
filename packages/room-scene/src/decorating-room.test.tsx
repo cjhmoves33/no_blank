@@ -104,7 +104,6 @@ describe("DecoratingRoom", () => {
 
 const FRAME = 1 / 60;
 
-/** 카메라를 from 에 두고 바닥의 at 을 보게 합니다. */
 function look(
   camera: PerspectiveCamera,
   from: Vector3Tuple,

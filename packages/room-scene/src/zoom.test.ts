@@ -3,7 +3,7 @@ import { PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 
 import { type CameraView, dioramaView } from "./diorama-view";
-import type { ScreenPoint } from "./screen-point";
+import type { NdcPoint } from "./ndc";
 import {
   type DioramaZoom,
   NO_ZOOM,
@@ -88,8 +88,7 @@ function cameraOf(view: CameraView): PerspectiveCamera {
   return camera;
 }
 
-/** view 의 화면에서 at 에 보이는, 1배 화면의 보는 점을 지나 화면과 나란한 평면 위의 점입니다. */
-function pointAt(view: CameraView, at: ScreenPoint): Vector3 {
+function pointOnTargetPlane(view: CameraView, at: NdcPoint): Vector3 {
   const toTarget = new Vector3(...BASE.target).sub(
     new Vector3(...BASE.position),
   );
@@ -110,7 +109,7 @@ function pointAt(view: CameraView, at: ScreenPoint): Vector3 {
   return point;
 }
 
-function screenOf(view: CameraView, point: Vector3): ScreenPoint {
+function screenOf(view: CameraView, point: Vector3): NdcPoint {
   const { x, y } = point.clone().project(cameraOf(view));
 
   return { x, y };
@@ -121,13 +120,13 @@ describe("zoomDiorama: 커서 쪽 확대", () => {
     { cursor: { x: 0.5, y: -0.4 }, from: NO_ZOOM },
     {
       cursor: { x: -0.3, y: 0.6 },
-      from: { scale: 1.08, center: { x: 0.03, y: -0.02 } },
+      from: { scale: 1.08, centerOnUnzoomed: { x: 0.03, y: -0.02 } },
     },
   ])(
     "커서 $cursor.x, $cursor.y 가 가리키던 곳은 확대한 뒤에도 커서 아래에 있다",
     ({ cursor, from }) => {
       const before = zoomedView(BASE, from, ASPECT);
-      const pointed = pointAt(before, cursor);
+      const pointed = pointOnTargetPlane(before, cursor);
       const after = zoomedView(BASE, zoomDiorama(from, -1, cursor), ASPECT);
       const shown = screenOf(after, pointed);
 
@@ -138,7 +137,7 @@ describe("zoomDiorama: 커서 쪽 확대", () => {
 });
 
 function rolledAt(
-  steps: readonly { readonly notches: number; readonly cursor: ScreenPoint }[],
+  steps: readonly { readonly notches: number; readonly cursor: NdcPoint }[],
 ): DioramaZoom {
   return steps.reduce(
     (zoom, { notches, cursor }) => zoomDiorama(zoom, notches, cursor),
@@ -156,7 +155,7 @@ describe("zoomDiorama: 1배 화면 안으로 막기", () => {
       { notches: 1, cursor: BOTTOM_LEFT },
     ]);
     const view = zoomedView(BASE, zoom, ASPECT);
-    const corner = screenOf(BASE, pointAt(view, TOP_RIGHT));
+    const corner = screenOf(BASE, pointOnTargetPlane(view, TOP_RIGHT));
 
     expect(zoom.scale).toBeGreaterThan(1);
     expect(corner.x).toBeCloseTo(1, 9);
