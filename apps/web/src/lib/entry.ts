@@ -35,7 +35,7 @@ type CharacterModel = "loading" | "loaded" | "failed";
 
 export interface Entry {
   readonly link: Link;
-  readonly ownerName: string | null;
+  readonly asOwner: boolean;
   readonly hidden: boolean;
   readonly character: CharacterModel;
   readonly roomFailed: boolean;
@@ -83,7 +83,7 @@ interface Stepped {
 
 export const INITIAL_ENTRY: Entry = {
   link: "connecting",
-  ownerName: null,
+  asOwner: false,
   hidden: false,
   character: "loading",
   roomFailed: false,
@@ -95,7 +95,7 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
   const next = {
     ...entry,
     link: linkAfter(entry.link, event),
-    ownerName: event.kind === "welcome" ? event.ownerName : entry.ownerName,
+    asOwner: event.kind === "welcome" ? event.asOwner : entry.asOwner,
     hidden: hiddenAfter(entry.hidden, event),
     character: characterAfter(entry.character, event),
     roomFailed: entry.roomFailed || event.kind === "roomFailed",
@@ -137,9 +137,7 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "loading";
   }
 
-  return seatsTaken >= VISITOR_SEATS && entry.ownerName === null
-    ? "full"
-    : "open";
+  return seatsTaken >= VISITOR_SEATS && !entry.asOwner ? "full" : "open";
 }
 
 export function headcountOf(
@@ -236,12 +234,14 @@ function fromWatching(entry: Entry, event: EntryEvent): Stepped {
     return stay({ ...entry, stage: { kind: "naming" } });
   }
 
-  if (
-    event.kind === "enterAsOwner" &&
-    entry.ownerName !== null &&
-    readyToEnter(entry)
-  ) {
-    return startEntering(entry, entry.ownerName, event.start);
+  if (event.kind === "enterAsOwner" && entry.asOwner && readyToEnter(entry)) {
+    const { at, facing } = event.start;
+
+    return startEntering(entry, event.start, {
+      kind: "enterAsOwner",
+      at,
+      facing,
+    });
   }
 
   return stay(entry);
@@ -260,7 +260,14 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
     return stay(entry);
   }
 
-  return startEntering(entry, parseName(event.typed), event.start);
+  const { at, facing } = event.start;
+
+  return startEntering(entry, event.start, {
+    kind: "enter",
+    name: parseName(event.typed),
+    at,
+    facing,
+  });
 }
 
 function readyToEnter(entry: Entry): boolean {
@@ -269,10 +276,14 @@ function readyToEnter(entry: Entry): boolean {
   );
 }
 
-function startEntering(entry: Entry, name: string, start: Stance): Stepped {
+function startEntering(
+  entry: Entry,
+  start: Stance,
+  message: ClientMessage,
+): Stepped {
   return {
     entry: { ...entry, stage: { kind: "entering", start } },
-    send: [{ kind: "enter", name, at: start.at, facing: start.facing }],
+    send: [message],
   };
 }
 
@@ -284,10 +295,9 @@ function fromEntering(
   if (event.kind === "entryRefused" || event.kind === "disconnected") {
     return stay({
       ...entry,
-      stage:
-        entry.ownerName === null
-          ? { kind: "naming" }
-          : { kind: "watching", notice: null },
+      stage: entry.asOwner
+        ? { kind: "watching", notice: null }
+        : { kind: "naming" },
     });
   }
 

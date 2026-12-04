@@ -200,12 +200,12 @@ describe("connectToHome", () => {
     accept(latestSocket());
     send(
       latestSocket(),
-      JSON.stringify({ kind: "welcome", visitors: [], ownerName: null }),
+      JSON.stringify({ kind: "welcome", visitors: [], asOwner: false }),
     );
     hangUp(latestSocket());
 
     expect(received).toEqual([
-      { kind: "welcome", visitors: [], ownerName: null },
+      { kind: "welcome", visitors: [], asOwner: false },
       { kind: "disconnected" },
     ]);
   });

@@ -29,7 +29,7 @@ describe("updateVisitors", () => {
       updateVisitors(stale, {
         kind: "welcome",
         visitors: [MOMO, BEAR],
-        ownerName: null,
+        asOwner: false,
       }),
     ).toEqual([MOMO, BEAR]);
   });

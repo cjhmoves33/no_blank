@@ -36,11 +36,11 @@ function play(events: readonly EntryEvent[], from = READY): Played {
 }
 
 const START: Stance = { at: { x: 1.5, z: 2.5 }, facing: 0.8 };
-const WELCOME: EntryEvent = { kind: "welcome", visitors: [], ownerName: null };
+const WELCOME: EntryEvent = { kind: "welcome", visitors: [], asOwner: false };
 const OWNER_WELCOME: EntryEvent = {
   kind: "welcome",
   visitors: [],
-  ownerName: "운영자",
+  asOwner: true,
 };
 const ENTER_AS_OWNER: EntryEvent = { kind: "enterAsOwner", start: START };
 const OPEN: EntryEvent = { kind: "open" };
@@ -353,11 +353,13 @@ describe("나가기", () => {
 });
 
 describe("주인", () => {
-  it("입장하기를 누르면 이름 창 없이 계정의 이름으로 enter 를 보내고 들어가는 중이 된다", () => {
+  it("입장하기를 누르면 이름 창 없이 주인으로 입장하겠다고 보내고 들어가는 중이 된다", () => {
     const { entry, sent } = play([OWNER_WELCOME, ENTER_AS_OWNER]);
 
     expect(entry.stage).toEqual({ kind: "entering", start: START });
-    expect(sent).toEqual([{ ...ENTER, name: "운영자" }]);
+    expect(sent).toEqual([
+      { kind: "enterAsOwner", at: START.at, facing: START.facing },
+    ]);
   });
 
   it("방문자 자리가 모두 차 있어도 주인에게는 입장하기가 잠기지 않는다", () => {
@@ -404,7 +406,7 @@ describe("주인", () => {
   it("로그아웃한 뒤 다시 연결해 주인이 아닌 welcome 을 받으면 이름을 적고 입장한다", () => {
     const { entry, sent } = play([OWNER_WELCOME, WELCOME, ENTER_AS_OWNER]);
 
-    expect(entry.ownerName).toBeNull();
+    expect(entry.asOwner).toBe(false);
     expect(sent).toEqual([]);
   });
 });

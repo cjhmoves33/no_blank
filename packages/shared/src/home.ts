@@ -29,6 +29,11 @@ export type ClientMessage =
       readonly at: FloorPoint;
       readonly facing: Facing;
     }
+  | {
+      readonly kind: "enterAsOwner";
+      readonly at: FloorPoint;
+      readonly facing: Facing;
+    }
   | { readonly kind: "leave" }
   | {
       readonly kind: "moved";
@@ -42,7 +47,7 @@ export type ServerMessage =
   | {
       readonly kind: "welcome";
       readonly visitors: readonly Visitor[];
-      readonly ownerName: string | null;
+      readonly asOwner: boolean;
     }
   | { readonly kind: "entered"; readonly id: VisitorId }
   | { readonly kind: "entryRefused" }
@@ -74,6 +79,8 @@ export function parseClientMessage(input: unknown): ClientMessage {
         name: parseNameOf(input),
         ...parseAtAndFacing(input),
       };
+    case "enterAsOwner":
+      return { kind: "enterAsOwner", ...parseAtAndFacing(input) };
     case "leave":
       return { kind: "leave" };
     case "moved":
@@ -163,12 +170,13 @@ function parseWelcome(input: unknown): ServerMessage {
     input !== null &&
     "visitors" in input &&
     Array.isArray(input.visitors) &&
-    "ownerName" in input
+    "asOwner" in input &&
+    typeof input.asOwner === "boolean"
   ) {
     return {
       kind: "welcome",
       visitors: input.visitors.map(parseVisitor),
-      ownerName: input.ownerName === null ? null : parseName(input.ownerName),
+      asOwner: input.asOwner,
     };
   }
 

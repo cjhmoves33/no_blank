@@ -14,7 +14,7 @@ import {
   startStance,
   ThirdPersonWalk,
 } from "@no-blank/room-scene";
-import type { ClientMessage, Visitor } from "@no-blank/shared";
+import type { Visitor } from "@no-blank/shared";
 import { catchError } from "next/error";
 import {
   type ReactNode,
@@ -212,7 +212,7 @@ function StageControls({
           headcount={headcount}
           notice={leftNotice(entry)}
           onOpen={() => {
-            if (entry.ownerName !== null) {
+            if (entry.asOwner) {
               dispatch({
                 kind: "enterAsOwner",
                 start: startStance(
@@ -235,7 +235,7 @@ function StageControls({
       {/* 이름 창이 문제 안내를 가리지 않게, 화면 위 가운데에서 안내 아래로 쌓습니다. */}
       <div className="fixed top-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2.5">
         {notices}
-        {entry.ownerName === null &&
+        {!entry.asOwner &&
         (stage.kind === "naming" || stage.kind === "entering") ? (
           <NameWindow
             door={door}
@@ -312,12 +312,6 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   }
 }
 
-function rememberVisitorName(message: ClientMessage, entry: Entry): void {
-  if (message.kind === "enter" && entry.ownerName === null) {
-    rememberName(message.name);
-  }
-}
-
 function isShow(stage: Entry["stage"]): boolean {
   return stage.kind === "arriving" || stage.kind === "leaving";
 }
@@ -364,7 +358,10 @@ function useHome(): Home {
 
     for (const message of send) {
       connection.current?.send(message);
-      rememberVisitorName(message, after);
+
+      if (message.kind === "enter") {
+        rememberName(message.name);
+      }
     }
   }, []);
 

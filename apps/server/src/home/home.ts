@@ -13,7 +13,6 @@ const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
 export type ConnectionId = string;
 
 export interface Owner {
-  readonly accountId: number;
   readonly name: string;
 }
 
@@ -45,6 +44,12 @@ export type HomeEvent =
       readonly kind: "enter";
       readonly connection: ConnectionId;
       readonly name: string;
+      readonly at: FloorPoint;
+      readonly facing: Facing;
+    }
+  | {
+      readonly kind: "enterAsOwner";
+      readonly connection: ConnectionId;
       readonly at: FloorPoint;
       readonly facing: Facing;
     }
@@ -84,7 +89,9 @@ export function step(home: Home, event: HomeEvent): Stepped {
     case "disconnected":
       return leave(disconnect(home, event.connection), event.connection);
     case "enter":
-      return enter(home, event);
+      return enterAsVisitor(home, event);
+    case "enterAsOwner":
+      return enterAsOwner(home, event);
     case "moved":
       return move(home, event);
     case "leave":
@@ -113,7 +120,7 @@ function connect(
     deliveries: send([connection], {
       kind: "welcome",
       visitors: home.seats.map(visitorOf),
-      ownerName: owner?.name ?? null,
+      asOwner: owner !== null,
     }),
   };
 }
@@ -126,7 +133,7 @@ function disconnect(home: Home, connection: ConnectionId): Home {
   return { ...home, connections: everyoneBut(home, connection), owners };
 }
 
-function enter(
+function enterAsVisitor(
   home: Home,
   { connection, name, at, facing }: Extract<HomeEvent, { kind: "enter" }>,
 ): Stepped {
@@ -134,29 +141,44 @@ function enter(
     return { home, deliveries: [] };
   }
 
-  const owner = home.owners.get(connection);
-
-  if (owner !== undefined) {
-    const vacated = vacateOwnerSeat(home);
-    const seated = sit(vacated.home, {
-      connection,
-      name: owner.name,
-      at,
-      facing,
-      owner: true,
-    });
-
-    return {
-      home: seated.home,
-      deliveries: [...vacated.deliveries, ...seated.deliveries],
-    };
-  }
-
-  if (visitorsIn(home) >= VISITOR_SEATS) {
-    return { home, deliveries: send([connection], { kind: "entryRefused" }) };
+  if (home.owners.has(connection) || visitorsIn(home) >= VISITOR_SEATS) {
+    return refuse(home, connection);
   }
 
   return sit(home, { connection, name, at, facing, owner: false });
+}
+
+function enterAsOwner(
+  home: Home,
+  { connection, at, facing }: Extract<HomeEvent, { kind: "enterAsOwner" }>,
+): Stepped {
+  if (seatOf(home, connection) !== undefined) {
+    return { home, deliveries: [] };
+  }
+
+  const owner = home.owners.get(connection);
+
+  if (owner === undefined) {
+    return refuse(home, connection);
+  }
+
+  const vacated = vacateOwnerSeat(home);
+  const seated = sit(vacated.home, {
+    connection,
+    name: owner.name,
+    at,
+    facing,
+    owner: true,
+  });
+
+  return {
+    home: seated.home,
+    deliveries: [...vacated.deliveries, ...seated.deliveries],
+  };
+}
+
+function refuse(home: Home, connection: ConnectionId): Stepped {
+  return { home, deliveries: send([connection], { kind: "entryRefused" }) };
 }
 
 function vacateOwnerSeat(home: Home): Stepped {

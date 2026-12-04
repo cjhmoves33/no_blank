@@ -110,9 +110,7 @@ async function ownerOf(db: Db, request: FastifyRequest): Promise<Owner | null> {
   try {
     const account = await findSessionAccount(db, token);
 
-    return account === null
-      ? null
-      : { accountId: account.id, name: account.name };
+    return account === null ? null : { name: account.name };
   } catch (err) {
     request.log.warn({ err }, "session lookup failed; connecting as a visitor");
 

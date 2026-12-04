@@ -1,6 +1,6 @@
 import { once } from "node:events";
 
-import type { HealthResponse } from "@no-blank/shared";
+import type { ClientMessage, HealthResponse } from "@no-blank/shared";
 import {
   afterAll,
   afterEach,
@@ -113,10 +113,28 @@ describe("API", () => {
 
     type Client = Awaited<ReturnType<typeof connect>>;
 
-    async function enter({ socket, inbox }: Client, name: string) {
-      socket.send(
-        JSON.stringify({ kind: "enter", name, at: AT, facing: FACING }),
-      );
+    async function enter(client: Client, name: string) {
+      return sendUntilEntered(client, {
+        kind: "enter",
+        name,
+        at: AT,
+        facing: FACING,
+      });
+    }
+
+    async function enterAsOwner(client: Client) {
+      return sendUntilEntered(client, {
+        kind: "enterAsOwner",
+        at: AT,
+        facing: FACING,
+      });
+    }
+
+    async function sendUntilEntered(
+      { socket, inbox }: Client,
+      message: ClientMessage,
+    ) {
+      socket.send(JSON.stringify(message));
 
       return vi.waitFor(() => {
         const entered = inbox.find(
@@ -171,15 +189,15 @@ describe("API", () => {
         return String(response.headers["set-cookie"]).split(";")[0] ?? "";
       }
 
-      it("로그인한 세션 쿠키로 연결하면 welcome 에서 계정의 이름을 받고, 그 이름으로 주인 자리에 입장한다", async () => {
+      it("로그인한 세션 쿠키로 연결하면 welcome 에서 주인이라고 듣고, 계정의 이름으로 주인 자리에 입장한다", async () => {
         const owner = await connect({ cookie: await ownerCookie() });
         const visitor = await connect();
 
         expect(owner.inbox).toEqual([
-          { kind: "welcome", visitors: [], ownerName: "운영자" },
+          { kind: "welcome", visitors: [], asOwner: true },
         ]);
 
-        const id = await enter(owner, "아무개");
+        const id = await enterAsOwner(owner);
 
         await vi.waitFor(() => {
           expect(visitor.inbox).toContainEqual({
@@ -197,7 +215,7 @@ describe("API", () => {
         const visitor = await connect({ cookie: "session=forged" });
 
         expect(visitor.inbox).toEqual([
-          { kind: "welcome", visitors: [], ownerName: null },
+          { kind: "welcome", visitors: [], asOwner: false },
         ]);
       });
     });
@@ -207,7 +225,7 @@ describe("API", () => {
       const second = await connect();
 
       expect(first.inbox).toEqual([
-        { kind: "welcome", visitors: [], ownerName: null },
+        { kind: "welcome", visitors: [], asOwner: false },
       ]);
 
       const id = await enter(first, "민수");
@@ -281,7 +299,7 @@ describe("API", () => {
       const id = await enter(listener, "지수");
 
       expect(listener.inbox).toEqual([
-        { kind: "welcome", visitors: [], ownerName: null },
+        { kind: "welcome", visitors: [], asOwner: false },
         { kind: "entered", id },
       ]);
     });
