@@ -23,6 +23,7 @@ import type { Group, Vector3Tuple } from "three";
 import { FreeOrbit } from "./free-orbit";
 import type { Subject } from "./subjects";
 import {
+  TemporaryGround,
   useZoomPrototype,
   WalkZoom,
   ZoomDioramaCamera,
@@ -117,6 +118,7 @@ function RoomBench() {
         <group ref={setShown}>
           <Room room={ROOM} />
         </group>
+        {zoom.showGround ? <TemporaryGround room={ROOM} /> : null}
         {showCells ? <CellOverlay room={ROOM} /> : null}
         {view === "diorama" ? (
           <ZoomDioramaCamera

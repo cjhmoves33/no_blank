@@ -1,8 +1,8 @@
 // 프로토타입: 디오라마 시점과 3인칭 시점의 휠 줌은 어떤 방식과 범위가 좋을까?
-// 디오라마 시점에서 커서를 따라 방이 살짝 기울면 어떤 느낌일까?
+// 디오라마 시점에서 커서를 따라 방이 살짝 기울면 어떤 느낌일까? 방이 땅 위에 놓이면 그 느낌은 어떻게 달라질까?
 // 작업대의 /room 화면 왼쪽 아래 패널에서 값을 바꿉니다. 바꾼 값은 바로 반영됩니다. main 에 병합하지 않습니다.
 
-import type { Room as BuiltRoom } from "@no-blank/room-rules";
+import { floorSize, type Room as BuiltRoom } from "@no-blank/room-rules";
 import { aimCamera, type CameraView, dioramaView } from "@no-blank/room-scene";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -14,7 +14,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import {
+  BackSide,
+  Color,
+  Float32BufferAttribute,
+  MathUtils,
+  PerspectiveCamera,
+  SphereGeometry,
+  Vector3,
+} from "three";
 
 interface ZoomSettings {
   readonly method: "fov" | "dolly";
@@ -30,6 +38,7 @@ interface ZoomSettings {
   readonly tiltYaw: number;
   readonly tiltPitch: number;
   readonly tiltTime: number;
+  readonly ground: "on" | "off";
 }
 
 type Variant = "정한 값" | "A" | "B" | "C" | "D";
@@ -42,6 +51,7 @@ const TILT = {
   tiltYaw: 1.5,
   tiltPitch: 1,
   tiltTime: 0.7,
+  ground: "on",
 } as const;
 
 const VARIANTS: Record<Variant, ZoomSettings> = {
@@ -117,6 +127,7 @@ export interface ZoomPrototype {
   readonly walkDistanceRef: RefObject<number>;
   readonly dioramaZoomRef: RefObject<number>;
   readonly resets: number;
+  readonly showGround: boolean;
   readonly panel: ReactNode;
 }
 
@@ -147,6 +158,7 @@ export function useZoomPrototype(): ZoomPrototype {
     walkDistanceRef,
     dioramaZoomRef,
     resets,
+    showGround: values.ground === "on",
     panel: (
       <ZoomPanel
         variant={variant}
@@ -730,6 +742,18 @@ function ZoomPanel({
           change({ follow });
         }}
       />
+      <strong>임시 땅 (방이 땅 위에 놓였을 때의 느낌 보기)</strong>
+      <Choice
+        label="임시 땅"
+        value={values.ground}
+        options={[
+          ["on", "켜기"],
+          ["off", "끄기(빈 공간)"],
+        ]}
+        onPick={(ground) => {
+          change({ ground });
+        }}
+      />
       <strong>커서 따라 기울기 (디오라마 시점)</strong>
       <Choice
         label="기울기"
@@ -867,4 +891,147 @@ function useReadout(sourceRef: RefObject<number>): number {
   }, [sourceRef]);
 
   return value;
+}
+
+// 임시 땅 -----------------------------------------------------------------
+
+/** room-scene 의 FLOOR_THICKNESS 와 같은 값입니다. 땅을 바닥판의 아래 면에 맞춥니다. */
+const FLOOR_THICKNESS = 0.12;
+
+/** 눈이 편하도록 채도를 낮춘 색입니다. 지평선 색과 안개 색을 같게 두어 땅이 하늘로 이어지게 합니다. */
+const GROUND = {
+  earth: "#cddbc0",
+  bush: "#b4d0aa",
+  crown: "#a6cc9f",
+  trunk: "#d9c1a4",
+  horizon: "#f3f1ea",
+  sky: "#d9e6ee",
+  fogNear: 55,
+  fogFar: 230,
+  skyRadius: 320,
+  size: 700,
+  plants: 80,
+  nearest: 4.6,
+  farthest: 36,
+} as const;
+
+/** 방 아래로 넓게 펼쳐진 땅과 하늘입니다. 실제 배경이 아니라, 지평선이 있을 때의 느낌을 보는 용도입니다. */
+export function TemporaryGround({ room }: { readonly room: BuiltRoom }) {
+  const { width, depth } = floorSize(room.layout);
+  const sky = useMemo(() => skyDome(), []);
+
+  return (
+    <>
+      <fog
+        attach="fog"
+        args={[GROUND.horizon, GROUND.fogNear, GROUND.fogFar]}
+      />
+      <mesh
+        geometry={sky}
+        position={[width / 2, 0, depth / 2]}
+        renderOrder={-1}
+      >
+        <meshBasicMaterial
+          vertexColors
+          side={BackSide}
+          fog={false}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[width / 2, -FLOOR_THICKNESS - 0.005, depth / 2]}
+        receiveShadow
+      >
+        <planeGeometry args={[GROUND.size, GROUND.size]} />
+        <meshStandardMaterial color={GROUND.earth} roughness={1} />
+      </mesh>
+      {plantsAround(width / 2, depth / 2).map((plant) => (
+        <Plant key={plant.key} plant={plant} />
+      ))}
+    </>
+  );
+}
+
+interface PlantSpot {
+  readonly key: number;
+  readonly x: number;
+  readonly z: number;
+  readonly size: number;
+  readonly tree: boolean;
+}
+
+/** 방 둘레의 땅에 덤불과 나무를 놓을 자리입니다. 늘 같은 자리에 놓이도록 정해진 순서로 흩뿌립니다. */
+function plantsAround(centerX: number, centerZ: number): PlantSpot[] {
+  const spots: PlantSpot[] = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+
+  for (let i = 0; i < GROUND.plants; i++) {
+    const spread = (i + 0.5) / GROUND.plants;
+    const distance =
+      GROUND.nearest + (GROUND.farthest - GROUND.nearest) * Math.sqrt(spread);
+    const angle = i * golden;
+
+    spots.push({
+      key: i,
+      x: centerX + Math.cos(angle) * distance,
+      z: centerZ + Math.sin(angle) * distance,
+      size: 0.6 + ((i * 7) % 5) * 0.15,
+      tree: i % 3 === 0,
+    });
+  }
+
+  return spots;
+}
+
+function Plant({ plant }: { readonly plant: PlantSpot }) {
+  const ground = -FLOOR_THICKNESS;
+
+  if (plant.tree) {
+    return (
+      <group position={[plant.x, ground, plant.z]}>
+        <mesh position={[0, plant.size * 0.6, 0]} castShadow>
+          <cylinderGeometry args={[0.1, 0.14, plant.size * 1.2, 8]} />
+          <meshStandardMaterial color={GROUND.trunk} roughness={1} />
+        </mesh>
+        <mesh position={[0, plant.size * 1.6, 0]} castShadow>
+          <sphereGeometry args={[plant.size * 0.75, 16, 12]} />
+          <meshStandardMaterial color={GROUND.crown} roughness={1} />
+        </mesh>
+      </group>
+    );
+  }
+
+  return (
+    <mesh
+      position={[plant.x, ground + plant.size * 0.25, plant.z]}
+      scale={[1, 0.6, 1]}
+      castShadow
+    >
+      <sphereGeometry args={[plant.size * 0.55, 16, 12]} />
+      <meshStandardMaterial color={GROUND.bush} roughness={1} />
+    </mesh>
+  );
+}
+
+/** 지평선에서 위로 갈수록 하늘색이 되는 둥근 하늘입니다. */
+function skyDome(): SphereGeometry {
+  const geometry = new SphereGeometry(GROUND.skyRadius, 48, 24);
+  const position = geometry.getAttribute("position");
+  const horizon = new Color(GROUND.horizon);
+  const top = new Color(GROUND.sky);
+  const colors: number[] = [];
+
+  for (let i = 0; i < position.count; i++) {
+    const height = Math.max(0, position.getY(i) / GROUND.skyRadius);
+    const color = horizon
+      .clone()
+      .lerp(top, MathUtils.smoothstep(height, 0, 0.6));
+
+    colors.push(color.r, color.g, color.b);
+  }
+
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+
+  return geometry;
 }
