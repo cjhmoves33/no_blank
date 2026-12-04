@@ -178,7 +178,9 @@ function RoomBench() {
           )}
         </group>
         {showCells ? <CellOverlay room={cellRoom} /> : null}
-        {view === "diorama" ? <DioramaCamera room={room} /> : null}
+        {view === "diorama" ? (
+          <DioramaCamera room={room} tilts={!decorates} />
+        ) : null}
         {view === "free" && shown ? (
           <FreeOrbit around={shown} lookAt={undefined} />
         ) : null}
