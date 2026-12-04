@@ -312,7 +312,6 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
   }
 }
 
-/** 다음에 이름 창을 열 때 채워 둘 이름입니다. 주인은 이름 창을 쓰지 않으므로 계정의 이름은 남기지 않습니다. */
 function rememberVisitorName(message: ClientMessage, entry: Entry): void {
   if (message.kind === "enter" && entry.ownerName === null) {
     rememberName(message.name);

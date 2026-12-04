@@ -35,7 +35,6 @@ type CharacterModel = "loading" | "loaded" | "failed";
 
 export interface Entry {
   readonly link: Link;
-  /** 이 연결이 로그인한 주인의 것이면 그 계정의 이름입니다. 주인은 이름 창 없이 이 이름으로 입장합니다. */
   readonly ownerName: string | null;
   readonly hidden: boolean;
   readonly character: CharacterModel;

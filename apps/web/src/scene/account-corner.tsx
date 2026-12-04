@@ -27,8 +27,7 @@ export function AccountCorner() {
 
     try {
       await logOut();
-      // 홈 WebSocket 은 연결할 때 주인인지 정하므로, 새로 고쳐 방문자로 다시 연결합니다.
-      window.location.reload();
+      reconnectHomeLoggedOut();
     } finally {
       setLoggingOut(false);
     }
@@ -53,4 +52,8 @@ export function AccountCorner() {
       </button>
     </p>
   );
+}
+
+function reconnectHomeLoggedOut(): void {
+  window.location.reload();
 }

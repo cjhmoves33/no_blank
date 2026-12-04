@@ -12,7 +12,6 @@ const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
 /** 홈에 연결한 사람 하나입니다. 다시 연결하면 새 ConnectionId 를 받습니다. */
 export type ConnectionId = string;
 
-/** 세션 쿠키로 알아본, 로그인한 주인입니다. */
 export interface Owner {
   readonly accountId: number;
   readonly name: string;
@@ -160,7 +159,6 @@ function enter(
   return sit(home, { connection, name, at, facing, owner: false });
 }
 
-/** 주인 자리는 하나이므로, 다른 연결이 앉아 있으면 그 연결을 방에서 내보냅니다. */
 function vacateOwnerSeat(home: Home): Stepped {
   const previous = home.seats.find(({ owner }) => owner);
 

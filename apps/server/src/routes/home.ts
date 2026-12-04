@@ -29,11 +29,12 @@ export const homeRoutes: FastifyPluginAsync<HomeRoutesOptions> = async (
 ) => {
   let home = emptyHome();
   const sockets = new Map<ConnectionId, WebSocket>();
-  const owners = new WeakMap<FastifyRequest, Owner | null>();
+  const ownersFoundBeforeUpgrade = new WeakMap<FastifyRequest, Owner | null>();
 
-  // 연결이 열린 뒤에 찾으면 그사이에 온 enter 를 방문자로 받게 되므로, 업그레이드하기 전에 찾습니다.
-  async function identify(request: FastifyRequest): Promise<void> {
-    owners.set(request, await ownerOf(db, request));
+  async function findOwnerBeforeUpgrade(
+    request: FastifyRequest,
+  ): Promise<void> {
+    ownersFoundBeforeUpgrade.set(request, await ownerOf(db, request));
   }
 
   function apply(event: HomeEvent): void {
@@ -56,7 +57,10 @@ export const homeRoutes: FastifyPluginAsync<HomeRoutesOptions> = async (
 
   app.get(
     "/home",
-    { websocket: true, preValidation: [fromWebOnly(webOrigin), identify] },
+    {
+      websocket: true,
+      preValidation: [fromWebOnly(webOrigin), findOwnerBeforeUpgrade],
+    },
     (socket, request) => {
       const connection = randomUUID();
 
@@ -65,7 +69,7 @@ export const homeRoutes: FastifyPluginAsync<HomeRoutesOptions> = async (
       apply({
         kind: "connected",
         connection,
-        owner: owners.get(request) ?? null,
+        owner: ownersFoundBeforeUpgrade.get(request) ?? null,
       });
 
       socket.on("message", (data) => {

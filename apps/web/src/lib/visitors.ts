@@ -72,7 +72,6 @@ export function updateVisitors(
   }
 }
 
-/** 방문자 자리를 차지한 사람 수입니다. 주인 자리는 따로 있으므로 세지 않습니다. */
 export function visitorSeatsTaken(visitors: readonly Visitor[]): number {
   return visitors.filter(({ owner }) => !owner).length;
 }
