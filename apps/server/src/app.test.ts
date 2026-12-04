@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { createServer, type Socket } from "node:net";
 
 import type { ClientMessage, HealthResponse } from "@no-blank/shared";
 import {
@@ -15,6 +16,7 @@ import { WebSocket } from "ws";
 
 import { createSoleAccount } from "./accounts/accounts.js";
 import { buildApp } from "./app.js";
+import { createDb } from "./db/client.js";
 import { accounts } from "./db/schema.js";
 import { createTestDb } from "./test/create-test-db.js";
 
@@ -414,5 +416,72 @@ describe("API", () => {
         expect(first.inbox).toContainEqual({ kind: "visitorLeft", id });
       });
     });
+  });
+});
+
+describe("세션을 찾는 DB 가 연결만 받고 답하지 않으면", () => {
+  it("세션 쿠키가 있는 홈 WebSocket 연결도 오래 기다리지 않고 방문자로 welcome 을 받는다", async () => {
+    const held: Socket[] = [];
+    const silentDb = createServer((socket) => {
+      held.push(socket);
+    });
+
+    silentDb.listen(0, "127.0.0.1");
+    await once(silentDb, "listening");
+
+    const address = silentDb.address();
+
+    if (address === null || typeof address === "string") {
+      throw new Error("답하지 않는 DB 의 포트를 알 수 없습니다");
+    }
+
+    const { db, pool } = createDb(
+      `postgres://postgres:postgres@127.0.0.1:${address.port}/postgres`,
+    );
+    const app = await buildApp({ db, webOrigin: WEB });
+    const url = new URL(
+      "/api/home",
+      await app.listen({ host: "127.0.0.1", port: 0 }),
+    );
+
+    url.protocol = "ws:";
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const socket = new WebSocket(url, {
+      origin: WEB,
+      headers: { cookie: "session=token-from-yesterday" },
+    });
+    const inbox: unknown[] = [];
+
+    socket.addEventListener("message", ({ data }) => {
+      if (typeof data !== "string") {
+        throw new Error("서버는 텍스트 메시지만 보내야 합니다");
+      }
+
+      inbox.push(JSON.parse(data));
+    });
+
+    try {
+      await vi.waitFor(
+        () => {
+          vi.advanceTimersByTime(1000);
+          expect(inbox).toEqual([
+            { kind: "welcome", visitors: [], asOwner: false },
+          ]);
+        },
+        { timeout: 3000 },
+      );
+    } finally {
+      socket.terminate();
+      vi.useRealTimers();
+
+      for (const waiting of held) {
+        waiting.destroy();
+      }
+
+      silentDb.close();
+      await app.close();
+      await pool.end();
+    }
   });
 });
