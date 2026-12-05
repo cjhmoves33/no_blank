@@ -42,7 +42,7 @@ describe("answerSayKey", () => {
 
   it.each([
     ["쉰한 글자", "가".repeat(51)],
-    ["폭 없는 공백이 든 글", "안녕​"],
+    ["폭 없는 공백이 든 글", "안녕\u200B"],
   ])("%s 는 Enter 를 눌러도 보내지도 닫지도 않는다", (_label, typed) => {
     expect(answerSayKey(ENTER, writing(typed))).toBeNull();
   });
