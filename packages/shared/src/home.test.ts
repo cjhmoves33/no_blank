@@ -95,6 +95,21 @@ describe("parseClientMessage", () => {
     ],
     ["wentAway", { kind: "wentAway", at: AT }, { kind: "wentAway" }],
     ["cameBack", { kind: "cameBack", extra: 1 }, { kind: "cameBack" }],
+    [
+      "글을 다듬은 say",
+      { kind: "say", text: "  안녕 　", extra: 1 },
+      { kind: "say", text: "안녕" },
+    ],
+    [
+      "UTF-16 으로 두 칸인 글자 50개를 쓴 say",
+      { kind: "say", text: "👍".repeat(50) },
+      { kind: "say", text: "👍".repeat(50) },
+    ],
+    [
+      "자모로 풀어 쓴 한글 50자를 합쳐 쓴 say",
+      { kind: "say", text: "가".repeat(50).normalize("NFD") },
+      { kind: "say", text: "가".repeat(50) },
+    ],
   ])("%s 메시지를 읽고 알 수 없는 필드는 버린다", (_label, input, expected) => {
     expect(parseClientMessage(input)).toEqual(expected);
   });
@@ -115,6 +130,15 @@ describe("parseClientMessage", () => {
         facing: FACING,
       },
     ],
+    ["글이 없는 say", { kind: "say" }],
+    ["글이 문자열이 아닌 say", { kind: "say", text: 12 }],
+    ["글이 빈 say", { kind: "say", text: "" }],
+    ["글이 공백뿐인 say", { kind: "say", text: " 　 " }],
+    ["글이 쉰한 글자인 say", { kind: "say", text: "가".repeat(51) }],
+    ["글이 두 줄인 say", { kind: "say", text: "안녕\n반가워" }],
+    ["글에 폭 없는 공백이 든 say", { kind: "say", text: "안녕​" }],
+    ["글에 글자 방향을 바꾸는 문자가 든 say", { kind: "say", text: "‮안녕" }],
+    ["글이 한글 채움 문자뿐인 say", { kind: "say", text: "ㅤㅤ" }],
     ["위치가 없는 enter", { kind: "enter", name: "민수", facing: FACING }],
     ["방향이 없는 enter", { kind: "enter", name: "민수", at: AT }],
     ["위치가 없는 enterAsOwner", { kind: "enterAsOwner", facing: FACING }],
@@ -228,6 +252,11 @@ describe("parseServerMessage", () => {
       { kind: "cameBack", id: 1, extra: 1 },
       { kind: "cameBack", id: 1 },
     ],
+    [
+      "said",
+      { kind: "said", id: 1, text: " 안녕 ", extra: 1 },
+      { kind: "said", id: 1, text: "안녕" },
+    ],
   ])("%s 메시지를 읽고 알 수 없는 필드는 버린다", (_label, input, expected) => {
     expect(parseServerMessage(input)).toEqual(expected);
   });
@@ -306,6 +335,9 @@ describe("parseServerMessage", () => {
     ],
     ["id 가 없는 wentAway", { kind: "wentAway" }],
     ["id 가 없는 cameBack", { kind: "cameBack" }],
+    ["id 가 없는 said", { kind: "said", text: "안녕" }],
+    ["글이 없는 said", { kind: "said", id: 1 }],
+    ["글이 쉰한 글자인 said", { kind: "said", id: 1, text: "가".repeat(51) }],
   ])("%s 는 거부한다", (_label, input) => {
     expect(() => parseServerMessage(input)).toThrow("Invalid home message");
   });
