@@ -159,19 +159,19 @@ describe("parseServerMessage", () => {
       "안에 있는 사람들을 담은 welcome",
       {
         kind: "welcome",
-        visitors: [
+        occupants: [
           { ...MINSU, at: { ...AT, y: 1 }, extra: 1 },
           { ...JIWOO, name: " 지우 " },
         ],
         asOwner: false,
         extra: 1,
       },
-      { kind: "welcome", visitors: [MINSU, JIWOO], asOwner: false },
+      { kind: "welcome", occupants: [MINSU, JIWOO], asOwner: false },
     ],
     [
       "주인의 연결이 받는 welcome",
-      { kind: "welcome", visitors: [], asOwner: true },
-      { kind: "welcome", visitors: [], asOwner: true },
+      { kind: "welcome", occupants: [], asOwner: true },
+      { kind: "welcome", occupants: [], asOwner: true },
     ],
     [
       "entered",
@@ -189,9 +189,9 @@ describe("parseServerMessage", () => {
       { kind: "enteredElsewhere" },
     ],
     [
-      "visitorArrived",
+      "occupantArrived",
       {
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id: 1,
         name: "민수",
         at: AT,
@@ -200,7 +200,7 @@ describe("parseServerMessage", () => {
         away: true,
       },
       {
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id: 1,
         name: "민수",
         at: AT,
@@ -209,9 +209,9 @@ describe("parseServerMessage", () => {
       },
     ],
     [
-      "visitorLeft",
-      { kind: "visitorLeft", id: 1, extra: 1 },
-      { kind: "visitorLeft", id: 1 },
+      "occupantLeft",
+      { kind: "occupantLeft", id: 1, extra: 1 },
+      { kind: "occupantLeft", id: 1 },
     ],
     [
       "moved",
@@ -239,56 +239,56 @@ describe("parseServerMessage", () => {
     ["알 수 없는 kind", { kind: "trophyAwarded", id: 1 }],
     ["웹만 보내는 kind", { kind: "leave" }],
     ["지운 kind", { kind: "ball", ball: {} }],
-    ["방문자 목록이 없는 welcome", { kind: "welcome", asOwner: false }],
+    ["입장한 사람 목록이 없는 welcome", { kind: "welcome", asOwner: false }],
     [
-      "방문자 목록이 배열이 아닌 welcome",
-      { kind: "welcome", visitors: {}, asOwner: false },
+      "입장한 사람 목록이 배열이 아닌 welcome",
+      { kind: "welcome", occupants: {}, asOwner: false },
     ],
-    ["주인인지가 없는 welcome", { kind: "welcome", visitors: [] }],
+    ["주인인지가 없는 welcome", { kind: "welcome", occupants: [] }],
     [
       "주인인지가 boolean 이 아닌 welcome",
-      { kind: "welcome", visitors: [], asOwner: "운영자" },
+      { kind: "welcome", occupants: [], asOwner: "운영자" },
     ],
     [
-      "자리 비움이 빠진 방문자",
+      "자리 비움이 빠진 입장한 사람",
       {
         kind: "welcome",
-        visitors: [{ id: 1, name: "민수", at: AT, facing: 0, owner: false }],
+        occupants: [{ id: 1, name: "민수", at: AT, facing: 0, owner: false }],
         asOwner: false,
       },
     ],
     [
-      "자리 비움이 boolean 이 아닌 방문자",
+      "자리 비움이 boolean 이 아닌 입장한 사람",
       {
         kind: "welcome",
-        visitors: [{ ...MINSU, away: "no" }],
+        occupants: [{ ...MINSU, away: "no" }],
         asOwner: false,
       },
     ],
     [
-      "주인인지가 빠진 방문자",
+      "주인인지가 빠진 입장한 사람",
       {
         kind: "welcome",
-        visitors: [{ id: 1, name: "민수", at: AT, facing: 0, away: false }],
+        occupants: [{ id: 1, name: "민수", at: AT, facing: 0, away: false }],
         asOwner: false,
       },
     ],
     [
-      "이름이 열세 글자인 방문자",
+      "이름이 열세 글자인 입장한 사람",
       {
         kind: "welcome",
-        visitors: [{ ...MINSU, name: "가나다라마바사아자차카타파" }],
+        occupants: [{ ...MINSU, name: "가나다라마바사아자차카타파" }],
         asOwner: false,
       },
     ],
     ["id 가 없는 entered", { kind: "entered" }],
-    ["id 가 문자열", { kind: "visitorLeft", id: "1" }],
+    ["id 가 문자열", { kind: "occupantLeft", id: "1" }],
     ["id 가 없는 moved", { kind: "moved", at: AT, facing: FACING }],
     ["위치가 없는 moved", { kind: "moved", id: 1, facing: FACING }],
     [
-      "방향이 NaN 인 visitorArrived",
+      "방향이 NaN 인 occupantArrived",
       {
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id: 1,
         name: "민수",
         at: AT,
@@ -297,12 +297,12 @@ describe("parseServerMessage", () => {
       },
     ],
     [
-      "이름이 없는 visitorArrived",
-      { kind: "visitorArrived", id: 1, at: AT, facing: 0, owner: false },
+      "이름이 없는 occupantArrived",
+      { kind: "occupantArrived", id: 1, at: AT, facing: 0, owner: false },
     ],
     [
-      "주인인지가 없는 visitorArrived",
-      { kind: "visitorArrived", id: 1, name: "민수", at: AT, facing: 0 },
+      "주인인지가 없는 occupantArrived",
+      { kind: "occupantArrived", id: 1, name: "민수", at: AT, facing: 0 },
     ],
     ["id 가 없는 wentAway", { kind: "wentAway" }],
     ["id 가 없는 cameBack", { kind: "cameBack" }],

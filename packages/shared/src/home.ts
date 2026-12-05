@@ -8,12 +8,12 @@ export interface FloorPoint {
 export type Facing = number;
 
 /** 입장할 때마다 서버가 새로 주는 번호입니다. 나갔다가 다시 입장하면 새 번호를 받습니다. */
-export type VisitorId = number;
+export type OccupantId = number;
 
 export const VISITOR_SEATS = 4;
 
-export interface Visitor {
-  readonly id: VisitorId;
+export interface Occupant {
+  readonly id: OccupantId;
   readonly name: string;
   readonly at: FloorPoint;
   readonly facing: Facing;
@@ -46,29 +46,29 @@ export type ClientMessage =
 export type ServerMessage =
   | {
       readonly kind: "welcome";
-      readonly visitors: readonly Visitor[];
+      readonly occupants: readonly Occupant[];
       readonly asOwner: boolean;
     }
-  | { readonly kind: "entered"; readonly id: VisitorId }
+  | { readonly kind: "entered"; readonly id: OccupantId }
   | { readonly kind: "entryRefused" }
   | {
-      readonly kind: "visitorArrived";
-      readonly id: VisitorId;
+      readonly kind: "occupantArrived";
+      readonly id: OccupantId;
       readonly name: string;
       readonly at: FloorPoint;
       readonly facing: Facing;
       readonly owner: boolean;
     }
   | { readonly kind: "enteredElsewhere" }
-  | { readonly kind: "visitorLeft"; readonly id: VisitorId }
+  | { readonly kind: "occupantLeft"; readonly id: OccupantId }
   | {
       readonly kind: "moved";
-      readonly id: VisitorId;
+      readonly id: OccupantId;
       readonly at: FloorPoint;
       readonly facing: Facing;
     }
-  | { readonly kind: "wentAway"; readonly id: VisitorId }
-  | { readonly kind: "cameBack"; readonly id: VisitorId };
+  | { readonly kind: "wentAway"; readonly id: OccupantId }
+  | { readonly kind: "cameBack"; readonly id: OccupantId };
 
 /** 네트워크로 받은 값을 ClientMessage 로 검증합니다. 수는 유한해야 하고, 알 수 없는 필드는 버립니다. */
 export function parseClientMessage(input: unknown): ClientMessage {
@@ -102,14 +102,14 @@ export function parseServerMessage(input: unknown): ServerMessage {
     case "welcome":
       return parseWelcome(input);
     case "entered":
-    case "visitorLeft":
+    case "occupantLeft":
     case "wentAway":
     case "cameBack":
       return { kind, id: parseIdOf(input) };
     case "entryRefused":
     case "enteredElsewhere":
       return { kind };
-    case "visitorArrived":
+    case "occupantArrived":
       return { kind, ...parseArrival(input) };
     case "moved":
       return { kind, id: parseIdOf(input), ...parseAtAndFacing(input) };
@@ -168,14 +168,14 @@ function parseWelcome(input: unknown): ServerMessage {
   if (
     typeof input === "object" &&
     input !== null &&
-    "visitors" in input &&
-    Array.isArray(input.visitors) &&
+    "occupants" in input &&
+    Array.isArray(input.occupants) &&
     "asOwner" in input &&
     typeof input.asOwner === "boolean"
   ) {
     return {
       kind: "welcome",
-      visitors: input.visitors.map(parseVisitor),
+      occupants: input.occupants.map(parseOccupant),
       asOwner: input.asOwner,
     };
   }
@@ -183,7 +183,7 @@ function parseWelcome(input: unknown): ServerMessage {
   throw invalid("a welcome");
 }
 
-function parseVisitor(input: unknown): Visitor {
+function parseOccupant(input: unknown): Occupant {
   if (
     typeof input === "object" &&
     input !== null &&
@@ -196,7 +196,7 @@ function parseVisitor(input: unknown): Visitor {
   throw invalid("{ id, name, at, facing, owner, away }");
 }
 
-function parseArrival(input: unknown): Omit<Visitor, "away"> {
+function parseArrival(input: unknown): Omit<Occupant, "away"> {
   if (
     typeof input === "object" &&
     input !== null &&
@@ -238,7 +238,7 @@ function parseAtAndFacing(input: unknown): {
   throw invalid("{ at, facing }");
 }
 
-function parseIdOf(input: unknown): VisitorId {
+function parseIdOf(input: unknown): OccupantId {
   if (typeof input === "object" && input !== null && "id" in input) {
     return parseFinite(input.id);
   }
