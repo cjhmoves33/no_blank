@@ -8,7 +8,7 @@ export interface SayKeyPress {
   readonly onButton: boolean;
 }
 
-export interface SayInput {
+export interface SayInputState {
   readonly open: boolean;
   readonly focused: boolean;
   readonly typed: string;
@@ -19,7 +19,7 @@ export type SayKeyAnswer = "open" | "focus" | "send" | "close";
 /** 방 안에서 누른 키가 말하기 입력 칸에 무엇을 하는지 정합니다. 아무것도 하지 않으면 null 입니다. */
 export function answerSayKey(
   press: SayKeyPress,
-  input: SayInput,
+  input: SayInputState,
 ): SayKeyAnswer | null {
   if (press.isComposing) {
     return null;

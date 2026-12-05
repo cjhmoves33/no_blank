@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerSayKey, type SayInput, type SayKeyPress } from "./say-keys";
+import { answerSayKey, type SayInputState, type SayKeyPress } from "./say-keys";
 
 const ENTER: SayKeyPress = {
   key: "Enter",
@@ -10,13 +10,13 @@ const ENTER: SayKeyPress = {
 };
 const ESCAPE: SayKeyPress = { ...ENTER, key: "Escape" };
 
-const CLOSED: SayInput = { open: false, focused: false, typed: "" };
+const CLOSED: SayInputState = { open: false, focused: false, typed: "" };
 
-function writing(typed: string): SayInput {
+function writing(typed: string): SayInputState {
   return { open: true, focused: true, typed };
 }
 
-function wandering(typed: string): SayInput {
+function unfocused(typed: string): SayInputState {
   return { open: true, focused: false, typed };
 }
 
@@ -26,7 +26,7 @@ describe("answerSayKey", () => {
   });
 
   it("입력 칸이 열린 채 포커스가 빠져 있으면, Enter 는 쓰던 글을 보내지 않고 포커스를 돌려준다", () => {
-    expect(answerSayKey(ENTER, wandering("안녕"))).toBe("focus");
+    expect(answerSayKey(ENTER, unfocused("안녕"))).toBe("focus");
   });
 
   it("말할 수 있는 글을 쓰고 Enter 를 누르면 보낸다", () => {
@@ -66,7 +66,7 @@ describe("answerSayKey", () => {
 
   it.each([
     ["쓰던 글이 있어도", writing("안녕")],
-    ["포커스가 빠져 있어도", wandering("안녕")],
+    ["포커스가 빠져 있어도", unfocused("안녕")],
   ])("Esc 를 누르면 %s 닫는다", (_label, input) => {
     expect(answerSayKey(ESCAPE, input)).toBe("close");
   });
