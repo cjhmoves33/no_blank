@@ -12,22 +12,22 @@ const ANCHOR = "invisible absolute top-0 left-0";
 const ABOVE_POINT =
   "flex -translate-x-1/2 -translate-y-full flex-col items-center";
 
-export interface NameTagsHandle {
+export interface AboveHeadsHandle {
   readonly place: (places: readonly NameTagPlace[]) => void;
-  readonly placeSelf: (point: ScreenPoint | null) => void;
+  readonly placeSelfBubble: (point: ScreenPoint | null) => void;
 }
 
-export interface NameTagsProps {
-  readonly ref: Ref<NameTagsHandle>;
+export interface AboveHeadsProps {
+  readonly ref: Ref<AboveHeadsHandle>;
   readonly occupants: readonly Occupant[];
   readonly self: OccupantId | null;
   readonly bubbles: SpeechBubbles;
 }
 
-export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
+export function AboveHeads({ ref, occupants, self, bubbles }: AboveHeadsProps) {
   const tags = useRef(new Map<OccupantId, HTMLElement>());
-  const selfTag = useRef<HTMLDivElement>(null);
-  const shownBubbles = useRef(new Map<HTMLElement, SpeechBubble>());
+  const selfBubbleAnchor = useRef<HTMLDivElement>(null);
+  const bubbleElements = useRef(new Map<HTMLElement, SpeechBubble>());
   const selfBubble = self === null ? undefined : bubbles.get(self);
 
   useImperativeHandle(
@@ -40,13 +40,13 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
           moveTo(tag, placeOf.get(id) ?? null);
         }
 
-        hideBubblesPastTheirTime(shownBubbles.current);
+        hideBubblesPastTheirTime(bubbleElements.current);
       },
-      placeSelf(point) {
-        const tag = selfTag.current;
+      placeSelfBubble(point) {
+        const anchor = selfBubbleAnchor.current;
 
-        if (tag) {
-          moveTo(tag, point && belowTopEdge(point, tag.offsetHeight));
+        if (anchor) {
+          moveTo(anchor, point && belowTopEdge(point, anchor.offsetHeight));
         }
       },
     }),
@@ -73,7 +73,9 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
             className={ANCHOR}
           >
             <div className={`${ABOVE_POINT} gap-1`}>
-              {bubble ? <Bubble bubble={bubble} shown={shownBubbles} /> : null}
+              {bubble ? (
+                <Bubble bubble={bubble} elements={bubbleElements} />
+              ) : null}
               <div
                 className={`flex flex-col items-center whitespace-nowrap ${away ? "opacity-50" : ""}`}
               >
@@ -93,9 +95,9 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
         );
       })}
       {self !== null && selfBubble ? (
-        <div ref={selfTag} className={ANCHOR}>
+        <div ref={selfBubbleAnchor} className={ANCHOR}>
           <div className={ABOVE_POINT}>
-            <Bubble bubble={selfBubble} shown={shownBubbles} />
+            <Bubble bubble={selfBubble} elements={bubbleElements} />
           </div>
         </div>
       ) : null}
@@ -105,20 +107,20 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
 
 interface BubbleProps {
   readonly bubble: SpeechBubble;
-  readonly shown: RefObject<Map<HTMLElement, SpeechBubble>>;
+  readonly elements: RefObject<Map<HTMLElement, SpeechBubble>>;
 }
 
-function Bubble({ bubble, shown }: BubbleProps) {
+function Bubble({ bubble, elements }: BubbleProps) {
   return (
     <div
       ref={(element) => {
         if (element) {
-          shown.current.set(element, bubble);
+          elements.current.set(element, bubble);
         }
 
         return () => {
           if (element) {
-            shown.current.delete(element);
+            elements.current.delete(element);
           }
         };
       }}
@@ -146,11 +148,11 @@ function belowTopEdge(point: ScreenPoint, height: number): ScreenPoint {
 }
 
 function hideBubblesPastTheirTime(
-  shown: ReadonlyMap<HTMLElement, SpeechBubble>,
+  elements: ReadonlyMap<HTMLElement, SpeechBubble>,
 ): void {
   const now = performance.now();
 
-  for (const [element, bubble] of shown) {
+  for (const [element, bubble] of elements) {
     element.style.display = isShowing(bubble, now) ? "" : "none";
   }
 }

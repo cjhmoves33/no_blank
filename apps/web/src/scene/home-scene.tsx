@@ -55,10 +55,10 @@ import {
 } from "@/lib/speech-bubbles";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 
+import { AboveHeads, type AboveHeadsHandle } from "./above-heads";
 import { AccountCorner } from "./account-corner";
 import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
 import { InsideControls } from "./inside-controls";
-import { NameTags, type NameTagsHandle } from "./name-tags";
 import { NameWindow } from "./name-window";
 import { OutsidePanel } from "./outside-panel";
 import { ProblemNotice } from "./problem-notice";
@@ -87,7 +87,7 @@ export function HomeScene() {
     track,
     say,
   } = useHome();
-  const nameTags = useRef<NameTagsHandle>(null);
+  const aboveHeads = useRef<AboveHeadsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
   const { stage } = entry;
@@ -137,7 +137,7 @@ export function HomeScene() {
             exitFrom={exitFrom}
             onFrame={track}
             onAboveHead={(point) => {
-              nameTags.current?.placeSelf(point);
+              aboveHeads.current?.placeSelfBubble(point);
             }}
             onEnd={() => {
               dispatch(SHOW_ENDED);
@@ -146,15 +146,15 @@ export function HomeScene() {
           <OtherCharacters
             characters={occupants}
             onNameTags={(places) => {
-              nameTags.current?.place(places);
+              aboveHeads.current?.place(places);
             }}
             onLoadFailed={noticeCharacterLoadFailed}
           />
         </RoomCanvas>
       </ReportRoomError>
       {charactersFailed ? null : (
-        <NameTags
-          ref={nameTags}
+        <AboveHeads
+          ref={aboveHeads}
           occupants={occupants}
           self={stage.kind === "inside" ? stage.id : null}
           bubbles={bubbles}
