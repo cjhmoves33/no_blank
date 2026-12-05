@@ -14,7 +14,7 @@ import {
   startStance,
   ThirdPersonWalk,
 } from "@no-blank/room-scene";
-import type { Visitor } from "@no-blank/shared";
+import type { Occupant } from "@no-blank/shared";
 import { catchError } from "next/error";
 import {
   type ReactNode,
@@ -40,13 +40,13 @@ import {
 import { connectToHome, type HomeConnection } from "@/lib/home-connection";
 import { lastName, rememberName } from "@/lib/last-name";
 import { type MovedPace, paceMoved, startMovedPace } from "@/lib/moved-pace";
+import {
+  changesOccupants,
+  updateOccupants,
+  visitorSeatsTaken,
+} from "@/lib/occupants";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
-import {
-  changesVisitors,
-  updateVisitors,
-  visitorSeatsTaken,
-} from "@/lib/visitors";
 
 import { AccountCorner } from "./account-corner";
 import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
@@ -58,7 +58,7 @@ import { ProblemNotice } from "./problem-notice";
 
 const ROOM = buildRoom(DEFAULT_ROOM);
 
-const NOBODY: readonly Visitor[] = [];
+const NOBODY: readonly Occupant[] = [];
 
 const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
 
@@ -70,7 +70,7 @@ const ReportRoomError = catchError(
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { visitors, entry, exitFrom, beforeShow, dispatch, track } = useHome();
+  const { occupants, entry, exitFrom, beforeShow, dispatch, track } = useHome();
   const nameTags = useRef<NameTagsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
@@ -82,7 +82,7 @@ export function HomeScene() {
     showing && dims && beforeShow !== null
       ? { ...entry, stage: beforeShow }
       : entry;
-  const seatsTaken = visitorSeatsTaken(visitors);
+  const seatsTaken = visitorSeatsTaken(occupants);
   const door = doorOf(controlsEntry, seatsTaken);
   const headcount = headcountOf(controlsEntry, seatsTaken);
 
@@ -125,7 +125,7 @@ export function HomeScene() {
             }}
           />
           <OtherCharacters
-            characters={visitors}
+            characters={occupants}
             onNameTags={(places) => {
               nameTags.current?.place(places);
             }}
@@ -134,13 +134,13 @@ export function HomeScene() {
         </RoomCanvas>
       </ReportRoomError>
       {charactersFailed ? null : (
-        <NameTags ref={nameTags} visitors={visitors} />
+        <NameTags ref={nameTags} occupants={occupants} />
       )}
       <StageControls
         entry={controlsEntry}
         door={door}
         headcount={headcount}
-        visitors={visitors}
+        occupants={occupants}
         notices={
           <>
             {entry.roomFailed ? (
@@ -186,7 +186,7 @@ interface StageControlsProps {
   readonly entry: Entry;
   readonly door: Door;
   readonly headcount: Headcount | null;
-  readonly visitors: readonly Visitor[];
+  readonly occupants: readonly Occupant[];
   readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
 }
@@ -195,7 +195,7 @@ function StageControls({
   entry,
   door,
   headcount,
-  visitors,
+  occupants,
   notices,
   dispatch,
 }: StageControlsProps) {
@@ -221,7 +221,7 @@ function StageControls({
               kind: "open",
               start: startStance(
                 ROOM,
-                visitors.map(({ at }) => at),
+                occupants.map(({ at }) => at),
               ),
             });
           }}
@@ -243,7 +243,7 @@ function StageControls({
                   typed,
                   start: startStance(
                     ROOM,
-                    visitors.map(({ at }) => at),
+                    occupants.map(({ at }) => at),
                   ),
                 });
               }
@@ -320,7 +320,7 @@ function isShow(stage: Entry["stage"]): boolean {
 }
 
 interface Home {
-  readonly visitors: readonly Visitor[];
+  readonly occupants: readonly Occupant[];
   readonly entry: Entry;
   readonly exitFrom: SelfFrame | null;
   readonly beforeShow: Entry["stage"] | null;
@@ -329,7 +329,7 @@ interface Home {
 }
 
 function useHome(): Home {
-  const [visitors, receiveVisitors] = useReducer(updateVisitors, NOBODY);
+  const [occupants, receiveOccupants] = useReducer(updateOccupants, NOBODY);
   const [entry, setEntry] = useState(INITIAL_ENTRY);
   const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
   const [beforeShow, setBeforeShow] = useState<Entry["stage"] | null>(null);
@@ -394,8 +394,8 @@ function useHome(): Home {
 
   useEffect(() => {
     const opened = connectToHome((event) => {
-      if (changesVisitors(event)) {
-        receiveVisitors(event);
+      if (changesOccupants(event)) {
+        receiveOccupants(event);
       }
 
       dispatch(event);
@@ -434,5 +434,5 @@ function useHome(): Home {
     };
   }, [dispatch]);
 
-  return { visitors, entry, exitFrom, beforeShow, dispatch, track };
+  return { occupants, entry, exitFrom, beforeShow, dispatch, track };
 }

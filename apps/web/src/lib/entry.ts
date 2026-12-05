@@ -4,9 +4,9 @@ import {
   LONGEST_NAME,
   type NameProblem,
   nameProblem,
+  type OccupantId,
   parseName,
   VISITOR_SEATS,
-  type VisitorId,
 } from "@no-blank/shared";
 
 import type { HomeEvent } from "./home-connection";
@@ -21,10 +21,10 @@ type Stage =
   | { readonly kind: "entering"; readonly start: Stance }
   | {
       readonly kind: "arriving";
-      readonly id: VisitorId;
+      readonly id: OccupantId;
       readonly start: Stance;
     }
-  | { readonly kind: "inside"; readonly id: VisitorId; readonly start: Stance }
+  | { readonly kind: "inside"; readonly id: OccupantId; readonly start: Stance }
   | { readonly kind: "leaving"; readonly notice: ExitReason | null };
 
 type Entering = Extract<Stage, { kind: "entering" }>;
@@ -66,7 +66,7 @@ export type Door =
   | "open";
 
 export interface Headcount {
-  readonly inside: number;
+  readonly visitors: number;
   readonly seats: number;
 }
 
@@ -144,7 +144,7 @@ export function headcountOf(
   seatsTaken: number,
 ): Headcount | null {
   return entry.link === "linked"
-    ? { inside: seatsTaken, seats: VISITOR_SEATS }
+    ? { visitors: seatsTaken, seats: VISITOR_SEATS }
     : null;
 }
 
@@ -334,7 +334,7 @@ function fromSeated(entry: Entry, seated: Seated, event: EntryEvent): Stepped {
     return stay(sentOut(entry, "disconnected"));
   }
 
-  if (event.kind === "visitorLeft" && event.id === seated.id) {
+  if (event.kind === "occupantLeft" && event.id === seated.id) {
     return stay(sentOut(entry, "away"));
   }
 

@@ -1,5 +1,5 @@
 import type { NameTagPlace } from "@no-blank/room-scene";
-import type { Visitor, VisitorId } from "@no-blank/shared";
+import type { Occupant, OccupantId } from "@no-blank/shared";
 import { type Ref, useImperativeHandle, useRef } from "react";
 
 export interface NameTagsHandle {
@@ -8,11 +8,11 @@ export interface NameTagsHandle {
 
 export interface NameTagsProps {
   readonly ref: Ref<NameTagsHandle>;
-  readonly visitors: readonly Visitor[];
+  readonly occupants: readonly Occupant[];
 }
 
-export function NameTags({ ref, visitors }: NameTagsProps) {
-  const tags = useRef(new Map<VisitorId, HTMLElement>());
+export function NameTags({ ref, occupants }: NameTagsProps) {
+  const tags = useRef(new Map<OccupantId, HTMLElement>());
 
   useImperativeHandle(
     ref,
@@ -36,7 +36,7 @@ export function NameTags({ ref, visitors }: NameTagsProps) {
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden">
-      {visitors.map(({ id, name, away, owner }) => (
+      {occupants.map(({ id, name, away, owner }) => (
         <div
           key={id}
           ref={(tag) => {

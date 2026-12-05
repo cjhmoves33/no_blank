@@ -11,9 +11,9 @@ export type {
   Facing,
   FloorPoint,
   NameProblem,
+  Occupant,
+  OccupantId,
   ServerMessage,
-  Visitor,
-  VisitorId,
 } from "./home.js";
 export {
   LONGEST_NAME,
