@@ -85,7 +85,7 @@ export function SayInput({ onSay }: SayInputProps) {
           }}
         />
         <span
-          className={`absolute top-1/2 right-4 -translate-y-1/2 text-xs ${problem === "tooLong" ? "font-bold text-[#c2506a]" : "text-[#8a8096]"}`}
+          className={`pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-xs ${problem === "tooLong" ? "font-bold text-[#c2506a]" : "text-[#8a8096]"}`}
         >
           {length}/{LONGEST_SPEECH}
         </span>
