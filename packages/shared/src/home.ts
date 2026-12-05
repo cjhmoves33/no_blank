@@ -134,10 +134,12 @@ function parseOccupantUpdate(kind: unknown, input: unknown): ServerMessage {
 
 export const LONGEST_NAME = 12;
 
-const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
-// 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.
-const VISIBLE =
-  /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
+// 이모지는 ZWJ, 변형 선택자, 태그 문자처럼 그 자체로는 보이지 않는 글자를 이어 붙여 만들므로, 이모지를 뺀 나머지만 검사합니다.
+const EMOJI = /\p{RGI_Emoji}/gv;
+// 점자 빈칸(U+2800)은 기호로 분류되고 Default_Ignorable_Code_Point 도 아니지만 화면에 아무것도 그리지 않습니다.
+const INVISIBLE =
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+const VISIBLE = /[\p{L}\p{N}\p{S}\p{P}]/u;
 
 export type NameProblem = "empty" | "tooLong" | "invisible";
 
@@ -177,7 +179,7 @@ function textProblem(text: string, longest: number): NameProblem | null {
     return "tooLong";
   }
 
-  if (!VISIBLE.test(text) || INVISIBLE.test(text)) {
+  if (!VISIBLE.test(text) || INVISIBLE.test(text.replace(EMOJI, ""))) {
     return "invisible";
   }
 

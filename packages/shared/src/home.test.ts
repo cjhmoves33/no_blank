@@ -33,6 +33,17 @@ describe("parseName", () => {
       "\u2764\uFE0F",
       "\u2764\uFE0F",
     ],
+    [
+      "태그 문자로 만든 깃발 이모지는 남긴다",
+      "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+      "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+    ],
+    ["키캡 이모지는 남긴다", "1\uFE0F\u20E3", "1\uFE0F\u20E3"],
+    [
+      "피부색을 바꾼 이모지는 남긴다",
+      "\u{1F44D}\u{1F3FD}",
+      "\u{1F44D}\u{1F3FD}",
+    ],
   ])("%s", (_label, input, expected) => {
     expect(parseName(input)).toBe(expected);
     expect(nameProblem(input)).toBeNull();
@@ -53,6 +64,14 @@ describe("parseName", () => {
     ["반각 한글 채움 문자뿐인 이름", "invisible", "\uFFA0"],
     ["한글 초성 채움 문자뿐인 이름", "invisible", "\u115F"],
     ["점자 빈칸뿐인 이름", "invisible", "\u2800"],
+    ["이모지가 아닌 글자 사이에 ZWJ 가 든 이름", "invisible", "민\u200D수"],
+    ["이모지가 아닌 글자에 변형 선택자가 붙은 이름", "invisible", "민수\uFE0F"],
+    ["한글 채움 문자가 섞인 이름", "invisible", "민수\u3164"],
+    ["반각 한글 채움 문자가 섞인 이름", "invisible", "민\uFFA0수"],
+    ["한글 초성 채움 문자가 섞인 이름", "invisible", "\u115F민수"],
+    ["CGJ 가 섞인 이름", "invisible", "민\u034F수"],
+    ["점자 빈칸이 섞인 이름", "invisible", "민\u2800수"],
+    ["행간 주석 문자가 든 이름", "invisible", "민수\uFFF9"],
   ])("%s 는 %s 로 거부한다", (_label, problem, input) => {
     expect(nameProblem(input)).toBe(problem);
     expect(() => parseName(input)).toThrow("Invalid home message");
@@ -110,6 +129,17 @@ describe("parseClientMessage", () => {
       { kind: "say", text: "가".repeat(50).normalize("NFD") },
       { kind: "say", text: "가".repeat(50) },
     ],
+    [
+      "태그 문자로 만든 깃발 이모지가 든 say",
+      {
+        kind: "say",
+        text: "골! \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+      },
+      {
+        kind: "say",
+        text: "골! \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+      },
+    ],
   ])("%s 메시지를 읽고 알 수 없는 필드는 버린다", (_label, input, expected) => {
     expect(parseClientMessage(input)).toEqual(expected);
   });
@@ -142,6 +172,7 @@ describe("parseClientMessage", () => {
       { kind: "say", text: "\u202E안녕" },
     ],
     ["글이 한글 채움 문자뿐인 say", { kind: "say", text: "\u3164\u3164" }],
+    ["글에 한글 채움 문자가 섞인 say", { kind: "say", text: "안녕\u3164" }],
     ["위치가 없는 enter", { kind: "enter", name: "민수", facing: FACING }],
     ["방향이 없는 enter", { kind: "enter", name: "민수", at: AT }],
     ["위치가 없는 enterAsOwner", { kind: "enterAsOwner", facing: FACING }],
