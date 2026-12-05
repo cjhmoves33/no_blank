@@ -16,7 +16,9 @@ import {
 } from "../accounts/accounts.js";
 import { findSessionAccount, startSession } from "../accounts/sessions.js";
 import { buildApp } from "../app.js";
+import { createDb } from "../db/client.js";
 import { accounts } from "../db/schema.js";
+import { createDbRelay } from "../test/create-db-relay.js";
 import { createTestDb } from "../test/create-test-db.js";
 
 const WEB = "http://localhost:3000";
@@ -345,6 +347,82 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
         "access-control-allow-methods": "POST",
         "access-control-allow-headers": "content-type",
       });
+    });
+  });
+
+  describe("DB 가 답하지 않으면", () => {
+    const RIGHT = { loginId: "operator", password: PASSWORD };
+    let relay: Awaited<ReturnType<typeof createDbRelay>>;
+    let relayedPool: ReturnType<typeof createDb>["pool"];
+
+    beforeEach(async () => {
+      relay = await createDbRelay(testDb.url);
+
+      const relayed = createDb(relay.url);
+
+      relayedPool = relayed.pool;
+      await app.close();
+      app = await buildApp({ db: relayed.db, webOrigin: WEB });
+    });
+
+    afterEach(async () => {
+      await relayedPool.end();
+      await relay.close();
+    });
+
+    function checkSession(cookie: string) {
+      return app.inject({
+        method: "GET",
+        url: "/api/session",
+        headers: { cookie },
+      });
+    }
+
+    /** 응답이 올 때까지 가짜 시계를 1초씩 넘깁니다. 응답이 오지 않으면 실제 시간 3초 뒤에 실패합니다. */
+    async function statusCodesAsTimePasses(
+      requests: ReturnType<typeof checkSession>[],
+    ): Promise<number[]> {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+      let statusCodes: number[] | undefined;
+
+      void Promise.all(requests).then((responses) => {
+        statusCodes = responses.map((response) => response.statusCode);
+      });
+
+      return vi.waitFor(
+        () => {
+          vi.advanceTimersByTime(1000);
+
+          if (statusCodes === undefined) {
+            throw new Error("아직 응답하지 않았습니다");
+          }
+
+          return statusCodes;
+        },
+        { timeout: 3000 },
+      );
+    }
+
+    it("새 연결을 맺을 때 답하지 않으면 로그인과 세션 확인은 오래 기다리지 않고 500 을 받는다", async () => {
+      relay.stopAnswering();
+
+      expect(
+        await statusCodesAsTimePasses([
+          logIn(RIGHT),
+          checkSession("session=token-from-yesterday"),
+        ]),
+      ).toEqual([500, 500]);
+    });
+
+    it("맺어 둔 연결로 물을 때 답하지 않게 되면 세션 확인은 오래 기다리지 않고 500 을 받는다", async () => {
+      const cookie = cookieOf(await logIn(RIGHT));
+
+      relay.stopAnswering();
+
+      expect(await statusCodesAsTimePasses([checkSession(cookie)])).toEqual([
+        500,
+      ]);
     });
   });
 });
