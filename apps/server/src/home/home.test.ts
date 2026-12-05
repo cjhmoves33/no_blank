@@ -76,7 +76,7 @@ describe("연결", () => {
     const { deliveries } = play([connect(first)]);
 
     expect(inbox(deliveries, first)).toEqual([
-      { kind: "welcome", visitors: [], asOwner: false },
+      { kind: "welcome", occupants: [], asOwner: false },
     ]);
     expect(inbox(deliveries, second)).toEqual([]);
   });
@@ -97,7 +97,7 @@ describe("입장", () => {
     for (const other of [second, third]) {
       expect(inbox(deliveries, other)).toEqual([
         {
-          kind: "visitorArrived",
+          kind: "occupantArrived",
           id,
           name: "민수",
           at: AT,
@@ -120,7 +120,7 @@ describe("입장", () => {
     expect(inbox(deliveries, third)).toEqual([
       {
         kind: "welcome",
-        visitors: [
+        occupants: [
           {
             id: idOf(firstIn.deliveries, first),
             name: "민수",
@@ -182,10 +182,10 @@ describe("주인 자리", () => {
     const visitor = play([connect(second)], owner.home);
 
     expect(inbox(owner.deliveries, first)).toEqual([
-      { kind: "welcome", visitors: [], asOwner: true },
+      { kind: "welcome", occupants: [], asOwner: true },
     ]);
     expect(inbox(visitor.deliveries, second)).toEqual([
-      { kind: "welcome", visitors: [], asOwner: false },
+      { kind: "welcome", occupants: [], asOwner: false },
     ]);
   });
 
@@ -198,7 +198,7 @@ describe("주인 자리", () => {
 
     expect(inbox(deliveries, second)).toEqual([
       {
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id: idOf(deliveries, first),
         name: "운영자",
         at: AT,
@@ -260,13 +260,13 @@ describe("주인 자리", () => {
 
     expect(inbox(deliveries, first)).toEqual([
       { kind: "enteredElsewhere" },
-      { kind: "visitorLeft", id: before },
-      expect.objectContaining({ kind: "visitorArrived", id: after }),
+      { kind: "occupantLeft", id: before },
+      expect.objectContaining({ kind: "occupantArrived", id: after }),
     ]);
     expect(inbox(deliveries, third)).toEqual([
-      { kind: "visitorLeft", id: before },
+      { kind: "occupantLeft", id: before },
       expect.objectContaining({
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id: after,
         owner: true,
       }),
@@ -274,7 +274,7 @@ describe("주인 자리", () => {
     expect(inbox(play([connect(fourth)], home).deliveries, fourth)).toEqual([
       {
         kind: "welcome",
-        visitors: [expect.objectContaining({ id: after, owner: true })],
+        occupants: [expect.objectContaining({ id: after, owner: true })],
         asOwner: false,
       },
     ]);
@@ -290,7 +290,7 @@ describe("주인 자리", () => {
 
     expect(inbox(deliveries, first)).toEqual([
       expect.objectContaining({
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         name: "운영자",
         owner: false,
       }),
@@ -360,7 +360,7 @@ describe("위치", () => {
     expect(inbox(deliveries, second)).toEqual([
       {
         kind: "welcome",
-        visitors: [
+        occupants: [
           {
             id: idOf(entered.deliveries, first),
             name: "민수",
@@ -389,13 +389,13 @@ describe("나가기", () => {
 
     for (const everyone of [first, second, third]) {
       expect(inbox(left.deliveries, everyone)).toEqual([
-        { kind: "visitorLeft", id },
+        { kind: "occupantLeft", id },
       ]);
     }
 
     expect(
       inbox(play([connect(fourth)], left.home).deliveries, fourth),
-    ).toEqual([{ kind: "welcome", visitors: [], asOwner: false }]);
+    ).toEqual([{ kind: "welcome", occupants: [], asOwner: false }]);
   });
 
   it("나간 사람은 관중으로 남아 다른 사람의 움직임을 듣고, 다시 입장하면 새 번호를 받는다", () => {
@@ -455,12 +455,12 @@ describe("연결 끊김", () => {
     );
 
     expect(gone.deliveries).toEqual([
-      { to: second, message: { kind: "visitorLeft", id } },
-      { to: third, message: { kind: "visitorLeft", id } },
+      { to: second, message: { kind: "occupantLeft", id } },
+      { to: third, message: { kind: "occupantLeft", id } },
     ]);
     expect(
       inbox(play([connect(fourth)], gone.home).deliveries, fourth),
-    ).toEqual([{ kind: "welcome", visitors: [], asOwner: false }]);
+    ).toEqual([{ kind: "welcome", occupants: [], asOwner: false }]);
   });
 
   it("관중의 연결이 끊기면 아무에게도 알리지 않고, 그 뒤의 소식도 보내지 않는다", () => {
@@ -521,7 +521,7 @@ describe("자리 비움", () => {
     expect(inbox(deliveries, third)).toEqual([
       {
         kind: "welcome",
-        visitors: [
+        occupants: [
           expect.objectContaining({ name: "민수", away: false }),
           expect.objectContaining({ name: "지우", away: true }),
         ],
@@ -556,8 +556,8 @@ describe("자리 비움 10분", () => {
     );
 
     expect(deliveries).toEqual([
-      { to: first, message: { kind: "visitorLeft", id } },
-      { to: second, message: { kind: "visitorLeft", id } },
+      { to: first, message: { kind: "occupantLeft", id } },
+      { to: second, message: { kind: "occupantLeft", id } },
     ]);
   });
 
@@ -590,7 +590,7 @@ describe("자리 비움 10분", () => {
     expect(again.deliveries).toEqual([]);
     expect(
       play([{ kind: "ticked", now: 10 * MINUTE }], again.home).deliveries,
-    ).toContainEqual({ to: second, message: { kind: "visitorLeft", id } });
+    ).toContainEqual({ to: second, message: { kind: "occupantLeft", id } });
   });
 
   it("돌아왔다가 다시 자리를 비우면 10분을 처음부터 다시 잰다", () => {
@@ -608,7 +608,7 @@ describe("자리 비움 10분", () => {
     ).toEqual([]);
     expect(
       play([{ kind: "ticked", now: 14 * MINUTE }], awayAgain).deliveries,
-    ).toContainEqual({ to: second, message: { kind: "visitorLeft", id } });
+    ).toContainEqual({ to: second, message: { kind: "occupantLeft", id } });
   });
 });
 

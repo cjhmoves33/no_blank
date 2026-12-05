@@ -1,10 +1,10 @@
 import {
   type Facing,
   type FloorPoint,
+  type Occupant,
+  type OccupantId,
   type ServerMessage,
-  type Visitor,
   VISITOR_SEATS,
-  type VisitorId,
 } from "@no-blank/shared";
 
 const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
@@ -18,7 +18,7 @@ export interface Owner {
 
 interface Seat {
   readonly connection: ConnectionId;
-  readonly id: VisitorId;
+  readonly id: OccupantId;
   readonly name: string;
   readonly at: FloorPoint;
   readonly facing: Facing;
@@ -30,7 +30,7 @@ export interface Home {
   readonly connections: readonly ConnectionId[];
   readonly owners: ReadonlyMap<ConnectionId, Owner>;
   readonly seats: readonly Seat[];
-  readonly nextId: VisitorId;
+  readonly nextId: OccupantId;
 }
 
 export type HomeEvent =
@@ -119,7 +119,7 @@ function connect(
     home: { ...home, connections: [...home.connections, connection], owners },
     deliveries: send([connection], {
       kind: "welcome",
-      visitors: home.seats.map(visitorOf),
+      occupants: home.seats.map(occupantOf),
       asOwner: owner !== null,
     }),
   };
@@ -217,7 +217,7 @@ function sit(
     deliveries: [
       ...send([connection], { kind: "entered", id }),
       ...send(everyoneBut(home, connection), {
-        kind: "visitorArrived",
+        kind: "occupantArrived",
         id,
         name,
         at,
@@ -262,7 +262,7 @@ function leave(home: Home, connection: ConnectionId): Stepped {
 
   return {
     home: { ...home, seats: home.seats.filter((seated) => seated !== seat) },
-    deliveries: send(home.connections, { kind: "visitorLeft", id: seat.id }),
+    deliveries: send(home.connections, { kind: "occupantLeft", id: seat.id }),
   };
 }
 
@@ -325,7 +325,14 @@ function reseat(home: Home, changed: Seat): Home {
   };
 }
 
-function visitorOf({ id, name, at, facing, awaySince, owner }: Seat): Visitor {
+function occupantOf({
+  id,
+  name,
+  at,
+  facing,
+  awaySince,
+  owner,
+}: Seat): Occupant {
   return { id, name, at, facing, away: awaySince !== null, owner };
 }
 

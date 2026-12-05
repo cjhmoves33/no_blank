@@ -196,14 +196,14 @@ describe("API", () => {
         const visitor = await connect();
 
         expect(owner.inbox).toEqual([
-          { kind: "welcome", visitors: [], asOwner: true },
+          { kind: "welcome", occupants: [], asOwner: true },
         ]);
 
         const id = await enterAsOwner(owner);
 
         await vi.waitFor(() => {
           expect(visitor.inbox).toContainEqual({
-            kind: "visitorArrived",
+            kind: "occupantArrived",
             id,
             name: "운영자",
             at: AT,
@@ -217,7 +217,7 @@ describe("API", () => {
         const visitor = await connect({ cookie: "session=forged" });
 
         expect(visitor.inbox).toEqual([
-          { kind: "welcome", visitors: [], asOwner: false },
+          { kind: "welcome", occupants: [], asOwner: false },
         ]);
       });
     });
@@ -227,14 +227,14 @@ describe("API", () => {
       const second = await connect();
 
       expect(first.inbox).toEqual([
-        { kind: "welcome", visitors: [], asOwner: false },
+        { kind: "welcome", occupants: [], asOwner: false },
       ]);
 
       const id = await enter(first, "민수");
 
       await vi.waitFor(() => {
         expect(second.inbox).toContainEqual({
-          kind: "visitorArrived",
+          kind: "occupantArrived",
           id,
           name: "민수",
           at: AT,
@@ -281,7 +281,7 @@ describe("API", () => {
 
         await vi.waitFor(() => {
           expect(first.closes).toEqual([1008]);
-          expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
+          expect(second.inbox).toContainEqual({ kind: "occupantLeft", id });
         });
       },
     );
@@ -301,7 +301,7 @@ describe("API", () => {
       const id = await enter(listener, "지수");
 
       expect(listener.inbox).toEqual([
-        { kind: "welcome", visitors: [], asOwner: false },
+        { kind: "welcome", occupants: [], asOwner: false },
         { kind: "entered", id },
       ]);
     });
@@ -322,7 +322,7 @@ describe("API", () => {
 
       await vi.waitFor(() => {
         expect(first.closes).toHaveLength(1);
-        expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
+        expect(second.inbox).toContainEqual({ kind: "occupantLeft", id });
       });
     });
 
@@ -342,7 +342,7 @@ describe("API", () => {
       // 홈은 1초마다 자리 비움 시간을 확인하므로, 실제 시간으로 1초 남짓 기다립니다.
       await vi.waitFor(
         () => {
-          expect(second.inbox).toContainEqual({ kind: "visitorLeft", id });
+          expect(second.inbox).toContainEqual({ kind: "occupantLeft", id });
         },
         { timeout: 2000 },
       );
@@ -368,7 +368,7 @@ describe("API", () => {
 
         await vi.waitFor(() => {
           expect(silent.closes).toHaveLength(1);
-          expect(listener.inbox).toContainEqual({ kind: "visitorLeft", id });
+          expect(listener.inbox).toContainEqual({ kind: "occupantLeft", id });
         });
       });
 
@@ -413,7 +413,7 @@ describe("API", () => {
       second.socket.close();
 
       await vi.waitFor(() => {
-        expect(first.inbox).toContainEqual({ kind: "visitorLeft", id });
+        expect(first.inbox).toContainEqual({ kind: "occupantLeft", id });
       });
     });
   });
@@ -466,7 +466,7 @@ describe("세션을 찾는 DB 가 연결만 받고 답하지 않으면", () => {
         () => {
           vi.advanceTimersByTime(1000);
           expect(inbox).toEqual([
-            { kind: "welcome", visitors: [], asOwner: false },
+            { kind: "welcome", occupants: [], asOwner: false },
           ]);
         },
         { timeout: 3000 },
