@@ -1,4 +1,4 @@
-import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
+import type { Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Vector3 } from "three";
@@ -6,17 +6,15 @@ import { Vector3 } from "three";
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
 import { LoadFailure } from "./load-failure";
-import { NAME_TAG_LIFT } from "./measurements";
+import { nameTagPoint, type ScreenPoint } from "./name-tag-point";
 
 export interface OtherCharacter extends Stance {
   readonly id: number;
 }
 
-/** 이름표를 둘 화면 위의 점입니다. 캔버스의 왼쪽 위에서 잰 픽셀이며, 이름표의 아래 가운데가 이 점에 옵니다. */
-export interface NameTagPlace {
+/** 그 사람의 이름표를 둘 화면 위의 점입니다. 이름표의 아래 가운데가 이 점에 옵니다. */
+export interface NameTagPlace extends ScreenPoint {
   readonly id: number;
-  readonly x: number;
-  readonly y: number;
 }
 
 export interface OtherCharactersProps {
@@ -67,20 +65,11 @@ export function OtherCharacters({
       }
 
       handle.pose(glided.stance, glided.walking);
-      head
-        .set(
-          glided.stance.at.x,
-          CHARACTER_HEIGHT + NAME_TAG_LIFT,
-          glided.stance.at.z,
-        )
-        .project(camera);
 
-      if (head.z < 1) {
-        places.push({
-          id: character.id,
-          x: ((head.x + 1) / 2) * size.width,
-          y: ((1 - head.y) / 2) * size.height,
-        });
+      const point = nameTagPoint(glided.stance.at, { camera, size }, head);
+
+      if (point !== null) {
+        places.push({ id: character.id, ...point });
       }
     }
 
