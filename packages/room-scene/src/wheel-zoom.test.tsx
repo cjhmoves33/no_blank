@@ -3,7 +3,7 @@ import {
   CHARACTER_HEIGHT,
   DEFAULT_ROOM,
 } from "@no-blank/room-rules";
-import { MathUtils, type PerspectiveCamera, Vector3 } from "three";
+import { Vector3 } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DioramaCamera } from "./diorama-camera";
@@ -11,7 +11,7 @@ import { dioramaView } from "./diorama-view";
 import { KeepZoom } from "./kept-zoom";
 import { DIORAMA } from "./measurements";
 import { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
-import { renderOnSurface, wheelAt } from "./test-scene";
+import { renderOnSurface, scaleOf, SURFACE, wheelAt } from "./test-scene";
 import { startStance } from "./third-person-view";
 import { type SelfFrame, ThirdPersonWalk } from "./third-person-walk";
 
@@ -39,7 +39,7 @@ const SETTLED = 240;
 const WHOLE_FLIGHT = 70;
 const STILL: SelfFrame = {
   stance: START,
-  view: dioramaView(ROOM.layout, 1280 / 800),
+  view: dioramaView(ROOM.layout, SURFACE.width / SURFACE.height),
 };
 const LOOK_AT_START = new Vector3(
   START.at.x,
@@ -47,18 +47,11 @@ const LOOK_AT_START = new Vector3(
   START.at.z,
 );
 
-function scaleOf(camera: PerspectiveCamera): number {
-  return (
-    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
-    Math.tan(MathUtils.degToRad(camera.fov) / 2)
-  );
-}
-
 describe("디오라마 시점의 휠 줌", () => {
   it("휠을 위로 한 칸 굴리면 0.25초 동안 남은 차이의 63%를 따라가고, 결국 1.08배가 된다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -78,7 +71,7 @@ describe("디오라마 시점에서 빠질 때", () => {
   it("줌했더라도 카메라를 줌하지 않은 디오라마 화면으로 되돌려, 다음 시점이 좁힌 화각에서 시작하지 않는다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -86,7 +79,7 @@ describe("디오라마 시점에서 빠질 때", () => {
     await renderer.advanceFrames(SETTLED, FRAME);
     await renderer.update(<KeepZoom>{null}</KeepZoom>);
 
-    const unzoomed = dioramaView(ROOM.layout, 1280 / 800);
+    const unzoomed = dioramaView(ROOM.layout, SURFACE.width / SURFACE.height);
 
     expect(camera.fov).toBe(DIORAMA.fov);
     expect(
@@ -97,7 +90,10 @@ describe("디오라마 시점에서 빠질 때", () => {
 
 describe("캔버스 위의 휠", () => {
   it.each([
-    { view: "디오라마 시점", element: <DioramaCamera room={ROOM} /> },
+    {
+      view: "디오라마 시점",
+      element: <DioramaCamera room={ROOM} tilts={false} />,
+    },
     {
       view: "3인칭 시점",
       element: <ThirdPersonWalk room={ROOM} start={START} />,
@@ -155,7 +151,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
     await renderer.advanceFrames(SETTLED, FRAME);
     await renderer.update(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
     await renderer.advanceFrames(1, FRAME);
@@ -172,7 +168,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
   it("나가기 연출은 들어가기 전에 휠로 정한 디오라마 줌으로 돌아간다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 
@@ -216,7 +212,7 @@ describe("단계가 바뀌어도 남는 줌", () => {
   it("입장 연출은 줌이 따라가는 도중에도 그 순간 보이던 화면에서 출발한다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={false} />
       </KeepZoom>,
     );
 

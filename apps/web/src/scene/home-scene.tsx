@@ -117,6 +117,7 @@ export function HomeScene() {
           <SelfView
             stage={stage}
             dims={dims}
+            tilts={!reducedMotion}
             exitFrom={exitFrom}
             onFrame={track}
             onEnd={() => {
@@ -267,20 +268,28 @@ function StageControls({
 interface SelfViewProps {
   readonly stage: Entry["stage"];
   readonly dims: boolean;
+  readonly tilts: boolean;
   readonly exitFrom: SelfFrame | null;
   readonly onFrame: (frame: SelfFrame) => void;
   readonly onEnd: () => void;
 }
 
-function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
+function SelfView({
+  stage,
+  dims,
+  tilts,
+  exitFrom,
+  onFrame,
+  onEnd,
+}: SelfViewProps) {
   switch (stage.kind) {
     case "watching":
     case "naming":
     case "entering":
-      return <DioramaCamera room={ROOM} />;
+      return <DioramaCamera room={ROOM} tilts={tilts} />;
     case "arriving":
       return dims ? (
-        <DioramaCamera room={ROOM} />
+        <DioramaCamera room={ROOM} tilts={tilts} />
       ) : (
         <EntryFlight
           room={ROOM}
@@ -295,7 +304,7 @@ function SelfView({ stage, dims, exitFrom, onFrame, onEnd }: SelfViewProps) {
       );
     case "leaving":
       if (exitFrom === null) {
-        return <DioramaCamera room={ROOM} />;
+        return <DioramaCamera room={ROOM} tilts={tilts} />;
       }
 
       return dims ? (

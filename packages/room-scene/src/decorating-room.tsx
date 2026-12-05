@@ -1,6 +1,6 @@
 import { type FloorSize, floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
@@ -10,9 +10,9 @@ import {
   roomWithoutHeld,
 } from "./decorating";
 import { FurniturePreview } from "./furniture-preview";
-import { ndcOf, type NdcPoint } from "./ndc";
 import { POINTING_NOWHERE, pointingOf } from "./pointing";
 import { Room } from "./room";
+import { useCursor } from "./use-cursor";
 import { isShortcut, isTyping } from "./walk-controls";
 
 export interface DecoratingRoomProps {
@@ -71,37 +71,30 @@ function usePointing(
   const { width, depth } = floor;
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
-  const cursor = useRef<NdcPoint | null>(null);
+  const cursorRef = useCursor(surface);
   const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
-      cursor.current = ndcOf(surface, event);
-    };
-
     const leave = () => {
-      cursor.current = null;
       dispatch({ type: "point", pointing: POINTING_NOWHERE });
     };
 
-    surface.addEventListener("pointermove", move);
     surface.addEventListener("pointerleave", leave);
 
     return () => {
-      surface.removeEventListener("pointermove", move);
       surface.removeEventListener("pointerleave", leave);
     };
   }, [surface, dispatch]);
 
   useFrame(() => {
-    if (!room || !cursor.current) {
+    if (!room || !cursorRef.current) {
       return;
     }
 
     // three.js 는 카메라의 월드 행렬을 그릴 때에야 갱신하므로, 이 프레임에 옮긴 카메라로 찾으려면 먼저 갱신합니다.
     camera.updateMatrixWorld();
     raycaster.setFromCamera(
-      new Vector2(cursor.current.x, cursor.current.y),
+      new Vector2(cursorRef.current.x, cursorRef.current.y),
       camera,
     );
 

@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 
-import type { CameraView } from "./diorama-view";
+import { approachNumber } from "./approach";
+import { type CameraView, screenAxesOf } from "./diorama-view";
 import { THIRD_PERSON, ZOOM } from "./measurements";
 import type { NdcPoint } from "./ndc";
 
@@ -65,8 +66,6 @@ export function zoomDiorama(
   };
 }
 
-const UP = new Vector3(0, 1, 0);
-
 export function zoomedView(
   base: CameraView,
   { scale, centerOnUnzoomed }: DioramaZoom,
@@ -74,11 +73,9 @@ export function zoomedView(
 ): CameraView {
   const position = new Vector3(...base.position);
   const target = new Vector3(...base.target);
-  const forward = target.clone().sub(position);
   const halfTan = Math.tan(MathUtils.degToRad(base.fov) / 2);
-  const halfHeight = forward.length() * halfTan;
-  const right = forward.clone().cross(UP).normalize();
-  const up = right.clone().cross(forward).normalize();
+  const halfHeight = position.distanceTo(target) * halfTan;
+  const { right, up } = screenAxesOf(base);
   const shift = right
     .multiplyScalar(centerOnUnzoomed.x * halfHeight * aspect)
     .addScaledVector(up, centerOnUnzoomed.y * halfHeight);
@@ -99,7 +96,7 @@ export function zoomDistance(distance: number, notches: number): number {
 }
 
 export function follow(shown: number, target: number, seconds: number): number {
-  return target + (shown - target) * Math.exp(-seconds / ZOOM.followTime);
+  return approachNumber(shown, target, { seconds, time: ZOOM.followTime });
 }
 
 export function followZoom(

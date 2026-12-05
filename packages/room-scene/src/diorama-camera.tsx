@@ -8,11 +8,20 @@ import { type CameraView, dioramaView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
 import { useKeptZoom } from "./kept-zoom";
 import { LONGEST_FRAME } from "./measurements";
+import {
+  cameraTiltAwayFrom,
+  followTilt,
+  NO_TILT,
+  type Tilt,
+  tiltedView,
+} from "./tilt";
+import { useCursor } from "./use-cursor";
 import { useWheelZoom } from "./wheel-zoom";
 import { type DioramaZoom, followZoom, zoomDiorama, zoomedView } from "./zoom";
 
 export interface DioramaCameraProps {
   readonly room: BuiltRoom;
+  readonly tilts: boolean;
 }
 
 interface Unzoomed {
@@ -20,12 +29,18 @@ interface Unzoomed {
   readonly aspect: number;
 }
 
+interface Shown {
+  readonly zoom: DioramaZoom;
+  readonly tilt: Tilt;
+}
+
 /**
  * 캔버스의 카메라를 디오라마 시점에 둡니다. 화면 크기가 바뀌면 방이 다시 화면에 꼭 맞게 거리를 고칩니다.
  * 휠로 커서 쪽을 조금 확대하거나 축소할 수 있고, 화면은 휠로 정한 줌을 부드럽게 따라갑니다.
+ * tilts 이면 커서를 따라 살짝 기울고, 커서가 캔버스를 떠나면 제자리로 돌아옵니다.
  * 빠질 때는 카메라를 1배 화면으로 되돌려서, 다음 시점이 좁힌 화각에서 시작하지 않게 합니다.
  */
-export function DioramaCamera({ room }: DioramaCameraProps) {
+export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const width = useThree((state) => state.size.width);
@@ -40,7 +55,8 @@ export function DioramaCamera({ room }: DioramaCameraProps) {
 
     return { view: dioramaView(room.layout, aspect), aspect };
   }, [room, width, height]);
-  const shownZoom = useRef<DioramaZoom | null>(null);
+  const shown = useRef<Shown | null>(null);
+  const cursorRef = useCursor(surface);
 
   useWheelZoom(surface, (notches, cursor) => {
     dioramaZoomRef.current = zoomDiorama(
@@ -58,7 +74,7 @@ export function DioramaCamera({ room }: DioramaCameraProps) {
     lastDioramaViewRef.current = show(
       camera,
       unzoomed,
-      shownZoom.current ?? dioramaZoomRef.current,
+      shown.current ?? { zoom: dioramaZoomRef.current, tilt: NO_TILT },
     );
 
     return () => {
@@ -71,15 +87,22 @@ export function DioramaCamera({ room }: DioramaCameraProps) {
       return;
     }
 
-    const target = dioramaZoomRef.current;
-    const zoom = followZoom(
-      shownZoom.current ?? target,
-      target,
-      Math.min(delta, LONGEST_FRAME),
-    );
+    const seconds = Math.min(delta, LONGEST_FRAME);
+    const from = shown.current ?? {
+      zoom: dioramaZoomRef.current,
+      tilt: NO_TILT,
+    };
+    const next = {
+      zoom: followZoom(from.zoom, dioramaZoomRef.current, seconds),
+      tilt: followTilt(
+        from.tilt,
+        tilts ? cameraTiltAwayFrom(cursorRef.current) : NO_TILT,
+        seconds,
+      ),
+    };
 
-    shownZoom.current = zoom;
-    lastDioramaViewRef.current = show(camera, unzoomed, zoom);
+    shown.current = next;
+    lastDioramaViewRef.current = show(camera, unzoomed, next);
   }, MOVES_CAMERA);
 
   return null;
@@ -88,11 +111,11 @@ export function DioramaCamera({ room }: DioramaCameraProps) {
 function show(
   camera: PerspectiveCamera,
   { view, aspect }: Unzoomed,
-  zoom: DioramaZoom,
+  { zoom, tilt }: Shown,
 ): CameraView {
-  const zoomed = zoomedView(view, zoom, aspect);
+  const shownView = zoomedView(tiltedView(view, tilt), zoom, aspect);
 
-  aimCamera(camera, zoomed);
+  aimCamera(camera, shownView);
 
-  return zoomed;
+  return shownView;
 }

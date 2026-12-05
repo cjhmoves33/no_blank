@@ -1,7 +1,9 @@
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import type { ReactElement } from "react";
-import { Object3D, PerspectiveCamera } from "three";
+import { MathUtils, Object3D, PerspectiveCamera } from "three";
 import { afterEach } from "vitest";
+
+import { DIORAMA } from "./measurements";
 
 export type Renderer = Awaited<
   ReturnType<typeof ReactThreeTestRenderer.create>
@@ -22,7 +24,7 @@ export async function renderInteractive(
   return mounted;
 }
 
-const SURFACE = { width: 1280, height: 800 } as const;
+export const SURFACE = { width: 1280, height: 800 } as const;
 
 /** @react-three/test-renderer 의 캔버스는 addEventListener 가 아무것도 하지 않으므로, 리스너를 surface 로 옮깁니다. */
 export async function renderOnSurface(element: ReactElement): Promise<{
@@ -62,11 +64,15 @@ export function wheelAt(
   });
 }
 
-export function pointerMove(): Event {
-  return Object.assign(new Event("pointermove"), {
-    clientX: SURFACE.width / 2,
-    clientY: SURFACE.height / 2,
-  });
+export function pointerMove(
+  clientX = SURFACE.width / 2,
+  clientY = SURFACE.height / 2,
+): Event {
+  return Object.assign(new Event("pointermove"), { clientX, clientY });
+}
+
+export function pointerLeave(): Event {
+  return new Event("pointerleave");
 }
 
 /** 테스트에서 element 를 그린 장면을 월드 행렬까지 갱신해서 돌려줍니다. 장면은 테스트가 끝나면 치웁니다. */
@@ -82,4 +88,11 @@ export async function renderScene(element: ReactElement): Promise<Object3D> {
   scene.updateMatrixWorld(true);
 
   return scene;
+}
+
+export function scaleOf(camera: PerspectiveCamera): number {
+  return (
+    Math.tan(MathUtils.degToRad(DIORAMA.fov) / 2) /
+    Math.tan(MathUtils.degToRad(camera.fov) / 2)
+  );
 }
