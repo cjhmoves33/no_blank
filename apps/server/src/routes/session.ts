@@ -7,7 +7,7 @@ import {
 } from "@no-blank/shared";
 import type { FastifyPluginAsync } from "fastify";
 
-import { checkLogin } from "../accounts/accounts.js";
+import { type Account, checkLogin } from "../accounts/accounts.js";
 import { createLoginThrottle } from "../accounts/login-throttle.js";
 import {
   endSession,
@@ -54,7 +54,14 @@ export const sessionRoutes: FastifyPluginAsync<SessionRoutesOptions> = async (
       return admission;
     }
 
-    const account = await checkLogin(db, possible.loginId, possible.password);
+    let account: Account | null;
+
+    try {
+      account = await checkLogin(db, possible.loginId, possible.password);
+    } catch (err) {
+      throttle.uncount(possible.loginId);
+      throw err;
+    }
 
     if (account === null) {
       return { kind: "wrong" };
