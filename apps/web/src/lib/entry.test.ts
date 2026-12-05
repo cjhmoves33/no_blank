@@ -36,10 +36,10 @@ function play(events: readonly EntryEvent[], from = READY): Played {
 }
 
 const START: Stance = { at: { x: 1.5, z: 2.5 }, facing: 0.8 };
-const WELCOME: EntryEvent = { kind: "welcome", visitors: [], asOwner: false };
+const WELCOME: EntryEvent = { kind: "welcome", occupants: [], asOwner: false };
 const OWNER_WELCOME: EntryEvent = {
   kind: "welcome",
-  visitors: [],
+  occupants: [],
   asOwner: true,
 };
 const OPEN: EntryEvent = { kind: "open", start: START };
@@ -288,7 +288,7 @@ describe("나가기", () => {
   it("나가기를 누르면 leave 를 보내고 나가기 연출을 시작하며, 연출이 끝나면 다시 입장할 수 있다", () => {
     const leaving = play([EXIT], inside);
     const out = play(
-      [{ kind: "visitorLeft", id: 7 }, SHOW_ENDED],
+      [{ kind: "occupantLeft", id: 7 }, SHOW_ENDED],
       leaving.entry,
     );
 
@@ -316,15 +316,15 @@ describe("나가기", () => {
     expect(sent).toEqual([{ kind: "wentAway" }]);
   });
 
-  it("자기 id 의 visitorLeft 를 받으면 자리를 오래 비워 나왔다고 알린다", () => {
-    const { entry } = play([HIDDEN, { kind: "visitorLeft", id: 7 }], inside);
+  it("자기 id 의 occupantLeft 를 받으면 자리를 오래 비워 나왔다고 알린다", () => {
+    const { entry } = play([HIDDEN, { kind: "occupantLeft", id: 7 }], inside);
 
     expect(entry.stage.kind).toBe("watching");
     expect(leftNotice(entry)).toBe("자리를 10분 넘게 비워 방에서 나왔습니다");
   });
 
-  it("다른 사람의 visitorLeft 로는 나가지 않는다", () => {
-    const { entry } = play([{ kind: "visitorLeft", id: 8 }], inside);
+  it("다른 사람의 occupantLeft 로는 나가지 않는다", () => {
+    const { entry } = play([{ kind: "occupantLeft", id: 8 }], inside);
 
     expect(entry.stage.kind).toBe("inside");
   });
@@ -401,7 +401,7 @@ describe("주인", () => {
     const inside = play([OWNER_WELCOME, OPEN, ENTERED, SHOW_ENDED]).entry;
     const leaving = play([{ kind: "enteredElsewhere" }], inside);
     const out = play(
-      [{ kind: "visitorLeft", id: 7 }, SHOW_ENDED],
+      [{ kind: "occupantLeft", id: 7 }, SHOW_ENDED],
       leaving.entry,
     );
 

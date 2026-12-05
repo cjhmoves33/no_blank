@@ -140,10 +140,10 @@ describe("connectToHome", () => {
     accept(latestSocket());
     send(
       latestSocket(),
-      JSON.stringify({ kind: "visitorLeft", id: 3, extra: 1 }),
+      JSON.stringify({ kind: "occupantLeft", id: 3, extra: 1 }),
     );
 
-    expect(received).toEqual([{ kind: "visitorLeft", id: 3 }]);
+    expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
   });
 
   it("읽지 못한 메시지는 건네지 않고 연결을 이어 간다", async () => {
@@ -156,10 +156,10 @@ describe("connectToHome", () => {
     send(socket, "{ not json");
     send(socket, new ArrayBuffer(8));
     send(socket, JSON.stringify({ kind: "trophyAwarded", id: 1 }));
-    send(socket, JSON.stringify({ kind: "visitorLeft", id: 1 }));
+    send(socket, JSON.stringify({ kind: "occupantLeft", id: 1 }));
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(received).toEqual([{ kind: "visitorLeft", id: 1 }]);
+    expect(received).toEqual([{ kind: "occupantLeft", id: 1 }]);
     expect(socket.closedByPage).toBe(false);
     expect(sockets).toHaveLength(1);
   });
@@ -200,12 +200,12 @@ describe("connectToHome", () => {
     accept(latestSocket());
     send(
       latestSocket(),
-      JSON.stringify({ kind: "welcome", visitors: [], asOwner: false }),
+      JSON.stringify({ kind: "welcome", occupants: [], asOwner: false }),
     );
     hangUp(latestSocket());
 
     expect(received).toEqual([
-      { kind: "welcome", visitors: [], asOwner: false },
+      { kind: "welcome", occupants: [], asOwner: false },
       { kind: "disconnected" },
     ]);
   });
