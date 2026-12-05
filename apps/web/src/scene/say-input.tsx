@@ -1,4 +1,4 @@
-import { LONGEST_SPEECH, speechProblem } from "@no-blank/shared";
+import { LONGEST_SPEECH, speechLength, speechProblem } from "@no-blank/shared";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { answerSayKey } from "@/lib/say-keys";
@@ -15,7 +15,7 @@ export function SayInput({ onSay }: SayInputProps) {
   const [typed, setTyped] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const problem = speechProblem(typed);
-  const length = [...typed.normalize("NFC").trim()].length;
+  const length = speechLength(typed);
 
   function close(): void {
     setOpen(false);

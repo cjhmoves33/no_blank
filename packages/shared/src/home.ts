@@ -165,6 +165,11 @@ export function speechProblem(input: string): SpeechProblem | null {
   return textProblem(tidyText(input), LONGEST_SPEECH);
 }
 
+/** speechProblem 이 LONGEST_SPEECH 와 견주는 글자 수입니다. */
+export function speechLength(input: string): number {
+  return countCharacters(tidyText(input));
+}
+
 function parseSpeech(input: unknown): string {
   if (typeof input === "string" && speechProblem(input) === null) {
     return tidyText(input);
@@ -178,7 +183,7 @@ function textProblem(text: string, longest: number): NameProblem | null {
     return "empty";
   }
 
-  if ([...text].length > longest) {
+  if (countCharacters(text) > longest) {
     return "tooLong";
   }
 
@@ -191,6 +196,10 @@ function textProblem(text: string, longest: number): NameProblem | null {
 
 function tidyText(input: string): string {
   return input.normalize("NFC").trim();
+}
+
+function countCharacters(text: string): number {
+  return [...text].length;
 }
 
 function kindOf(input: unknown): unknown {

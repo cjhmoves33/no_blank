@@ -23,6 +23,7 @@ export {
   parseClientMessage,
   parseName,
   parseServerMessage,
+  speechLength,
   speechProblem,
   VISITOR_SEATS,
 } from "./home.js";

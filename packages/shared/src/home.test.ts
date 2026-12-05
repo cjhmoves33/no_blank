@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LONGEST_SPEECH,
   nameProblem,
   parseClientMessage,
   parseName,
   parseServerMessage,
+  speechLength,
   speechProblem,
 } from "./home.js";
 
@@ -103,6 +105,27 @@ describe("speechProblem", () => {
   ])("%s 는 %s 로 말할 수 없다", (_label, problem, input) => {
     expect(speechProblem(input)).toBe(problem);
   });
+});
+
+describe("speechLength", () => {
+  it.each([
+    ["앞뒤 공백은 세지 않는다", " 안녕 \u3000", 2],
+    ["자모로 풀어 쓴 한글은 합쳐서 센다", "안녕".normalize("NFD"), 2],
+    ["UTF-16 으로 두 칸인 글자도 한 글자로 센다", "\u{1F44D}", 1],
+  ])("%s", (_label, input, expected) => {
+    expect(speechLength(input)).toBe(expected);
+  });
+
+  it.each([
+    ["쉰 글자", "가".repeat(50), null],
+    ["쉰한 글자", "가".repeat(51), "tooLong"],
+  ])(
+    "%s 의 글자 수가 LONGEST_SPEECH 를 넘는지는 speechProblem 과 같다",
+    (_label, input, problem) => {
+      expect(speechLength(input) > LONGEST_SPEECH).toBe(problem === "tooLong");
+      expect(speechProblem(input)).toBe(problem);
+    },
+  );
 });
 
 const AT = { x: 2.25, z: 4.75 };
