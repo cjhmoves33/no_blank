@@ -8,6 +8,7 @@ import {
 } from "@no-blank/shared";
 
 const AWAY_LIMIT_MILLISECONDS = 10 * 60 * 1000;
+const SAY_INTERVAL_MILLISECONDS = 1000;
 
 /** 홈에 연결한 사람 하나입니다. 다시 연결하면 새 ConnectionId 를 받습니다. */
 export type ConnectionId = string;
@@ -23,6 +24,7 @@ interface Seat {
   readonly at: FloorPoint;
   readonly facing: Facing;
   readonly awaySince: number | null;
+  readonly saidAt: number | null;
   readonly owner: boolean;
 }
 
@@ -66,6 +68,12 @@ export type HomeEvent =
       readonly now: number;
     }
   | { readonly kind: "cameBack"; readonly connection: ConnectionId }
+  | {
+      readonly kind: "say";
+      readonly connection: ConnectionId;
+      readonly text: string;
+      readonly now: number;
+    }
   | { readonly kind: "ticked"; readonly now: number };
 
 interface Delivery {
@@ -83,6 +91,17 @@ export function emptyHome(): Home {
 }
 
 export function step(home: Home, event: HomeEvent): Stepped {
+  if (event.kind === "ticked") {
+    return leaveLongAway(home, event.now);
+  }
+
+  return stepFromConnection(home, event);
+}
+
+function stepFromConnection(
+  home: Home,
+  event: Exclude<HomeEvent, { kind: "ticked" }>,
+): Stepped {
   switch (event.kind) {
     case "connected":
       return connect(home, event);
@@ -100,8 +119,8 @@ export function step(home: Home, event: HomeEvent): Stepped {
       return changeAway(home, event.connection, event.now);
     case "cameBack":
       return changeAway(home, event.connection, null);
-    case "ticked":
-      return leaveLongAway(home, event.now);
+    case "say":
+      return say(home, event);
   }
 }
 
@@ -201,7 +220,13 @@ function vacateOwnerSeat(home: Home): Stepped {
 
 function sit(
   home: Home,
-  { connection, name, at, facing, owner }: Omit<Seat, "id" | "awaySince">,
+  {
+    connection,
+    name,
+    at,
+    facing,
+    owner,
+  }: Omit<Seat, "id" | "awaySince" | "saidAt">,
 ): Stepped {
   const id = home.nextId;
 
@@ -210,7 +235,16 @@ function sit(
       ...home,
       seats: [
         ...home.seats,
-        { connection, id, name, at, facing, awaySince: null, owner },
+        {
+          connection,
+          id,
+          name,
+          at,
+          facing,
+          awaySince: null,
+          saidAt: null,
+          owner,
+        },
       ],
       nextId: id + 1,
     },
@@ -290,6 +324,25 @@ function changeAway(
       kind: goesAway ? "wentAway" : "cameBack",
       id: seat.id,
     }),
+  };
+}
+
+function say(
+  home: Home,
+  { connection, text, now }: Extract<HomeEvent, { kind: "say" }>,
+): Stepped {
+  const seat = seatOf(home, connection);
+
+  if (
+    seat === undefined ||
+    (seat.saidAt !== null && now - seat.saidAt < SAY_INTERVAL_MILLISECONDS)
+  ) {
+    return { home, deliveries: [] };
+  }
+
+  return {
+    home: reseat(home, { ...seat, saidAt: now }),
+    deliveries: send(home.connections, { kind: "said", id: seat.id, text }),
   };
 }
 

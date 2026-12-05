@@ -170,8 +170,8 @@ function readMessage(text: string): ClientMessage | null {
 }
 
 function eventOf(connection: ConnectionId, message: ClientMessage): HomeEvent {
-  if (message.kind === "wentAway") {
-    return { kind: "wentAway", connection, now: performance.now() };
+  if (message.kind === "wentAway" || message.kind === "say") {
+    return { ...message, connection, now: performance.now() };
   }
 
   return { ...message, connection };

@@ -612,12 +612,67 @@ describe("자리 비움 10분", () => {
   });
 });
 
+describe("말하기", () => {
+  function say(connection: ConnectionId, text: string, now: number): HomeEvent {
+    return { kind: "say", connection, text, now };
+  }
+
+  it("입장한 사람이 말하면 말한 사람과 관중을 포함한 모두가 그 말을 듣는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(entered.deliveries, first);
+
+    expect(play([say(first, "안녕", 0)], entered.home).deliveries).toEqual([
+      { to: first, message: { kind: "said", id, text: "안녕" } },
+      { to: second, message: { kind: "said", id, text: "안녕" } },
+    ]);
+  });
+
+  it("말한 뒤 1초 안에 다시 말하면 무시하고, 무시한 말은 1초를 다시 재지 않는다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+    ]);
+    const id = idOf(entered.deliveries, first);
+    const spoke = play([say(first, "하나", 5_000)], entered.home);
+    const tooSoon = play([say(first, "둘", 5_999)], spoke.home);
+
+    expect(tooSoon.deliveries).toEqual([]);
+    expect(
+      inbox(play([say(first, "셋", 6_000)], tooSoon.home).deliveries, second),
+    ).toEqual([{ kind: "said", id, text: "셋" }]);
+  });
+
+  it("1초 제한은 사람마다 따로 잰다", () => {
+    const entered = play([
+      connect(first),
+      connect(second),
+      enter(first, "민수"),
+      enter(second, "지우"),
+    ]);
+    const id = idOf(entered.deliveries, second);
+    const firstSpoke = play([say(first, "안녕", 0)], entered.home);
+
+    expect(
+      inbox(
+        play([say(second, "반가워", 0)], firstSpoke.home).deliveries,
+        first,
+      ),
+    ).toEqual([{ kind: "said", id, text: "반가워" }]);
+  });
+});
+
 describe("무시하는 메시지", () => {
   it.each<[string, HomeEvent]>([
     ["움직임", { kind: "moved", connection: second, at: AT, facing: 0 }],
     ["나가기", { kind: "leave", connection: second }],
     ["자리 비움", { kind: "wentAway", connection: second, now: 0 }],
     ["돌아옴", { kind: "cameBack", connection: second }],
+    ["말하기", { kind: "say", connection: second, text: "안녕", now: 0 }],
   ])("관중이 보낸 %s 은 아무것도 바꾸지 않는다", (_label, event) => {
     const entered = play([
       connect(first),

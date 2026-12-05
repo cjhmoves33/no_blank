@@ -263,12 +263,43 @@ describe("API", () => {
       });
     });
 
+    it("입장한 사람의 말은 다른 사람에게 전해지고, 1초 안에 다시 한 말은 전해지지 않는다", async () => {
+      const first = await connect();
+      const second = await connect();
+      const id = await enter(first, "민수");
+
+      first.socket.send(JSON.stringify({ kind: "say", text: "안녕" }));
+      first.socket.send(JSON.stringify({ kind: "say", text: "또 안녕" }));
+      first.socket.send(
+        JSON.stringify({ kind: "moved", at: { x: 3, z: 1 }, facing: 0.5 }),
+      );
+
+      await vi.waitFor(() => {
+        expect(second.inbox).toContainEqual(
+          expect.objectContaining({ kind: "moved", id }),
+        );
+      });
+      expect(
+        second.inbox.filter(
+          (message) =>
+            typeof message === "object" &&
+            message !== null &&
+            "kind" in message &&
+            message.kind === "said",
+        ),
+      ).toEqual([{ kind: "said", id, text: "안녕" }]);
+    });
+
     it.each([
       ["JSON 이 아닌 메시지", "moved"],
       ["모양이 맞지 않는 메시지", JSON.stringify({ kind: "moved" })],
       [
         "이름이 비어 있는 enter",
         JSON.stringify({ kind: "enter", name: "", at: AT, facing: FACING }),
+      ],
+      [
+        "글이 쉰한 글자인 say",
+        JSON.stringify({ kind: "say", text: "가".repeat(51) }),
       ],
     ])(
       "%s 를 보낸 연결은 1008 로 끊기고, 남은 사람은 그 사람이 나갔다고 듣는다",
