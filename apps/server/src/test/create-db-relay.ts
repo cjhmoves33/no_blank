@@ -1,12 +1,10 @@
 import { once } from "node:events";
 import { connect, createServer, type Socket } from "node:net";
 
-/**
- * DB 앞에서 연결을 이어 주는 TCP 중계 서버입니다. `stopAnswering` 뒤에는 연결을 받기만 하고
- * 어느 쪽으로도 바이트를 넘기지 않아서, 멈춘 DB(`docker pause`)처럼 보입니다.
- */
 export async function createDbRelay(upstreamUrl: string) {
-  const upstream = new URL(upstreamUrl);
+  const url = new URL(upstreamUrl);
+  const upstreamPort = Number(url.port);
+  const upstreamHost = url.hostname;
   const sockets = new Set<Socket>();
   let answering = true;
 
@@ -23,17 +21,17 @@ export async function createDbRelay(upstreamUrl: string) {
       return;
     }
 
-    const db = connect(Number(upstream.port), upstream.hostname);
+    const upstreamSocket = connect(upstreamPort, upstreamHost);
 
-    track(db);
-    client.on("close", () => db.destroy());
-    db.on("close", () => client.destroy());
+    track(upstreamSocket);
+    client.on("close", () => upstreamSocket.destroy());
+    upstreamSocket.on("close", () => client.destroy());
     client.on("data", (chunk) => {
       if (answering) {
-        db.write(chunk);
+        upstreamSocket.write(chunk);
       }
     });
-    db.on("data", (chunk) => {
+    upstreamSocket.on("data", (chunk) => {
       if (answering) {
         client.write(chunk);
       }
@@ -49,8 +47,6 @@ export async function createDbRelay(upstreamUrl: string) {
     throw new Error("중계 서버의 포트를 알 수 없습니다");
   }
 
-  const url = new URL(upstreamUrl);
-
   url.hostname = "127.0.0.1";
   url.port = String(address.port);
 
@@ -59,11 +55,17 @@ export async function createDbRelay(upstreamUrl: string) {
     stopAnswering(): void {
       answering = false;
     },
-    async close(): Promise<void> {
+    restart(): void {
+      this.dropConnections();
+      answering = true;
+    },
+    dropConnections(): void {
       for (const socket of sockets) {
         socket.destroy();
       }
-
+    },
+    async close(): Promise<void> {
+      this.dropConnections();
       server.close();
       await once(server, "close");
     },
