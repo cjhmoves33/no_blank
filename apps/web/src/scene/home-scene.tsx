@@ -214,7 +214,7 @@ interface StageControlsProps {
   readonly occupants: readonly Occupant[];
   readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
-  readonly onSay: (text: string) => void;
+  readonly onSay: ((text: string) => void) | null;
 }
 
 function StageControls({
@@ -362,7 +362,8 @@ interface Home {
   readonly beforeShow: Entry["stage"] | null;
   readonly dispatch: (event: EntryEvent) => void;
   readonly track: (frame: SelfFrame) => void;
-  readonly say: (text: string) => void;
+  /** 방 안에 입장해 있을 때만 있습니다. */
+  readonly say: ((text: string) => void) | null;
 }
 
 function useHome(): Home {
@@ -493,6 +494,6 @@ function useHome(): Home {
     beforeShow,
     dispatch,
     track,
-    say,
+    say: entry.stage.kind === "inside" ? say : null,
   };
 }

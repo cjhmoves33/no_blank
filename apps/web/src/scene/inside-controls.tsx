@@ -4,7 +4,7 @@ import { SayInput } from "./say-input";
 
 export interface InsideControlsProps {
   readonly onExit: () => void;
-  readonly onSay: (text: string) => void;
+  readonly onSay: ((text: string) => void) | null;
 }
 
 export function InsideControls({ onExit, onSay }: InsideControlsProps) {
@@ -34,7 +34,7 @@ export function InsideControls({ onExit, onSay }: InsideControlsProps) {
           </>
         )}
       </p>
-      <SayInput onSay={onSay} />
+      {onSay ? <SayInput onSay={onSay} /> : null}
     </>
   );
 }
