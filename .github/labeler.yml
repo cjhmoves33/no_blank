@@ -22,12 +22,6 @@ web:
   - changed-files:
       - any-glob-to-any-file: packages/shared/**
 
-체육관:
-  - changed-files:
-      - any-glob-to-any-file:
-          - packages/gym/**
-          - packages/ball-motion/**
-
 문서:
   - changed-files:
       - any-glob-to-any-file:

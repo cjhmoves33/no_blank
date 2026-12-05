@@ -9,7 +9,7 @@ export default {
       rules: {
         "subject-korean": ({ subject }) => [
           HANGUL.test(subject ?? ""),
-          "subject는 한국어 문장으로 씁니다. 예: feat(gym): 샌드백에 가죽과 체인 추가",
+          "subject는 한국어 문장으로 씁니다. 예: feat(room-scene): 디오라마 시점이 커서를 따라 살짝 기울게 함",
         ],
       },
     },

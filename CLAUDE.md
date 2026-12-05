@@ -19,22 +19,18 @@ no_blank는 3D 그래픽과 음악·효과음을 쓸 데스크톱 웹 사이드 
 
 새 코드를 쓰기 전에 같은 종류의 예시 파일을 먼저 읽습니다.
 
-| 만들 것                 | 예시                                                    |
-| ----------------------- | ------------------------------------------------------- |
-| API 라우트              | `apps/server/src/routes/health.ts`                      |
-| API 테스트              | `apps/server/src/app.test.ts`                           |
-| API 응답 타입과 파서    | `packages/shared/src/home.ts`                           |
-| 환경 변수 파서          | `apps/server/src/env.ts`                                |
-| web에서 API 호출        | `apps/web/src/lib/home-connection.ts`                   |
-| web 테스트              | `apps/web/src/lib/home-connection.test.ts`              |
-| 3D 장면                 | `packages/gym/src/gym.tsx`                              |
-| 3D 오브젝트             | `packages/gym/src/wrecking-ball/wrecking-ball.tsx`      |
-| 체육관 소품             | `packages/gym/src/props/heavy-bags.tsx`                 |
-| 그림 텍스처가 있는 소품 | `packages/gym/src/props/wall-clock.tsx`                 |
-| 소품의 자리와 크기 검사 | `packages/gym/src/props/plan.ts`, `plan.test.ts`        |
-| 3D 오브젝트 테스트      | `packages/gym/src/wrecking-ball/wrecking-ball.test.tsx` |
-| 효과음                  | `apps/web/src/audio/sounds.ts`                          |
-| 효과음 재생 테스트      | `apps/web/src/audio/play-sound.test.ts`                 |
+| 만들 것              | 예시                                              |
+| -------------------- | ------------------------------------------------- |
+| API 라우트           | `apps/server/src/routes/health.ts`                |
+| API 테스트           | `apps/server/src/app.test.ts`                     |
+| API 응답 타입과 파서 | `packages/shared/src/home.ts`                     |
+| 환경 변수 파서       | `apps/server/src/env.ts`                          |
+| web에서 API 호출     | `apps/web/src/lib/home-connection.ts`             |
+| web 테스트           | `apps/web/src/lib/home-connection.test.ts`        |
+| 3D 장면              | `packages/room-scene/src/room-canvas.tsx`         |
+| 3D 오브젝트          | `packages/room-scene/src/furniture-models.tsx`    |
+| 가구 배치 검사       | `packages/room-rules/src/room.ts`, `room.test.ts` |
+| 3D 오브젝트 테스트   | `packages/room-scene/src/room.test.tsx`           |
 
 ## 범위를 지킵니다
 
@@ -73,7 +69,7 @@ expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
 
 - HTTP 요청과 응답, 환경 변수, 외부 JSON처럼 밖에서 들어오는 데이터는 경계에서 타입이 정해진 값으로 바꿉니다. 숫자, JSON처럼 형식 검사가 필요한 값은 파서를 씁니다. API 데이터의 파서는 `packages/shared`에 둡니다.
 - 코드 주석과 문서는 한국어로 씁니다. 주석은 코드만 봐서는 알 수 없는 이유가 있을 때만 씁니다.
-- 커밋 메시지와 PR 제목, 본문은 한국어 문장으로 짭니다. 코드 이름과 기술 용어는 영어 그대로 넣습니다. 예: `refactor(gym): lathe로 만든 몸체가 joinSplitNormals를 함께 쓰도록 변경`. 스킬이나 템플릿의 예시가 영어여도 이 규칙을 따릅니다.
+- 커밋 메시지와 PR 제목, 본문은 한국어 문장으로 짭니다. 코드 이름과 기술 용어는 영어 그대로 넣습니다. 예: `refactor(web): 방 안의 사람 목록을 occupants로 부르고 lib/visitors를 lib/occupants로 옮김`. 스킬이나 템플릿의 예시가 영어여도 이 규칙을 따릅니다.
 - 이름을 짓거나 주석과 문서를 쓰기 전에 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)를 읽고, 거기 정의된 용어를 씁니다.
 - 라이브러리, 프레임워크, 웹 표준의 개념은 공식 문서가 부르는 이름 그대로 씁니다. 예: React의 Error Boundary, Suspense, three.js의 PerspectiveCamera, Web Animations API. 주석, 문서, 커밋, PR, 사용자에게 하는 답변 모두 같습니다.
 - Next.js 코드를 쓰기 전에 그 앱의 `AGENTS.md`(`apps/web`, `apps/workbench`)를 읽습니다. 이 저장소의 Next.js는 학습 데이터와 다를 수 있습니다.

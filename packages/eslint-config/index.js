@@ -16,7 +16,7 @@ const TS_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"];
 const TS_FILES = [`**/*{${TS_EXTENSIONS.join(",")}}`];
 
 /**
- * 프레임워크 설정이 없는 패키지(server, shared, gym)의 기본 규칙입니다.
+ * 프레임워크 설정이 없는 패키지(server, shared, room-rules, room-scene)의 기본 규칙입니다.
  * web 은 eslint-config-next 가 이 역할을 합니다.
  */
 export const base = defineConfig(

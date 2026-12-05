@@ -8,7 +8,6 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@no-blank/gym": "workspace:*",
     "@no-blank/room-rules": "workspace:*",
     "@no-blank/room-scene": "workspace:*",
     "@react-three/fiber": "catalog:",

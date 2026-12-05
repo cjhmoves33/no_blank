@@ -238,7 +238,6 @@ describe("parseServerMessage", () => {
     ["kind 가 없음", { id: 1 }],
     ["알 수 없는 kind", { kind: "trophyAwarded", id: 1 }],
     ["웹만 보내는 kind", { kind: "leave" }],
-    ["지운 kind", { kind: "ball", ball: {} }],
     ["입장한 사람 목록이 없는 welcome", { kind: "welcome", asOwner: false }],
     [
       "입장한 사람 목록이 배열이 아닌 welcome",

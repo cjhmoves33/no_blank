@@ -1,13 +1,6 @@
-import { ORBIT_BUTTONS } from "@no-blank/gym";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
-import {
-  Box3,
-  MOUSE,
-  type Object3D,
-  type Vector3,
-  type Vector3Tuple,
-} from "three";
+import { Box3, MOUSE, type Object3D, type Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // 카메라의 near(0.05 m)보다 가까워지면 보려던 곳이 잘려 나갑니다.
@@ -15,10 +8,9 @@ const CLOSEST = 0.15;
 
 export interface FreeOrbitProps {
   readonly around: Object3D;
-  readonly lookAt: Vector3Tuple | undefined;
 }
 
-export function FreeOrbit({ around, lookAt }: FreeOrbitProps) {
+export function FreeOrbit({ around }: FreeOrbitProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const controls = useRef<OrbitControls>(null);
@@ -26,13 +18,12 @@ export function FreeOrbit({ around, lookAt }: FreeOrbitProps) {
   useEffect(() => {
     const orbit = new OrbitControls(camera, surface);
 
-    if (lookAt) {
-      orbit.target.set(...lookAt);
-    } else {
-      centerOf(around, orbit.target);
-    }
-
-    orbit.mouseButtons = { ...ORBIT_BUTTONS, LEFT: MOUSE.PAN };
+    centerOf(around, orbit.target);
+    orbit.mouseButtons = {
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY,
+      RIGHT: MOUSE.ROTATE,
+    };
     orbit.zoomToCursor = true;
     orbit.minDistance = CLOSEST;
     orbit.enableDamping = true;
@@ -43,7 +34,7 @@ export function FreeOrbit({ around, lookAt }: FreeOrbitProps) {
       orbit.dispose();
       controls.current = null;
     };
-  }, [camera, surface, around, lookAt]);
+  }, [camera, surface, around]);
 
   useFrame(() => {
     controls.current?.update();

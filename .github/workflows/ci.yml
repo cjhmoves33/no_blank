@@ -44,17 +44,17 @@ jobs:
       - name: Start stack
         run: docker compose up -d
 
-      - name: Wait for the gym page canvas and the API health check
+      - name: Wait for the home page canvas and the API health check
         run: |
           for i in $(seq 1 30); do
             if curl -fsSL http://localhost:3000 | grep -q "<canvas" &&
               curl -fsS http://localhost:4000/api/health; then
-              echo "http://localhost:3000 redirects to the gym page canvas and http://localhost:4000/api/health returns 200"
+              echo "http://localhost:3000 serves the home page canvas and http://localhost:4000/api/health returns 200"
               exit 0
             fi
             sleep 2
           done
-          echo "Timed out waiting for the gym page canvas and the API health check"
+          echo "Timed out waiting for the home page canvas and the API health check"
           exit 1
 
       - name: Show logs

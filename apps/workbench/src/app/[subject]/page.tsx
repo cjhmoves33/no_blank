@@ -15,5 +15,5 @@ export default async function SubjectPage({ params }: SubjectPageProps) {
     notFound();
   }
 
-  return <Bench subject={subject} />;
+  return <Bench />;
 }

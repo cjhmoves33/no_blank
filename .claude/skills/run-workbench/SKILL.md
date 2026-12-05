@@ -1,11 +1,11 @@
 ---
 name: run-workbench
-description: no_blank 의 작업대(apps/workbench)를 띄우고 headless Chrome 으로 움직여 화면을 찍습니다. 방(/room)이나 체육관의 부분(/ring 등)을 run, start, screenshot, drive 하거나, 3D 화면을 바꾼 PR 의 증거 이미지를 찍을 때, 버튼과 체크박스를 눌러 보거나, 키보드와 마우스로 캐릭터를 걷게 하고 시점을 돌려 본 뒤의 화면을 확인할 때 씁니다.
+description: no_blank 의 작업대(apps/workbench)를 띄우고 headless Chrome 으로 움직여 화면을 찍습니다. 방(/room)을 run, start, screenshot, drive 하거나, 3D 화면을 바꾼 PR 의 증거 이미지를 찍을 때, 버튼과 체크박스를 눌러 보거나, 키보드와 마우스로 캐릭터를 걷게 하고 시점을 돌려 본 뒤의 화면을 확인할 때 씁니다.
 ---
 
 # run-workbench
 
-작업대는 체육관의 한 부분이나 방을 따로 꺼내 보는 개발용 Next.js 앱입니다. 에이전트는 `.claude/skills/run-workbench/driver.mjs` 로 움직입니다. 이 드라이버는 headless Chrome 을 직접 띄우고, DevTools 프로토콜로 페이지를 열고 누르고 찍은 뒤 Chrome 을 닫습니다. chromium-cli 나 Playwright 는 쓰지 않습니다.
+작업대는 방을 따로 꺼내 보는 개발용 Next.js 앱입니다. 에이전트는 `.claude/skills/run-workbench/driver.mjs` 로 움직입니다. 이 드라이버는 headless Chrome 을 직접 띄우고, DevTools 프로토콜로 페이지를 열고 누르고 찍은 뒤 Chrome 을 닫습니다. chromium-cli 나 Playwright 는 쓰지 않습니다.
 
 모든 경로와 명령은 저장소 루트에서 실행합니다. macOS(Apple Silicon)에서 확인했습니다.
 
@@ -100,12 +100,12 @@ lsof -ti tcp:3201 -sTCP:LISTEN | xargs -r kill
 ## 실행 (사람)
 
 ```bash
-pnpm --filter @no-blank/workbench dev   # http://localhost:3200 에서 목록, 방, 체육관의 부분을 봅니다. Ctrl-C 로 끕니다.
+pnpm --filter @no-blank/workbench dev   # http://localhost:3200 에서 목록과 방을 봅니다. Ctrl-C 로 끕니다.
 ```
 
 ## 검사
 
-작업대에는 테스트가 없고, 방과 체육관의 테스트는 각 패키지에 있습니다.
+작업대에는 테스트가 없고, 방의 테스트는 각 패키지에 있습니다.
 
 ```bash
 pnpm --filter @no-blank/workbench lint && pnpm --filter @no-blank/workbench typecheck

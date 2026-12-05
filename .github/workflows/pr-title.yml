@@ -18,6 +18,6 @@ jobs:
           if python3 -c 'import os, re, sys; sys.exit(0 if re.search("[가-힣]", os.environ["TITLE"]) else 1)'; then
             echo "PR title: $TITLE"
           else
-            echo "::error::PR 제목은 한국어 문장으로 씁니다. 예: feat(gym): 샌드백에 가죽과 체인 추가"
+            echo "::error::PR 제목은 한국어 문장으로 씁니다. 예: feat(room-scene): 디오라마 시점이 커서를 따라 살짝 기울게 함"
             exit 1
           fi
