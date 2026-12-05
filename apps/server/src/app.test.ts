@@ -115,6 +115,15 @@ describe("API", () => {
 
     type Client = Awaited<ReturnType<typeof connect>>;
 
+    function hasKind(message: unknown, kind: string): boolean {
+      return (
+        typeof message === "object" &&
+        message !== null &&
+        "kind" in message &&
+        message.kind === kind
+      );
+    }
+
     async function enter(client: Client, name: string) {
       return sendUntilEntered(client, {
         kind: "enter",
@@ -141,10 +150,7 @@ describe("API", () => {
       return vi.waitFor(() => {
         const entered = inbox.find(
           (message): message is { kind: "entered"; id: number } =>
-            typeof message === "object" &&
-            message !== null &&
-            "kind" in message &&
-            message.kind === "entered",
+            hasKind(message, "entered"),
         );
 
         if (entered === undefined) {
@@ -280,13 +286,7 @@ describe("API", () => {
         );
       });
       expect(
-        second.inbox.filter(
-          (message) =>
-            typeof message === "object" &&
-            message !== null &&
-            "kind" in message &&
-            message.kind === "said",
-        ),
+        second.inbox.filter((message) => hasKind(message, "said")),
       ).toEqual([{ kind: "said", id, text: "안녕" }]);
     });
 
