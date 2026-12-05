@@ -97,7 +97,7 @@ describe("parseClientMessage", () => {
     ["cameBack", { kind: "cameBack", extra: 1 }, { kind: "cameBack" }],
     [
       "글을 다듬은 say",
-      { kind: "say", text: "  안녕 　", extra: 1 },
+      { kind: "say", text: "  안녕 \u3000", extra: 1 },
       { kind: "say", text: "안녕" },
     ],
     [
@@ -133,12 +133,15 @@ describe("parseClientMessage", () => {
     ["글이 없는 say", { kind: "say" }],
     ["글이 문자열이 아닌 say", { kind: "say", text: 12 }],
     ["글이 빈 say", { kind: "say", text: "" }],
-    ["글이 공백뿐인 say", { kind: "say", text: " 　 " }],
+    ["글이 공백뿐인 say", { kind: "say", text: " \u3000 " }],
     ["글이 쉰한 글자인 say", { kind: "say", text: "가".repeat(51) }],
     ["글이 두 줄인 say", { kind: "say", text: "안녕\n반가워" }],
-    ["글에 폭 없는 공백이 든 say", { kind: "say", text: "안녕​" }],
-    ["글에 글자 방향을 바꾸는 문자가 든 say", { kind: "say", text: "‮안녕" }],
-    ["글이 한글 채움 문자뿐인 say", { kind: "say", text: "ㅤㅤ" }],
+    ["글에 폭 없는 공백이 든 say", { kind: "say", text: "안녕\u200B" }],
+    [
+      "글에 글자 방향을 바꾸는 문자가 든 say",
+      { kind: "say", text: "\u202E안녕" },
+    ],
+    ["글이 한글 채움 문자뿐인 say", { kind: "say", text: "\u3164\u3164" }],
     ["위치가 없는 enter", { kind: "enter", name: "민수", facing: FACING }],
     ["방향이 없는 enter", { kind: "enter", name: "민수", at: AT }],
     ["위치가 없는 enterAsOwner", { kind: "enterAsOwner", facing: FACING }],

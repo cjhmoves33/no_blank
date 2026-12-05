@@ -631,6 +631,20 @@ describe("말하기", () => {
     ]);
   });
 
+  it("주인으로 입장한 사람이 말해도 모두가 그 말을 듣는다", () => {
+    const entered = play([
+      connectAsOwner(first),
+      connect(second),
+      enterAsOwner(first),
+    ]);
+    const id = idOf(entered.deliveries, first);
+
+    expect(play([say(first, "어서 와", 0)], entered.home).deliveries).toEqual([
+      { to: first, message: { kind: "said", id, text: "어서 와" } },
+      { to: second, message: { kind: "said", id, text: "어서 와" } },
+    ]);
+  });
+
   it("말한 뒤 1초 안에 다시 말하면 무시하고, 무시한 말은 1초를 다시 재지 않는다", () => {
     const entered = play([
       connect(first),
