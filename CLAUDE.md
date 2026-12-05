@@ -66,7 +66,7 @@ function parseAtAndFacing(input: unknown): { at: FloorPoint; facing: Facing } {
 expect(parseServerMessageSpy).toHaveBeenCalledTimes(1);
 
 // 합니다: 사용하는 쪽이 받는 결과를 검증합니다.
-expect(received).toEqual([{ kind: "visitorLeft", id: 3 }]);
+expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
 ```
 
 ## 그 밖의 약속
