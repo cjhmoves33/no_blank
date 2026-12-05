@@ -1,8 +1,16 @@
 import type { NameTagPlace, ScreenPoint } from "@no-blank/room-scene";
 import type { Occupant, OccupantId } from "@no-blank/shared";
-import { type Ref, useImperativeHandle, useRef } from "react";
+import { type Ref, type RefObject, useImperativeHandle, useRef } from "react";
 
-import { isShowing, type SpeechBubbles } from "@/lib/speech-bubbles";
+import {
+  isShowing,
+  type SpeechBubble,
+  type SpeechBubbles,
+} from "@/lib/speech-bubbles";
+
+const ANCHOR = "invisible absolute top-0 left-0";
+const ABOVE_POINT =
+  "flex -translate-x-1/2 -translate-y-full flex-col items-center";
 
 export interface NameTagsHandle {
   readonly place: (places: readonly NameTagPlace[]) => void;
@@ -22,7 +30,7 @@ export interface NameTagsProps {
 export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
   const tags = useRef(new Map<OccupantId, HTMLElement>());
   const selfTag = useRef<HTMLDivElement>(null);
-  const overlay = useRef<HTMLDivElement>(null);
+  const shownBubbles = useRef(new Map<HTMLElement, SpeechBubble>());
   const selfBubble = self === null ? undefined : bubbles.get(self);
 
   useImperativeHandle(
@@ -35,24 +43,19 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
           moveTo(tag, placeOf.get(id) ?? null);
         }
 
-        hideBubblesPastTheirTime(overlay.current);
+        hideBubblesPastTheirTime(shownBubbles.current);
       },
       placeSelf(point) {
         if (selfTag.current) {
           moveTo(selfTag.current, point);
         }
-
-        hideBubblesPastTheirTime(overlay.current);
       },
     }),
     [],
   );
 
   return (
-    <div
-      ref={overlay}
-      className="pointer-events-none fixed inset-0 overflow-hidden"
-    >
+    <div className="pointer-events-none fixed inset-0 overflow-hidden">
       {occupants.map(({ id, name, away, owner }) => {
         const bubble = bubbles.get(id);
 
@@ -68,12 +71,10 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
                 tags.current.delete(id);
               };
             }}
-            className="invisible absolute top-0 left-0"
+            className={ANCHOR}
           >
-            <div className="flex -translate-x-1/2 -translate-y-full flex-col items-center gap-1">
-              {bubble ? (
-                <Bubble text={bubble.text} until={bubble.until} />
-              ) : null}
+            <div className={`${ABOVE_POINT} gap-1`}>
+              {bubble ? <Bubble bubble={bubble} shown={shownBubbles} /> : null}
               <div
                 className={`flex flex-col items-center whitespace-nowrap ${away ? "opacity-50" : ""}`}
               >
@@ -93,9 +94,9 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
         );
       })}
       {self !== null && selfBubble ? (
-        <div ref={selfTag} className="invisible absolute top-0 left-0">
-          <div className="flex -translate-x-1/2 -translate-y-full flex-col items-center">
-            <Bubble text={selfBubble.text} until={selfBubble.until} />
+        <div ref={selfTag} className={ANCHOR}>
+          <div className={ABOVE_POINT}>
+            <Bubble bubble={selfBubble} shown={shownBubbles} />
           </div>
         </div>
       ) : null}
@@ -104,16 +105,29 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
 }
 
 interface BubbleProps {
-  readonly text: string;
-  readonly until: number;
+  readonly bubble: SpeechBubble;
+  /** 떠 있는 말풍선입니다. 이름표를 옮기는 매 프레임, 시간이 지난 말풍선을 여기서 찾아 숨깁니다. */
+  readonly shown: RefObject<Map<HTMLElement, SpeechBubble>>;
 }
 
-/** 떠 있을 시간이 지나면 다음 프레임에 숨깁니다. data-until 은 hideBubblesPastTheirTime 이 읽습니다. */
-function Bubble({ text, until }: BubbleProps) {
+function Bubble({ bubble, shown }: BubbleProps) {
   return (
-    <div data-until={until} className="flex flex-col items-center">
+    <div
+      ref={(element) => {
+        if (element) {
+          shown.current.set(element, bubble);
+        }
+
+        return () => {
+          if (element) {
+            shown.current.delete(element);
+          }
+        };
+      }}
+      className="flex flex-col items-center"
+    >
       <div className="w-max max-w-[220px] rounded-2xl bg-white px-3 py-1.5 text-center text-sm leading-snug text-[#3a3046] break-keep wrap-anywhere shadow-[0_4px_12px_rgba(80,60,100,0.2)]">
-        {text}
+        {bubble.text}
       </div>
       <div className="h-0 w-0 border-x-[6px] border-t-[7px] border-x-transparent border-t-white" />
     </div>
@@ -129,16 +143,12 @@ function moveTo(tag: HTMLElement, point: ScreenPoint | null): void {
 }
 
 // 말풍선은 이름표의 visibility 를 물려받아야 하므로, visibility 가 아니라 display 로 숨깁니다.
-function hideBubblesPastTheirTime(overlay: HTMLElement | null): void {
-  if (overlay === null) {
-    return;
-  }
-
+function hideBubblesPastTheirTime(
+  shown: ReadonlyMap<HTMLElement, SpeechBubble>,
+): void {
   const now = performance.now();
 
-  for (const bubble of overlay.querySelectorAll<HTMLElement>("[data-until]")) {
-    const until = Number(bubble.dataset.until);
-
-    bubble.style.display = isShowing({ until }, now) ? "" : "none";
+  for (const [element, bubble] of shown) {
+    element.style.display = isShowing(bubble, now) ? "" : "none";
   }
 }
