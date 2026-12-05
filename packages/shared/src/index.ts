@@ -14,13 +14,17 @@ export type {
   Occupant,
   OccupantId,
   ServerMessage,
+  SpeechProblem,
 } from "./home.js";
 export {
   LONGEST_NAME,
+  LONGEST_SPEECH,
   nameProblem,
   parseClientMessage,
   parseName,
   parseServerMessage,
+  speechLength,
+  speechProblem,
   VISITOR_SEATS,
 } from "./home.js";
 export type { LoginRequest, SessionResponse } from "./session.js";

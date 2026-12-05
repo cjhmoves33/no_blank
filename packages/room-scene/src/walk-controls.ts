@@ -57,14 +57,22 @@ export function useWalkKeys(): RefObject<WalkKeys> {
       update();
     };
 
+    const focus = (event: FocusEvent) => {
+      if (isTextInput(event.target)) {
+        leave();
+      }
+    };
+
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", leave);
+    window.addEventListener("focusin", focus);
 
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", leave);
+      window.removeEventListener("focusin", focus);
     };
   }, []);
 
@@ -158,8 +166,10 @@ function axis(
 }
 
 export function isTyping(event: KeyboardEvent): boolean {
-  const { target } = event;
+  return isTextInput(event.target);
+}
 
+function isTextInput(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLTextAreaElement ||
     (target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type)) ||

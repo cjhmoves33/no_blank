@@ -5,8 +5,8 @@ import {
   walk,
 } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useRef } from "react";
-import { PerspectiveCamera } from "three";
+import { useLayoutEffect, useRef, useState } from "react";
+import { PerspectiveCamera, Vector3 } from "three";
 
 import { aimCamera } from "./aim-camera";
 import { type CharacterHandle, SelfCharacter } from "./character";
@@ -14,6 +14,7 @@ import type { CameraView } from "./diorama-view";
 import { MOVES_CAMERA } from "./frame-order";
 import { useKeptZoom } from "./kept-zoom";
 import { LONGEST_FRAME } from "./measurements";
+import { nameTagPoint, type ScreenPoint } from "./name-tag-point";
 import { characterOpacity, thirdPersonView, trail } from "./third-person-view";
 import { useViewTurning, useWalkKeys } from "./walk-controls";
 import { useWheelZoom } from "./wheel-zoom";
@@ -28,6 +29,8 @@ export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
   readonly start: Stance;
   readonly onFrame?: (frame: SelfFrame) => void;
+  /** 매 프레임, 자기 캐릭터 머리 위에서 다른 사람이라면 이름표가 뜰 높이의 점을 알립니다. */
+  readonly onAboveHead?: (point: ScreenPoint | null) => void;
 }
 
 /**
@@ -39,8 +42,10 @@ export function ThirdPersonWalk({
   room,
   start,
   onFrame,
+  onAboveHead,
 }: ThirdPersonWalkProps) {
   const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
   const surface = useThree((state) => state.gl.domElement);
   const keys = useWalkKeys();
   const angle = useViewTurning(surface);
@@ -49,6 +54,7 @@ export function ThirdPersonWalk({
   const focus = useRef<FloorPoint | null>(null);
   const { thirdPersonDistanceRef } = useKeptZoom();
   const shownDistance = useRef<number | null>(null);
+  const [head] = useState(() => new Vector3());
 
   useWheelZoom(surface, (notches) => {
     thirdPersonDistanceRef.current = zoomDistance(
@@ -107,6 +113,11 @@ export function ThirdPersonWalk({
     }
 
     onFrame?.({ stance: walked.stance, view });
+
+    if (onAboveHead) {
+      camera.updateMatrixWorld();
+      onAboveHead(nameTagPoint(walked.stance.at, { camera, size }, head));
+    }
   }, MOVES_CAMERA);
 
   return <SelfCharacter ref={character} />;

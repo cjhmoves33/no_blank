@@ -155,15 +155,23 @@ export function parseName(input: unknown): string {
   throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
 }
 
-const LONGEST_SPEECH = 50;
+export const LONGEST_SPEECH = 50;
+
+export type SpeechProblem = NameProblem;
+
+/** 말할 수 없는 글이면 그 이유를, 말할 수 있으면 null 을 돌려줍니다. say 와 said 의 글과 같은 규칙입니다. */
+export function speechProblem(input: string): SpeechProblem | null {
+  return textProblem(tidyText(input), LONGEST_SPEECH);
+}
+
+/** speechProblem 이 LONGEST_SPEECH 와 견주는 글자 수입니다. */
+export function speechLength(input: string): number {
+  return countCharacters(tidyText(input));
+}
 
 function parseSpeech(input: unknown): string {
-  if (typeof input === "string") {
-    const speech = tidyText(input);
-
-    if (textProblem(speech, LONGEST_SPEECH) === null) {
-      return speech;
-    }
+  if (typeof input === "string" && speechProblem(input) === null) {
+    return tidyText(input);
   }
 
   throw invalid(`a text of 1 to ${LONGEST_SPEECH} characters`);
@@ -174,7 +182,7 @@ function textProblem(text: string, longest: number): NameProblem | null {
     return "empty";
   }
 
-  if ([...text].length > longest) {
+  if (countCharacters(text) > longest) {
     return "tooLong";
   }
 
@@ -187,6 +195,10 @@ function textProblem(text: string, longest: number): NameProblem | null {
 
 function tidyText(input: string): string {
   return input.normalize("NFC").trim();
+}
+
+function countCharacters(text: string): number {
+  return [...text].length;
 }
 
 function kindOf(input: unknown): unknown {

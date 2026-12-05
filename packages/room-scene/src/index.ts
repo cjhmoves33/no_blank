@@ -17,6 +17,7 @@ export {
   type OtherCharacter,
   OtherCharacters,
 } from "./other-characters";
+export type { ScreenPoint } from "./name-tag-point";
 export { Room } from "./room";
 export { RoomCanvas } from "./room-canvas";
 export { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
