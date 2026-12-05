@@ -29,6 +29,7 @@ const CHANGES_OCCUPANTS: Record<HomeEvent["kind"], boolean> = {
   enteredElsewhere: false,
   stoppedRetrying: false,
   resumedRetrying: false,
+  said: false,
 };
 
 export function changesOccupants(event: HomeEvent): event is OccupantsEvent {

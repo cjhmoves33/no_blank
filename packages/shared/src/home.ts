@@ -41,7 +41,8 @@ export type ClientMessage =
       readonly facing: Facing;
     }
   | { readonly kind: "wentAway" }
-  | { readonly kind: "cameBack" };
+  | { readonly kind: "cameBack" }
+  | { readonly kind: "say"; readonly text: string };
 
 export type ServerMessage =
   | {
@@ -68,7 +69,8 @@ export type ServerMessage =
       readonly facing: Facing;
     }
   | { readonly kind: "wentAway"; readonly id: OccupantId }
-  | { readonly kind: "cameBack"; readonly id: OccupantId };
+  | { readonly kind: "cameBack"; readonly id: OccupantId }
+  | { readonly kind: "said"; readonly id: OccupantId; readonly text: string };
 
 /** 네트워크로 받은 값을 ClientMessage 로 검증합니다. 수는 유한해야 하고, 알 수 없는 필드는 버립니다. */
 export function parseClientMessage(input: unknown): ClientMessage {
@@ -89,6 +91,8 @@ export function parseClientMessage(input: unknown): ClientMessage {
       return { kind: "wentAway" };
     case "cameBack":
       return { kind: "cameBack" };
+    case "say":
+      return { kind: "say", text: parseTextOf(input) };
   }
 
   throw invalid("a ClientMessage");
@@ -101,18 +105,27 @@ export function parseServerMessage(input: unknown): ServerMessage {
   switch (kind) {
     case "welcome":
       return parseWelcome(input);
+    case "entryRefused":
+    case "enteredElsewhere":
+      return { kind };
+  }
+
+  return parseOccupantMessage(kind, input);
+}
+
+function parseOccupantMessage(kind: unknown, input: unknown): ServerMessage {
+  switch (kind) {
+    case "occupantArrived":
+      return { kind, ...parseArrival(input) };
     case "entered":
     case "occupantLeft":
     case "wentAway":
     case "cameBack":
       return { kind, id: parseIdOf(input) };
-    case "entryRefused":
-    case "enteredElsewhere":
-      return { kind };
-    case "occupantArrived":
-      return { kind, ...parseArrival(input) };
     case "moved":
       return { kind, id: parseIdOf(input), ...parseAtAndFacing(input) };
+    case "said":
+      return { kind, id: parseIdOf(input), text: parseTextOf(input) };
   }
 
   throw invalid("a ServerMessage");
@@ -120,41 +133,59 @@ export function parseServerMessage(input: unknown): ServerMessage {
 
 export const LONGEST_NAME = 12;
 
-const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
-// 한글 채움 문자(U+3164 등)는 글자로, 점자 빈칸(U+2800)은 기호로 분류되지만 화면에 아무것도 그리지 않습니다.
-const VISIBLE =
-  /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{S}\p{P}]/u;
+// 이모지는 ZWJ, 변형 선택자, 태그 문자처럼 그 자체로는 보이지 않는 글자를 이어 붙여 만들므로, 이모지를 뺀 나머지만 검사합니다.
+const EMOJI = /\p{RGI_Emoji}/gv;
+// 점자 빈칸(U+2800)은 기호로 분류되고 Default_Ignorable_Code_Point 도 아니지만 화면에 아무것도 그리지 않습니다.
+const INVISIBLE =
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
+const VISIBLE = /[\p{L}\p{N}\p{S}\p{P}]/u;
 
 export type NameProblem = "empty" | "tooLong" | "invisible";
 
 /** 입장할 때 쓸 수 없는 이름이면 그 이유를, 쓸 수 있으면 null 을 돌려줍니다. parseName 과 같은 규칙입니다. */
 export function nameProblem(input: string): NameProblem | null {
-  const name = tidyName(input);
+  return textProblem(tidyText(input), LONGEST_NAME);
+}
 
-  if (name.length === 0) {
+export function parseName(input: unknown): string {
+  if (typeof input === "string" && nameProblem(input) === null) {
+    return tidyText(input);
+  }
+
+  throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
+}
+
+const LONGEST_SPEECH = 50;
+
+function parseSpeech(input: unknown): string {
+  if (typeof input === "string") {
+    const speech = tidyText(input);
+
+    if (textProblem(speech, LONGEST_SPEECH) === null) {
+      return speech;
+    }
+  }
+
+  throw invalid(`a text of 1 to ${LONGEST_SPEECH} characters`);
+}
+
+function textProblem(text: string, longest: number): NameProblem | null {
+  if (text.length === 0) {
     return "empty";
   }
 
-  if ([...name].length > LONGEST_NAME) {
+  if ([...text].length > longest) {
     return "tooLong";
   }
 
-  if (!VISIBLE.test(name) || INVISIBLE.test(name)) {
+  if (!VISIBLE.test(text) || INVISIBLE.test(text.replace(EMOJI, ""))) {
     return "invisible";
   }
 
   return null;
 }
 
-export function parseName(input: unknown): string {
-  if (typeof input === "string" && nameProblem(input) === null) {
-    return tidyName(input);
-  }
-
-  throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
-}
-
-function tidyName(input: string): string {
+function tidyText(input: string): string {
   return input.normalize("NFC").trim();
 }
 
@@ -220,6 +251,14 @@ function parseNameOf(input: unknown): string {
   }
 
   throw invalid("a name");
+}
+
+function parseTextOf(input: unknown): string {
+  if (typeof input === "object" && input !== null && "text" in input) {
+    return parseSpeech(input.text);
+  }
+
+  throw invalid("a text");
 }
 
 function parseAtAndFacing(input: unknown): {
