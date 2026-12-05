@@ -14,7 +14,7 @@ const ABOVE_POINT =
 
 export interface NameTagsHandle {
   readonly place: (places: readonly NameTagPlace[]) => void;
-  /** 자기 캐릭터의 이름표 자리입니다. 자기 이름표는 그리지 않고, 자기 말풍선만 이 자리에 띄웁니다. */
+  /** 자기 캐릭터 머리 위, 다른 사람의 이름표와 같은 높이의 점입니다. 자기 이름표는 그리지 않고 자기 말풍선만 이 점에 띄웁니다. */
   readonly placeSelf: (point: ScreenPoint | null) => void;
 }
 

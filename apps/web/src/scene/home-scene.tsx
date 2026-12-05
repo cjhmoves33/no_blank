@@ -136,7 +136,7 @@ export function HomeScene() {
             tilts={!reducedMotion}
             exitFrom={exitFrom}
             onFrame={track}
-            onNameTag={(point) => {
+            onAboveHead={(point) => {
               nameTags.current?.placeSelf(point);
             }}
             onEnd={() => {
@@ -299,7 +299,7 @@ interface SelfViewProps {
   readonly tilts: boolean;
   readonly exitFrom: SelfFrame | null;
   readonly onFrame: (frame: SelfFrame) => void;
-  readonly onNameTag: (point: ScreenPoint | null) => void;
+  readonly onAboveHead: (point: ScreenPoint | null) => void;
   readonly onEnd: () => void;
 }
 
@@ -309,7 +309,7 @@ function SelfView({
   tilts,
   exitFrom,
   onFrame,
-  onNameTag,
+  onAboveHead,
   onEnd,
 }: SelfViewProps) {
   switch (stage.kind) {
@@ -334,7 +334,7 @@ function SelfView({
           room={ROOM}
           start={stage.start}
           onFrame={onFrame}
-          onNameTag={onNameTag}
+          onAboveHead={onAboveHead}
         />
       );
     case "leaving":

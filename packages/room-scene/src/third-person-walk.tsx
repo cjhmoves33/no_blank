@@ -29,8 +29,8 @@ export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
   readonly start: Stance;
   readonly onFrame?: (frame: SelfFrame) => void;
-  /** 매 프레임, 자기 캐릭터의 이름표 자리를 알립니다. 자기 이름표는 그리지 않지만 말풍선이 이 점에 뜹니다. */
-  readonly onNameTag?: (point: ScreenPoint | null) => void;
+  /** 매 프레임, 자기 캐릭터 머리 위에서 다른 사람이라면 이름표가 뜰 높이의 점을 알립니다. 자기 말풍선이 이 점에 뜹니다. */
+  readonly onAboveHead?: (point: ScreenPoint | null) => void;
 }
 
 /**
@@ -42,7 +42,7 @@ export function ThirdPersonWalk({
   room,
   start,
   onFrame,
-  onNameTag,
+  onAboveHead,
 }: ThirdPersonWalkProps) {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
@@ -114,9 +114,9 @@ export function ThirdPersonWalk({
 
     onFrame?.({ stance: walked.stance, view });
 
-    if (onNameTag) {
+    if (onAboveHead) {
       camera.updateMatrixWorld();
-      onNameTag(nameTagPoint(walked.stance.at, { camera, size }, head));
+      onAboveHead(nameTagPoint(walked.stance.at, { camera, size }, head));
     }
   }, MOVES_CAMERA);
 
