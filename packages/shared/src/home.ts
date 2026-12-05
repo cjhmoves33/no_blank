@@ -105,20 +105,19 @@ export function parseServerMessage(input: unknown): ServerMessage {
   switch (kind) {
     case "welcome":
       return parseWelcome(input);
-    case "entered":
-      return { kind, id: parseIdOf(input) };
     case "entryRefused":
     case "enteredElsewhere":
       return { kind };
   }
 
-  return parseOccupantUpdate(kind, input);
+  return parseOccupantMessage(kind, input);
 }
 
-function parseOccupantUpdate(kind: unknown, input: unknown): ServerMessage {
+function parseOccupantMessage(kind: unknown, input: unknown): ServerMessage {
   switch (kind) {
     case "occupantArrived":
       return { kind, ...parseArrival(input) };
+    case "entered":
     case "occupantLeft":
     case "wentAway":
     case "cameBack":
