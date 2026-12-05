@@ -1,14 +1,6 @@
 "use client";
 
 import {
-  GYM,
-  GymCanvas,
-  HeavyBagsInPlace,
-  Ring,
-  WallClockInPlace,
-  WreckingBallInPlace,
-} from "@no-blank/gym";
-import {
   buildRoom,
   DEFAULT_ROOM,
   FURNITURE,
@@ -35,10 +27,9 @@ import {
 } from "@no-blank/room-scene";
 import Link from "next/link";
 import { type CSSProperties, useMemo, useReducer, useState } from "react";
-import type { Group, Vector3Tuple } from "three";
+import type { Group } from "three";
 
 import { FreeOrbit } from "./free-orbit";
-import type { Subject } from "./subjects";
 
 const SCREEN: CSSProperties = { position: "fixed", inset: 0 };
 
@@ -116,41 +107,7 @@ const WALK_HINT: CSSProperties = {
   color: "#222",
 };
 
-const LOOK_AT_REST: Partial<Record<Subject, Vector3Tuple>> = {
-  "wrecking-ball": [...GYM.wreckingBall.restCenter],
-};
-
-type GymSubject = Exclude<Subject, "room">;
-
-export interface BenchProps {
-  readonly subject: Subject;
-}
-
-export function Bench({ subject }: BenchProps) {
-  return subject === "room" ? <RoomBench /> : <GymBench subject={subject} />;
-}
-
-function GymBench({ subject }: { readonly subject: GymSubject }) {
-  const [shown, setShown] = useState<Group | null>(null);
-
-  return (
-    <div style={SCREEN}>
-      <GymCanvas reducedMotion={false}>
-        <group ref={setShown}>
-          <SubjectInPlace subject={subject} />
-        </group>
-        {shown ? (
-          <FreeOrbit around={shown} lookAt={LOOK_AT_REST[subject]} />
-        ) : null}
-      </GymCanvas>
-      <Link href="/" style={BACK}>
-        목록
-      </Link>
-    </div>
-  );
-}
-
-function RoomBench() {
+export function Bench() {
   const [shown, setShown] = useState<Group | null>(null);
   const [view, setView] = useState<RoomView>("diorama");
   const [showCells, setShowCells] = useState(true);
@@ -181,9 +138,7 @@ function RoomBench() {
         {view === "diorama" ? (
           <DioramaCamera room={room} tilts={!decorates} />
         ) : null}
-        {view === "free" && shown ? (
-          <FreeOrbit around={shown} lookAt={undefined} />
-        ) : null}
+        {view === "free" && shown ? <FreeOrbit around={shown} /> : null}
         {view === "walk" ? <ThirdPersonWalk room={room} start={start} /> : null}
       </RoomCanvas>
       <Link href="/" style={BACK}>
@@ -319,24 +274,3 @@ function problemText(preview: Preview, room: BuiltRoom): string {
     })
     .join(" · ");
 }
-
-function SubjectInPlace({ subject }: { readonly subject: GymSubject }) {
-  switch (subject) {
-    case "ring":
-      return <Ring />;
-    case "wrecking-ball":
-      return (
-        <WreckingBallInPlace
-          ref={null}
-          reducedMotion={false}
-          onJolt={ignoreJolt}
-        />
-      );
-    case "heavy-bags":
-      return <HeavyBagsInPlace />;
-    case "wall-clock":
-      return <WallClockInPlace />;
-  }
-}
-
-function ignoreJolt(): void {}
