@@ -46,8 +46,10 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
         hideBubblesPastTheirTime(shownBubbles.current);
       },
       placeSelf(point) {
-        if (selfTag.current) {
-          moveTo(selfTag.current, point);
+        const tag = selfTag.current;
+
+        if (tag) {
+          moveTo(tag, point && belowTopEdge(point, tag.offsetHeight));
         }
       },
     }),
@@ -140,6 +142,11 @@ function moveTo(tag: HTMLElement, point: ScreenPoint | null): void {
   if (point) {
     tag.style.transform = `translate(${point.x}px, ${point.y}px)`;
   }
+}
+
+// 벽을 등지면 3인칭 카메라가 캐릭터 쪽으로 당겨져 머리 위가 화면 위로 벗어나는데, 그때도 자기 말풍선은 화면 위 끝에 남깁니다.
+function belowTopEdge(point: ScreenPoint, height: number): ScreenPoint {
+  return { x: point.x, y: Math.max(point.y, height) };
 }
 
 // 말풍선은 이름표의 visibility 를 물려받아야 하므로, visibility 가 아니라 display 로 숨깁니다.
