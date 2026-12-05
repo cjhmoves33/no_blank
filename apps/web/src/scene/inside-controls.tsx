@@ -1,10 +1,13 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 
+import { SayInput } from "./say-input";
+
 export interface InsideControlsProps {
   readonly onExit: () => void;
+  readonly onSay: (text: string) => void;
 }
 
-export function InsideControls({ onExit }: InsideControlsProps) {
+export function InsideControls({ onExit, onSay }: InsideControlsProps) {
   const locked = usePointerLocked();
 
   return (
@@ -19,7 +22,7 @@ export function InsideControls({ onExit }: InsideControlsProps) {
       <p className="fixed bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/70 px-3.5 py-2 text-[13px] whitespace-nowrap text-[#4b4257]">
         {locked ? (
           <>
-            <Key>Esc</Key>로 잠금 풀기
+            <Key>Esc</Key>로 잠금 풀기 · <Key>Enter</Key> 말하기
           </>
         ) : (
           <>
@@ -27,10 +30,11 @@ export function InsideControls({ onExit }: InsideControlsProps) {
             <Key>A</Key>
             <Key>S</Key>
             <Key>D</Key> 걷기 · 오른쪽 버튼 끌기로 시점 · <Key>C</Key> 마우스
-            잠금
+            잠금 · <Key>Enter</Key> 말하기
           </>
         )}
       </p>
+      <SayInput onSay={onSay} />
     </>
   );
 }

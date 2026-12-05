@@ -9,6 +9,7 @@ import {
   PreloadCharacter,
   Room,
   RoomCanvas,
+  type ScreenPoint,
   type SelfFrame,
   SelfStill,
   startStance,
@@ -46,6 +47,12 @@ import {
   visitorSeatsTaken,
 } from "@/lib/occupants";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
+import {
+  changesSpeechBubbles,
+  NO_SPEECH_BUBBLES,
+  type SpeechBubbles,
+  updateSpeechBubbles,
+} from "@/lib/speech-bubbles";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 
 import { AccountCorner } from "./account-corner";
@@ -70,7 +77,16 @@ const ReportRoomError = catchError(
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { occupants, entry, exitFrom, beforeShow, dispatch, track } = useHome();
+  const {
+    occupants,
+    bubbles,
+    entry,
+    exitFrom,
+    beforeShow,
+    dispatch,
+    track,
+    say,
+  } = useHome();
   const nameTags = useRef<NameTagsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
   const [charactersFailed, setCharactersFailed] = useState(false);
@@ -120,6 +136,9 @@ export function HomeScene() {
             tilts={!reducedMotion}
             exitFrom={exitFrom}
             onFrame={track}
+            onNameTag={(point) => {
+              nameTags.current?.placeSelf(point);
+            }}
             onEnd={() => {
               dispatch(SHOW_ENDED);
             }}
@@ -134,7 +153,12 @@ export function HomeScene() {
         </RoomCanvas>
       </ReportRoomError>
       {charactersFailed ? null : (
-        <NameTags ref={nameTags} occupants={occupants} />
+        <NameTags
+          ref={nameTags}
+          occupants={occupants}
+          self={stage.kind === "inside" ? stage.id : null}
+          bubbles={bubbles}
+        />
       )}
       <StageControls
         entry={controlsEntry}
@@ -165,6 +189,7 @@ export function HomeScene() {
           </>
         }
         dispatch={dispatch}
+        onSay={say}
       />
       <AccountCorner />
       <DimCurtain ref={curtain} />
@@ -189,6 +214,7 @@ interface StageControlsProps {
   readonly occupants: readonly Occupant[];
   readonly notices: ReactNode;
   readonly dispatch: (event: EntryEvent) => void;
+  readonly onSay: (text: string) => void;
 }
 
 function StageControls({
@@ -198,6 +224,7 @@ function StageControls({
   occupants,
   notices,
   dispatch,
+  onSay,
 }: StageControlsProps) {
   const [typed, setTyped] = useState("");
   const { stage } = entry;
@@ -259,6 +286,7 @@ function StageControls({
           onExit={() => {
             dispatch({ kind: "exit" });
           }}
+          onSay={onSay}
         />
       ) : null}
     </>
@@ -271,6 +299,7 @@ interface SelfViewProps {
   readonly tilts: boolean;
   readonly exitFrom: SelfFrame | null;
   readonly onFrame: (frame: SelfFrame) => void;
+  readonly onNameTag: (point: ScreenPoint | null) => void;
   readonly onEnd: () => void;
 }
 
@@ -280,6 +309,7 @@ function SelfView({
   tilts,
   exitFrom,
   onFrame,
+  onNameTag,
   onEnd,
 }: SelfViewProps) {
   switch (stage.kind) {
@@ -300,7 +330,12 @@ function SelfView({
       );
     case "inside":
       return (
-        <ThirdPersonWalk room={ROOM} start={stage.start} onFrame={onFrame} />
+        <ThirdPersonWalk
+          room={ROOM}
+          start={stage.start}
+          onFrame={onFrame}
+          onNameTag={onNameTag}
+        />
       );
     case "leaving":
       if (exitFrom === null) {
@@ -321,15 +356,21 @@ function isShow(stage: Entry["stage"]): boolean {
 
 interface Home {
   readonly occupants: readonly Occupant[];
+  readonly bubbles: SpeechBubbles;
   readonly entry: Entry;
   readonly exitFrom: SelfFrame | null;
   readonly beforeShow: Entry["stage"] | null;
   readonly dispatch: (event: EntryEvent) => void;
   readonly track: (frame: SelfFrame) => void;
+  readonly say: (text: string) => void;
 }
 
 function useHome(): Home {
   const [occupants, receiveOccupants] = useReducer(updateOccupants, NOBODY);
+  const [bubbles, receiveBubbles] = useReducer(
+    updateSpeechBubbles,
+    NO_SPEECH_BUBBLES,
+  );
   const [entry, setEntry] = useState(INITIAL_ENTRY);
   const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
   const [beforeShow, setBeforeShow] = useState<Entry["stage"] | null>(null);
@@ -392,10 +433,20 @@ function useHome(): Home {
     }
   }, []);
 
+  const say = useCallback((text: string) => {
+    if (current.current.stage.kind === "inside") {
+      connection.current?.send({ kind: "say", text });
+    }
+  }, []);
+
   useEffect(() => {
     const opened = connectToHome((event) => {
       if (changesOccupants(event)) {
         receiveOccupants(event);
+      }
+
+      if (changesSpeechBubbles(event)) {
+        receiveBubbles({ event, now: performance.now() });
       }
 
       dispatch(event);
@@ -434,5 +485,14 @@ function useHome(): Home {
     };
   }, [dispatch]);
 
-  return { occupants, entry, exitFrom, beforeShow, dispatch, track };
+  return {
+    occupants,
+    bubbles,
+    entry,
+    exitFrom,
+    beforeShow,
+    dispatch,
+    track,
+    say,
+  };
 }
