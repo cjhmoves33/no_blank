@@ -1,4 +1,4 @@
-import type { OccupantId } from "@no-blank/shared";
+import { type OccupantId, speechLength } from "@no-blank/shared";
 
 import type { HomeEvent } from "./home-connection";
 
@@ -84,5 +84,7 @@ export function isShowing(
 }
 
 function showsFor(text: string): number {
-  return SHORTEST_MILLISECONDS + MILLISECONDS_PER_CHARACTER * [...text].length;
+  return (
+    SHORTEST_MILLISECONDS + MILLISECONDS_PER_CHARACTER * speechLength(text)
+  );
 }
