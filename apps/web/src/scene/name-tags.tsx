@@ -14,19 +14,16 @@ const ABOVE_POINT =
 
 export interface NameTagsHandle {
   readonly place: (places: readonly NameTagPlace[]) => void;
-  /** 자기 캐릭터 머리 위, 다른 사람의 이름표와 같은 높이의 점입니다. 자기 이름표는 그리지 않고 자기 말풍선만 이 점에 띄웁니다. */
   readonly placeSelf: (point: ScreenPoint | null) => void;
 }
 
 export interface NameTagsProps {
   readonly ref: Ref<NameTagsHandle>;
   readonly occupants: readonly Occupant[];
-  /** 방 안에 입장해 있으면 자기 번호입니다. */
   readonly self: OccupantId | null;
   readonly bubbles: SpeechBubbles;
 }
 
-/** 다른 사람의 캐릭터 위에 이름표를, 말한 사람의 캐릭터 위에 말풍선을 띄웁니다. 말풍선은 이름표 바로 위에 뜹니다. */
 export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
   const tags = useRef(new Map<OccupantId, HTMLElement>());
   const selfTag = useRef<HTMLDivElement>(null);
@@ -108,7 +105,6 @@ export function NameTags({ ref, occupants, self, bubbles }: NameTagsProps) {
 
 interface BubbleProps {
   readonly bubble: SpeechBubble;
-  /** 떠 있는 말풍선입니다. 이름표를 옮기는 매 프레임, 시간이 지난 말풍선을 여기서 찾아 숨깁니다. */
   readonly shown: RefObject<Map<HTMLElement, SpeechBubble>>;
 }
 
@@ -149,7 +145,6 @@ function belowTopEdge(point: ScreenPoint, height: number): ScreenPoint {
   return { x: point.x, y: Math.max(point.y, height) };
 }
 
-// 말풍선은 이름표의 visibility 를 물려받아야 하므로, visibility 가 아니라 display 로 숨깁니다.
 function hideBubblesPastTheirTime(
   shown: ReadonlyMap<HTMLElement, SpeechBubble>,
 ): void {

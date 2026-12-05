@@ -29,7 +29,7 @@ export interface ThirdPersonWalkProps {
   readonly room: BuiltRoom;
   readonly start: Stance;
   readonly onFrame?: (frame: SelfFrame) => void;
-  /** 매 프레임, 자기 캐릭터 머리 위에서 다른 사람이라면 이름표가 뜰 높이의 점을 알립니다. 자기 말풍선이 이 점에 뜹니다. */
+  /** 매 프레임, 자기 캐릭터 머리 위에서 다른 사람이라면 이름표가 뜰 높이의 점을 알립니다. */
   readonly onAboveHead?: (point: ScreenPoint | null) => void;
 }
 

@@ -362,7 +362,6 @@ interface Home {
   readonly beforeShow: Entry["stage"] | null;
   readonly dispatch: (event: EntryEvent) => void;
   readonly track: (frame: SelfFrame) => void;
-  /** 방 안에 입장해 있을 때만 있습니다. */
   readonly say: ((text: string) => void) | null;
 }
 

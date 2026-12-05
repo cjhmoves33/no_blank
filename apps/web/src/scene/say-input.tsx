@@ -9,7 +9,6 @@ export interface SayInputProps {
   readonly onSay: (text: string) => void;
 }
 
-/** 방 안에서 Enter 를 누르면 화면 아래 가운데에 열리는, 말할 글을 쓰는 칸입니다. */
 export function SayInput({ onSay }: SayInputProps) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -53,7 +52,6 @@ export function SayInput({ onSay }: SayInputProps) {
     }
   });
 
-  // 입력 칸 밖에 포커스가 있어도 Enter 로 열고 Esc 로 닫도록 window 에서 받습니다.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
       answerKey(event);

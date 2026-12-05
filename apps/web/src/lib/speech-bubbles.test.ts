@@ -22,7 +22,6 @@ function said(
   });
 }
 
-/** now 에 그 사람의 말풍선이 떠 있으면 그 글을, 아니면 null 을 돌려줍니다. */
 function shownAt(bubbles: SpeechBubbles, id: number, now: number) {
   const bubble = bubbles.get(id);
 

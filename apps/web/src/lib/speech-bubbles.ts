@@ -7,7 +7,7 @@ const MILLISECONDS_PER_CHARACTER = 100;
 
 export interface SpeechBubble {
   readonly text: string;
-  /** 말풍선이 사라지는 때입니다. performance.now() 와 같은 밀리초입니다. */
+  /** performance.now() 와 같은 밀리초입니다. */
   readonly until: number;
 }
 

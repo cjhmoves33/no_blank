@@ -14,10 +14,7 @@ interface Screen {
   readonly size: { readonly width: number; readonly height: number };
 }
 
-/**
- * at 에 선 캐릭터의 이름표를 둘 화면 위의 점입니다. 이름표의 아래 가운데가 이 점에 옵니다.
- * 카메라 뒤에 있으면 null 입니다. 매 프레임 부르므로 계산에 쓸 head 를 받아서 씁니다.
- */
+/** 카메라 뒤에 있으면 null 입니다. 매 프레임 부르므로 계산에 쓸 head 를 받아서 씁니다. */
 export function nameTagPoint(
   at: FloorPoint,
   { camera, size }: Screen,
