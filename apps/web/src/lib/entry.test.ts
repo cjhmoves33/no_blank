@@ -67,7 +67,7 @@ describe("입장하기 버튼", () => {
     expect(doorOf(play([WELCOME]).entry, 0)).toBe("open");
   });
 
-  it("안에 있는 사람이 자리 수만큼이면 꽉 참이다", () => {
+  it("방문자가 방문자 자리 수만큼이면 꽉 참이다", () => {
     const { entry } = play([WELCOME]);
 
     expect(doorOf(entry, VISITOR_SEATS - 1)).toBe("open");
@@ -86,7 +86,7 @@ describe("입장하기 버튼", () => {
 });
 
 describe("입장 인원", () => {
-  it("홈에 연결되면 방 안에 있는 사람 수와 방에 동시에 있을 수 있는 사람 수를 보여 준다", () => {
+  it("홈에 연결되면 방 안에 있는 방문자 수와 방문자 자리 수를 보여 준다", () => {
     const { entry } = play([WELCOME]);
 
     expect(headcountOf(entry, 2)).toEqual({ inside: 2, seats: 4 });

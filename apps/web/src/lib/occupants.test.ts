@@ -22,7 +22,7 @@ const BEAR: Occupant = {
 };
 
 describe("updateOccupants", () => {
-  it("welcome 을 받으면 목록을 지금 방 안에 있는 사람들로 바꾼다", () => {
+  it("welcome 을 받으면 목록을 지금 입장한 사람들로 바꾼다", () => {
     const stale: Occupant[] = [{ ...MOMO, id: 9, name: "지난 연결" }];
 
     expect(

@@ -156,7 +156,7 @@ describe("parseServerMessage", () => {
 
   it.each([
     [
-      "안에 있는 사람들을 담은 welcome",
+      "입장한 사람들을 담은 welcome",
       {
         kind: "welcome",
         occupants: [

@@ -108,7 +108,7 @@ describe("입장", () => {
     }
   });
 
-  it("나중에 연결한 사람의 welcome 에는 안에 있는 사람들이 들어 있다", () => {
+  it("나중에 연결한 사람의 welcome 에는 입장한 사람들이 들어 있다", () => {
     const firstIn = play([
       connect(first),
       connect(second),
