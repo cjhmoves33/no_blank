@@ -5,6 +5,7 @@ import {
   parseClientMessage,
   parseName,
   parseServerMessage,
+  speechProblem,
 } from "./home.js";
 
 describe("parseName", () => {
@@ -82,6 +83,25 @@ describe("parseName", () => {
     ["null", null],
   ])("%s 는 거부한다", (_label, input) => {
     expect(() => parseName(input)).toThrow("Invalid home message");
+  });
+});
+
+describe("speechProblem", () => {
+  it.each([
+    ["다듬으면 50자인 글", ` ${"👍".repeat(50)} `],
+    ["ZWJ 로 이어 붙인 이모지", "\u{1F468}\u200D\u{1F469}\u200D\u{1F467} 안녕"],
+  ])("%s 는 말할 수 있다", (_label, input) => {
+    expect(speechProblem(input)).toBeNull();
+  });
+
+  it.each([
+    ["빈 글", "empty", ""],
+    ["공백뿐인 글", "empty", " \u3000 "],
+    ["쉰한 글자", "tooLong", "가".repeat(51)],
+    ["두 줄", "invisible", "안녕\n반가워"],
+    ["폭 없는 공백이 든 글", "invisible", "안녕\u200B"],
+  ])("%s 는 %s 로 말할 수 없다", (_label, problem, input) => {
+    expect(speechProblem(input)).toBe(problem);
   });
 });
 

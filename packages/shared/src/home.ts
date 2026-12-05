@@ -155,15 +155,19 @@ export function parseName(input: unknown): string {
   throw invalid(`a name of 1 to ${LONGEST_NAME} characters`);
 }
 
-const LONGEST_SPEECH = 50;
+export const LONGEST_SPEECH = 50;
+
+/** 말풍선의 글은 이름과 같은 규칙으로 검사하므로, 문제의 종류도 같습니다. */
+export type SpeechProblem = NameProblem;
+
+/** 말할 수 없는 글이면 그 이유를, 말할 수 있으면 null 을 돌려줍니다. say 와 said 의 글과 같은 규칙입니다. */
+export function speechProblem(input: string): SpeechProblem | null {
+  return textProblem(tidyText(input), LONGEST_SPEECH);
+}
 
 function parseSpeech(input: unknown): string {
-  if (typeof input === "string") {
-    const speech = tidyText(input);
-
-    if (textProblem(speech, LONGEST_SPEECH) === null) {
-      return speech;
-    }
+  if (typeof input === "string" && speechProblem(input) === null) {
+    return tidyText(input);
   }
 
   throw invalid(`a text of 1 to ${LONGEST_SPEECH} characters`);
