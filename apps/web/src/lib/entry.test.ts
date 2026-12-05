@@ -89,7 +89,7 @@ describe("입장 인원", () => {
   it("홈에 연결되면 방 안에 있는 방문자 수와 방문자 자리 수를 보여 준다", () => {
     const { entry } = play([WELCOME]);
 
-    expect(headcountOf(entry, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(headcountOf(entry, 2)).toEqual({ visitors: 2, seats: 4 });
   });
 
   it("처음 연결하는 중, 끊겨서 다시 연결하는 중, 연결이 끊긴 동안에는 숫자를 모르므로 보여 주지 않는다", () => {
@@ -109,15 +109,15 @@ describe("입장 인원", () => {
     const undrawable = play([{ kind: "roomFailed" }], linked).entry;
 
     expect(doorOf(linked, 2)).toBe("loading");
-    expect(headcountOf(linked, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(headcountOf(linked, 2)).toEqual({ visitors: 2, seats: 4 });
     expect(doorOf(entering, 2)).toBe("entering");
-    expect(headcountOf(entering, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(headcountOf(entering, 2)).toEqual({ visitors: 2, seats: 4 });
     expect(doorOf(unavailable, 2)).toBe("unavailable");
-    expect(headcountOf(unavailable, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(headcountOf(unavailable, 2)).toEqual({ visitors: 2, seats: 4 });
     expect(doorOf(undrawable, 2)).toBe("undrawable");
-    expect(headcountOf(undrawable, 2)).toEqual({ inside: 2, seats: 4 });
+    expect(headcountOf(undrawable, 2)).toEqual({ visitors: 2, seats: 4 });
     expect(doorOf(loaded, 4)).toBe("full");
-    expect(headcountOf(loaded, 4)).toEqual({ inside: 4, seats: 4 });
+    expect(headcountOf(loaded, 4)).toEqual({ visitors: 4, seats: 4 });
   });
 });
 

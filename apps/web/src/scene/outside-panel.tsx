@@ -44,7 +44,7 @@ export function OutsidePanel({
           <>
             {" "}
             <span className="ml-0.5 font-semibold tabular-nums opacity-80">
-              {headcount.inside}/{headcount.seats}
+              {headcount.visitors}/{headcount.seats}
             </span>
           </>
         )}

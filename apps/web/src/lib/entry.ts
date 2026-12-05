@@ -66,7 +66,7 @@ export type Door =
   | "open";
 
 export interface Headcount {
-  readonly inside: number;
+  readonly visitors: number;
   readonly seats: number;
 }
 
@@ -144,7 +144,7 @@ export function headcountOf(
   seatsTaken: number,
 ): Headcount | null {
   return entry.link === "linked"
-    ? { inside: seatsTaken, seats: VISITOR_SEATS }
+    ? { visitors: seatsTaken, seats: VISITOR_SEATS }
     : null;
 }
 
