@@ -114,6 +114,18 @@ export function stepEntry(
   }
 }
 
+export function isShow(stage: Entry["stage"]): boolean {
+  return stage.kind === "arriving" || stage.kind === "leaving";
+}
+
+export function sameEntry(a: Entry, b: Entry): boolean {
+  const others = new Map<string, unknown>(Object.entries(b));
+
+  return Object.entries(a).every(([key, value]) =>
+    Object.is(value, others.get(key)),
+  );
+}
+
 export function doorOf(
   entry: Entry,
   seatsTaken: number,

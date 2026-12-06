@@ -13,4 +13,9 @@ export default defineConfig(
   typeChecked(import.meta.dirname),
   readability,
   react,
+  {
+    files: ["src/use-*.ts"],
+    ignores: ["src/**/*.test.*"],
+    rules: { "no-restricted-imports": "off" },
+  },
 );

@@ -143,13 +143,40 @@ export const reactRecommended = defineConfig({
   },
 });
 
-export const react = defineConfig({
-  files: ["**/*.{jsx,tsx}"],
-  rules: {
-    "react/self-closing-comp": ["error", { component: true, html: true }],
-    "react/jsx-curly-brace-presence": [
-      "error",
-      { props: "never", children: "never", propElementValues: "always" },
-    ],
+export const react = defineConfig(
+  {
+    files: ["**/*.{jsx,tsx}"],
+    rules: {
+      "react/self-closing-comp": ["error", { component: true, html: true }],
+      "react/jsx-curly-brace-presence": [
+        "error",
+        { props: "never", children: "never", propElementValues: "always" },
+      ],
+    },
   },
-});
+  {
+    files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react",
+              // default 를 막지 않으면 import React 뒤에 React.useEffect 로 부를 수 있습니다.
+              importNames: [
+                "default",
+                "useEffect",
+                "useLayoutEffect",
+                "useInsertionEffect",
+                "useEffectEvent",
+              ],
+              message:
+                "Effect 대신 이벤트 핸들러, key, ref callback, store 와 useSyncExternalStore 를 씁니다. window, document, 요소의 이벤트는 @no-blank/browser-hooks 의 useEventListener 로 듣습니다.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+);

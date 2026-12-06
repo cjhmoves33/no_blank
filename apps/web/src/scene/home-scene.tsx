@@ -2,10 +2,10 @@
 
 import { buildRoom, DEFAULT_ROOM } from "@no-blank/room-rules";
 import {
-  characterModelState,
   DioramaCamera,
   EntryFlight,
   ExitFlight,
+  type NameTagPlace,
   OtherCharacters,
   PreloadCharacter,
   Room,
@@ -17,47 +17,36 @@ import {
   ThirdPersonWalk,
   useCharacterModelState,
 } from "@no-blank/room-scene";
-import type { Occupant } from "@no-blank/shared";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import type { OccupantId } from "@no-blank/shared";
+import { type ReactNode, type Ref, useRef, useState } from "react";
 
 import {
   type Door,
   doorOf,
   type Entry,
-  type EntryEvent,
   type Headcount,
   headcountOf,
-  INITIAL_ENTRY,
+  isShow,
   leftNotice,
-  stepEntry,
 } from "@/lib/entry";
-import { connectToHome, type HomeConnection } from "@/lib/home-connection";
-import { lastName, rememberName } from "@/lib/last-name";
-import { type MovedPace, paceMoved, startMovedPace } from "@/lib/moved-pace";
 import {
-  changesOccupants,
-  updateOccupants,
-  visitorSeatsTaken,
-} from "@/lib/occupants";
+  dispatchEntry,
+  endShow,
+  occupantsSnapshot,
+  say,
+  trackSelf,
+  useHomeEntry,
+  useOccupants,
+  useSpeechBubbles,
+  useVisitorSeatsTaken,
+} from "@/lib/home-store";
+import { lastName } from "@/lib/last-name";
 import { OWNER_PROFILE } from "@/lib/owner-profile";
-import {
-  changesSpeechBubbles,
-  NO_SPEECH_BUBBLES,
-  type SpeechBubbles,
-  updateSpeechBubbles,
-} from "@/lib/speech-bubbles";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 
 import { AboveHeads, type AboveHeadsHandle } from "./above-heads";
 import { AccountCorner } from "./account-corner";
-import { DimCurtain, type DimCurtainHandle } from "./dim-curtain";
+import { DimCurtain } from "./dim-curtain";
 import { InsideControls } from "./inside-controls";
 import { NameWindow } from "./name-window";
 import { OutsidePanel } from "./outside-panel";
@@ -66,51 +55,28 @@ import { ReportRoomError } from "./report-room-error";
 
 const ROOM = buildRoom(DEFAULT_ROOM);
 
-const NOBODY: readonly Occupant[] = [];
-
-const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
-
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const {
-    occupants,
-    bubbles,
-    entry,
-    exitFrom,
-    beforeShow,
-    dispatch,
-    track,
-    say,
-  } = useHome();
+  const { entry, exitFrom, beforeShow, showDims } = useHomeEntry();
+  const seatsTaken = useVisitorSeatsTaken();
   const modelState = useCharacterModelState();
   const aboveHeads = useRef<AboveHeadsHandle>(null);
-  const curtain = useRef<DimCurtainHandle>(null);
   const charactersFailed = modelState === "failed";
   const { stage } = entry;
-  const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
   const showing = isShow(stage);
   // 어두워짐 전환은 가장 어두울 때 화면을 바꾸므로, 그때까지는 조작부도 연출 직전의 단계를 보여 줍니다.
   const controlsEntry =
-    showing && dims && beforeShow !== null
+    showing && showDims && beforeShow !== null
       ? { ...entry, stage: beforeShow }
       : entry;
-  const seatsTaken = visitorSeatsTaken(occupants);
   const door = doorOf(controlsEntry, seatsTaken, modelState);
   const headcount = headcountOf(controlsEntry, seatsTaken);
-
-  useEffect(() => {
-    if (showing && dims) {
-      curtain.current?.play(() => {
-        dispatch(SHOW_ENDED);
-      });
-    }
-  }, [showing, dims, stage.kind, dispatch]);
 
   return (
     <div className="fixed inset-0">
       <ReportRoomError
         onFailed={() => {
-          dispatch({ kind: "roomFailed" });
+          dispatchEntry({ kind: "roomFailed" });
         }}
       >
         <RoomCanvas room={ROOM}>
@@ -118,19 +84,16 @@ export function HomeScene() {
           <PreloadCharacter />
           <SelfView
             stage={stage}
-            dims={dims}
+            dims={showDims}
             tilts={!reducedMotion}
             exitFrom={exitFrom}
-            onFrame={track}
+            onFrame={trackSelf}
             onAboveHead={(point) => {
               aboveHeads.current?.placeSelfBubble(point);
             }}
-            onEnd={() => {
-              dispatch(SHOW_ENDED);
-            }}
+            onEnd={endShow}
           />
-          <OtherCharacters
-            characters={occupants}
+          <HomeOccupants
             onNameTags={(places) => {
               aboveHeads.current?.place(places);
             }}
@@ -138,18 +101,15 @@ export function HomeScene() {
         </RoomCanvas>
       </ReportRoomError>
       {charactersFailed ? null : (
-        <AboveHeads
+        <HomeAboveHeads
           ref={aboveHeads}
-          occupants={occupants}
           self={stage.kind === "inside" ? stage.id : null}
-          bubbles={bubbles}
         />
       )}
       <StageControls
         entry={controlsEntry}
         door={door}
         headcount={headcount}
-        occupants={occupants}
         notices={
           <>
             {entry.roomFailed ? (
@@ -173,11 +133,10 @@ export function HomeScene() {
             ) : null}
           </>
         }
-        dispatch={dispatch}
-        onSay={say}
+        onSay={sayWhileInside(stage)}
       />
       <AccountCorner />
-      <DimCurtain ref={curtain} />
+      <DimCurtain />
     </div>
   );
 }
@@ -186,9 +145,7 @@ interface StageControlsProps {
   readonly entry: Entry;
   readonly door: Door;
   readonly headcount: Headcount | null;
-  readonly occupants: readonly Occupant[];
   readonly notices: ReactNode;
-  readonly dispatch: (event: EntryEvent) => void;
   readonly onSay: ((text: string) => void) | null;
 }
 
@@ -196,9 +153,7 @@ function StageControls({
   entry,
   door,
   headcount,
-  occupants,
   notices,
-  dispatch,
   onSay,
 }: StageControlsProps) {
   const [typed, setTyped] = useState("");
@@ -219,11 +174,11 @@ function StageControls({
               setTyped(lastName());
             }
 
-            dispatch({
+            dispatchEntry({
               kind: "open",
               start: startStance(
                 ROOM,
-                occupants.map(({ at }) => at),
+                occupantsSnapshot().map(({ at }) => at),
               ),
             });
           }}
@@ -240,18 +195,18 @@ function StageControls({
             onType={setTyped}
             onSubmit={() => {
               if (door === "open") {
-                dispatch({
+                dispatchEntry({
                   kind: "submit",
                   typed,
                   start: startStance(
                     ROOM,
-                    occupants.map(({ at }) => at),
+                    occupantsSnapshot().map(({ at }) => at),
                   ),
                 });
               }
             }}
             onClose={() => {
-              dispatch({ kind: "close" });
+              dispatchEntry({ kind: "close" });
             }}
           />
         ) : null}
@@ -259,7 +214,7 @@ function StageControls({
       {stage.kind === "inside" ? (
         <InsideControls
           onExit={() => {
-            dispatch({ kind: "exit" });
+            dispatchEntry({ kind: "exit" });
           }}
           onSay={onSay}
         />
@@ -325,153 +280,32 @@ function SelfView({
   }
 }
 
-function isShow(stage: Entry["stage"]): boolean {
-  return stage.kind === "arriving" || stage.kind === "leaving";
+function sayWhileInside(
+  stage: Entry["stage"],
+): ((text: string) => void) | null {
+  return stage.kind === "inside" ? say : null;
 }
 
-interface Home {
-  readonly occupants: readonly Occupant[];
-  readonly bubbles: SpeechBubbles;
-  readonly entry: Entry;
-  readonly exitFrom: SelfFrame | null;
-  readonly beforeShow: Entry["stage"] | null;
-  readonly dispatch: (event: EntryEvent) => void;
-  readonly track: (frame: SelfFrame) => void;
-  readonly say: ((text: string) => void) | null;
+interface HomeOccupantsProps {
+  readonly onNameTags: (places: readonly NameTagPlace[]) => void;
 }
 
-function useHome(): Home {
-  const [occupants, receiveOccupants] = useReducer(updateOccupants, NOBODY);
-  const [bubbles, receiveBubbles] = useReducer(
-    updateSpeechBubbles,
-    NO_SPEECH_BUBBLES,
+function HomeOccupants({ onNameTags }: HomeOccupantsProps) {
+  const occupants = useOccupants();
+
+  return <OtherCharacters characters={occupants} onNameTags={onNameTags} />;
+}
+
+interface HomeAboveHeadsProps {
+  readonly ref: Ref<AboveHeadsHandle>;
+  readonly self: OccupantId | null;
+}
+
+function HomeAboveHeads({ ref, self }: HomeAboveHeadsProps) {
+  const occupants = useOccupants();
+  const bubbles = useSpeechBubbles();
+
+  return (
+    <AboveHeads ref={ref} occupants={occupants} self={self} bubbles={bubbles} />
   );
-  const [entry, setEntry] = useState(INITIAL_ENTRY);
-  const [exitFrom, setExitFrom] = useState<SelfFrame | null>(null);
-  const [beforeShow, setBeforeShow] = useState<Entry["stage"] | null>(null);
-  const current = useRef(INITIAL_ENTRY);
-  const connection = useRef<HomeConnection | null>(null);
-  const lastFrame = useRef<SelfFrame | null>(null);
-  const pace = useRef<MovedPace | null>(null);
-
-  const dispatch = useCallback((event: EntryEvent) => {
-    const before = current.current.stage;
-    const { entry: after, send } = stepEntry(
-      current.current,
-      event,
-      characterModelState(),
-    );
-
-    current.current = after;
-
-    if (isShow(after.stage) && !isShow(before)) {
-      setBeforeShow(before);
-    }
-
-    if (after.stage.kind === "arriving" && before.kind !== "arriving") {
-      lastFrame.current = null;
-      pace.current = null;
-    }
-
-    if (after.stage.kind === "leaving" && before.kind !== "leaving") {
-      setExitFrom(lastFrame.current);
-    }
-
-    setEntry(after);
-
-    for (const message of send) {
-      connection.current?.send(message);
-
-      if (message.kind === "enter") {
-        rememberName(message.name);
-      }
-    }
-  }, []);
-
-  const track = (frame: SelfFrame) => {
-    const { stage } = current.current;
-
-    lastFrame.current = frame;
-
-    if (stage.kind !== "inside") {
-      return;
-    }
-
-    const paced = paceMoved(
-      pace.current ?? startMovedPace(stage.start),
-      frame.stance,
-      performance.now() / 1000,
-    );
-
-    pace.current = paced.pace;
-
-    if (paced.send !== null) {
-      const { at, facing } = paced.send;
-
-      connection.current?.send({ kind: "moved", at, facing });
-    }
-  };
-
-  const say = (text: string) => {
-    if (current.current.stage.kind === "inside") {
-      connection.current?.send({ kind: "say", text });
-    }
-  };
-
-  useEffect(() => {
-    const opened = connectToHome((event) => {
-      if (changesOccupants(event)) {
-        receiveOccupants(event);
-      }
-
-      if (changesSpeechBubbles(event)) {
-        receiveBubbles({ event, now: performance.now() });
-      }
-
-      dispatch(event);
-    });
-
-    function noticeActivity(): void {
-      opened.noticeActivity();
-    }
-
-    function noticeVisibility(): void {
-      const shown = document.visibilityState === "visible";
-
-      if (shown) {
-        opened.noticeActivity();
-      }
-
-      dispatch({ kind: shown ? "tabShown" : "tabHidden" });
-    }
-
-    connection.current = opened;
-
-    if (document.visibilityState === "hidden") {
-      dispatch({ kind: "tabHidden" });
-    }
-
-    window.addEventListener("pointermove", noticeActivity);
-    window.addEventListener("keydown", noticeActivity);
-    document.addEventListener("visibilitychange", noticeVisibility);
-
-    return () => {
-      window.removeEventListener("pointermove", noticeActivity);
-      window.removeEventListener("keydown", noticeActivity);
-      document.removeEventListener("visibilitychange", noticeVisibility);
-      opened.close();
-      connection.current = null;
-    };
-  }, [dispatch]);
-
-  return {
-    occupants,
-    bubbles,
-    entry,
-    exitFrom,
-    beforeShow,
-    dispatch,
-    track,
-    say: entry.stage.kind === "inside" ? say : null,
-  };
 }
