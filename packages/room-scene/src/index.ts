@@ -2,6 +2,11 @@ export { aimCamera } from "./aim-camera";
 export { CellOverlay } from "./cell-overlay";
 export { PreloadCharacter } from "./character";
 export {
+  type CharacterModelState,
+  characterModelState,
+  useCharacterModel,
+} from "./character-model";
+export {
   type Decorating,
   type DecoratingAction,
   decorate,

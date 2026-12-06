@@ -1,4 +1,5 @@
 import type { Stance } from "@no-blank/room-rules";
+import type { CharacterModelState } from "@no-blank/room-scene";
 import {
   type ClientMessage,
   LONGEST_NAME,
@@ -31,13 +32,10 @@ type Entering = Extract<Stage, { kind: "entering" }>;
 type Seated = Extract<Stage, { kind: "arriving" | "inside" }>;
 type Leaving = Extract<Stage, { kind: "leaving" }>;
 
-type CharacterModel = "loading" | "loaded" | "failed";
-
 export interface Entry {
   readonly link: Link;
   readonly asOwner: boolean;
   readonly hidden: boolean;
-  readonly character: CharacterModel;
   readonly roomFailed: boolean;
   readonly stage: Stage;
 }
@@ -47,8 +45,6 @@ export type EntryEvent =
   | { readonly kind: "open"; readonly start: Stance }
   | { readonly kind: "close" }
   | { readonly kind: "exit" }
-  | { readonly kind: "characterLoaded" }
-  | { readonly kind: "characterLoadFailed" }
   | { readonly kind: "roomFailed" }
   | { readonly kind: "tabHidden" }
   | { readonly kind: "tabShown" }
@@ -84,27 +80,31 @@ export const INITIAL_ENTRY: Entry = {
   link: "connecting",
   asOwner: false,
   hidden: false,
-  character: "loading",
   roomFailed: false,
   stage: { kind: "watching", notice: null },
 };
 
-export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
+/** character 는 이벤트를 받은 때의 캐릭터 모델 상태입니다. 모델을 다 받기 전에는 입장하지 않습니다. */
+export function stepEntry(
+  entry: Entry,
+  event: EntryEvent,
+  character: CharacterModelState,
+): Stepped {
   const { stage } = entry;
   const next = {
     ...entry,
     link: linkAfter(entry.link, event),
     asOwner: event.kind === "welcome" ? event.asOwner : entry.asOwner,
     hidden: hiddenAfter(entry.hidden, event),
-    character: characterAfter(entry.character, event),
     roomFailed: entry.roomFailed || event.kind === "roomFailed",
   };
+  const ready = readyToEnter(next, character);
 
   switch (stage.kind) {
     case "watching":
-      return fromWatching(next, event);
+      return fromWatching(next, event, ready);
     case "naming":
-      return fromNaming(next, event);
+      return fromNaming(next, event, ready);
     case "entering":
       return fromEntering(next, stage, event);
     case "arriving":
@@ -115,7 +115,11 @@ export function stepEntry(entry: Entry, event: EntryEvent): Stepped {
   }
 }
 
-export function doorOf(entry: Entry, seatsTaken: number): Door {
+export function doorOf(
+  entry: Entry,
+  seatsTaken: number,
+  character: CharacterModelState,
+): Door {
   if (entry.stage.kind === "entering") {
     return "entering";
   }
@@ -124,7 +128,7 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return "undrawable";
   }
 
-  if (entry.character === "failed") {
+  if (character === "failed") {
     return "unavailable";
   }
 
@@ -132,7 +136,7 @@ export function doorOf(entry: Entry, seatsTaken: number): Door {
     return entry.link;
   }
 
-  if (entry.character === "loading") {
+  if (character === "loading") {
     return "loading";
   }
 
@@ -207,19 +211,6 @@ function linkAfter(link: Link, event: EntryEvent): Link {
   return LINK_AFTER[event.kind] ?? link;
 }
 
-function characterAfter(
-  character: CharacterModel,
-  event: EntryEvent,
-): CharacterModel {
-  if (event.kind === "characterLoadFailed") {
-    return "failed";
-  }
-
-  return event.kind === "characterLoaded" && character === "loading"
-    ? "loaded"
-    : character;
-}
-
 function hiddenAfter(hidden: boolean, event: EntryEvent): boolean {
   if (event.kind === "tabHidden" || event.kind === "tabShown") {
     return event.kind === "tabHidden";
@@ -228,30 +219,30 @@ function hiddenAfter(hidden: boolean, event: EntryEvent): boolean {
   return hidden;
 }
 
-function fromWatching(entry: Entry, event: EntryEvent): Stepped {
+function fromWatching(
+  entry: Entry,
+  event: EntryEvent,
+  ready: boolean,
+): Stepped {
   if (event.kind !== "open") {
     return stay(entry);
   }
 
   return entry.asOwner
-    ? enterAsOwner(entry, event.start)
+    ? enterAsOwner(entry, event.start, ready)
     : stay({ ...entry, stage: { kind: "naming" } });
 }
 
-function fromNaming(entry: Entry, event: EntryEvent): Stepped {
+function fromNaming(entry: Entry, event: EntryEvent, ready: boolean): Stepped {
   if (event.kind === "close") {
     return stay({ ...entry, stage: { kind: "watching", notice: null } });
   }
 
   if (event.kind === "open" && entry.asOwner) {
-    return enterAsOwner(entry, event.start);
+    return enterAsOwner(entry, event.start, ready);
   }
 
-  if (
-    event.kind !== "submit" ||
-    !readyToEnter(entry) ||
-    nameProblem(event.typed) !== null
-  ) {
+  if (event.kind !== "submit" || !ready || nameProblem(event.typed) !== null) {
     return stay(entry);
   }
 
@@ -265,8 +256,8 @@ function fromNaming(entry: Entry, event: EntryEvent): Stepped {
   });
 }
 
-function enterAsOwner(entry: Entry, start: Stance): Stepped {
-  if (!readyToEnter(entry)) {
+function enterAsOwner(entry: Entry, start: Stance, ready: boolean): Stepped {
+  if (!ready) {
     return stay(entry);
   }
 
@@ -277,10 +268,8 @@ function enterAsOwner(entry: Entry, start: Stance): Stepped {
   });
 }
 
-function readyToEnter(entry: Entry): boolean {
-  return (
-    entry.link === "linked" && entry.character === "loaded" && !entry.roomFailed
-  );
+function readyToEnter(entry: Entry, character: CharacterModelState): boolean {
+  return entry.link === "linked" && character === "loaded" && !entry.roomFailed;
 }
 
 function startEntering(

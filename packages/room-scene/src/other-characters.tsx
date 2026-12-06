@@ -20,14 +20,12 @@ export interface OtherCharactersProps {
   readonly characters: readonly OtherCharacter[];
   /** 매 프레임, 화면 앞쪽에 있는 캐릭터마다 이름표를 둘 점을 알립니다. */
   readonly onNameTags: (places: readonly NameTagPlace[]) => void;
-  /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. 모두 같은 모델을 쓰므로, 그 뒤로는 아무도 그리지 않습니다. */
-  readonly onLoadFailed: () => void;
 }
 
+/** 캐릭터 모델을 불러오지 못하면 아무도 그리지 않습니다. 모두 같은 모델을 쓰기 때문입니다. */
 export function OtherCharacters({
   characters,
   onNameTags,
-  onLoadFailed,
 }: OtherCharactersProps) {
   const handles = useRef(new Map<number, CharacterHandle>());
   const shown = useRef(new Map<number, Stance>());
@@ -75,7 +73,7 @@ export function OtherCharacters({
   });
 
   return (
-    <LoadFailure onLoadFailed={onLoadFailed}>
+    <LoadFailure>
       {characters.map(({ id }) => (
         <Suspense key={id} fallback={null}>
           <Character

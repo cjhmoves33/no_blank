@@ -53,7 +53,6 @@ afterEach(async () => {
 
 async function renderCharacters(characters: readonly OtherCharacter[]) {
   const nameTags: (readonly NameTagPlace[])[] = [];
-  let loadFailures = 0;
 
   function scene(shown: readonly OtherCharacter[]) {
     return (
@@ -61,9 +60,6 @@ async function renderCharacters(characters: readonly OtherCharacter[]) {
         characters={shown}
         onNameTags={(places) => {
           nameTags.push(places);
-        }}
-        onLoadFailed={() => {
-          loadFailures += 1;
         }}
       />
     );
@@ -78,7 +74,6 @@ async function renderCharacters(characters: readonly OtherCharacter[]) {
     receive: (shown: readonly OtherCharacter[]) =>
       renderer.update(scene(shown)),
     latestNameTags: () => nameTags.at(-1),
-    loadFailures: () => loadFailures,
   };
 }
 
@@ -119,7 +114,7 @@ describe("OtherCharacters", () => {
     expect(moved.y).toBeCloseTo(standing.y, 6);
   });
 
-  it("캐릭터 모델을 불러오지 못하면 캔버스 밖으로 오류를 던지지 않고, 한 번 알린 뒤 아무도 그리지 않는다", async () => {
+  it("캐릭터 모델을 불러오지 못하면 캔버스 밖으로 오류를 던지지 않고, 아무도 그리지 않는다", async () => {
     // React 가 오류 경계에서 받은 오류를 콘솔에 적으므로 테스트 출력에서 가립니다.
     vi.spyOn(console, "error").mockImplementation(() => {});
     model.fails = true;
@@ -135,7 +130,6 @@ describe("OtherCharacters", () => {
     ]);
     await scene.renderer.advanceFrames(1, FRAME);
 
-    expect(scene.loadFailures()).toBe(1);
     expect(scene.latestNameTags()).toEqual([]);
   });
 });
