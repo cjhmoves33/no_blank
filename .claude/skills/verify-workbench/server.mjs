@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// 이 worktree 의 작업대 서버를 띄우고(up), 쓸 만한지 점검하고(doctor), 직접 띄운 것만 끕니다(down).
-// 띄운 서버는 .claude/verify/workbench/server.json 에 적어 두고, 사용자가 띄운 서버는 끄지 않습니다.
 import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
@@ -15,11 +13,12 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const APP = join(ROOT, "apps/workbench");
-const HOME = join(ROOT, ".claude/verify/workbench");
-const STATE = join(HOME, "server.json");
-const LOG = join(HOME, "server.log");
-// 3200 은 사용자가 pnpm dev 로 띄우는 포트라서 비워 둡니다.
-const PORTS = { first: 3201, last: 3299 };
+const VERIFY_DIR = join(ROOT, ".claude/verify/workbench");
+const STATE = join(VERIFY_DIR, "server.json");
+const LOG = join(VERIFY_DIR, "server.log");
+const UP_LOCK = join(VERIFY_DIR, "up.lock");
+const USER_DEV_PORT = 3200;
+const PORTS = { first: USER_DEV_PORT + 1, last: 3299 };
 const TITLE = "<title>no_blank 작업대</title>";
 const CHROME =
   process.env.CHROME ??
@@ -37,9 +36,41 @@ if (!command) {
 process.exitCode = (await command()) ? 0 : 1;
 
 async function up() {
+  mkdirSync(VERIFY_DIR, { recursive: true });
+
+  while (!takeUpLock()) {
+    await wait(500);
+  }
+
+  try {
+    return await startOrReuse();
+  } finally {
+    rmSync(UP_LOCK, { force: true });
+  }
+}
+
+function takeUpLock() {
+  try {
+    writeFileSync(UP_LOCK, String(process.pid), { flag: "wx" });
+
+    return true;
+  } catch (error) {
+    if (error.code !== "EEXIST") {
+      throw error;
+    }
+
+    if (!isAlive(Number(readFileSync(UP_LOCK, "utf8")))) {
+      rmSync(UP_LOCK, { force: true });
+    }
+
+    return false;
+  }
+}
+
+async function startOrReuse() {
   const recorded = readState();
 
-  if (recorded && isAlive(recorded.pid)) {
+  if (recorded && servesHere(recorded.pid)) {
     console.log(`reusing ${recorded.owner} server ${recorded.url}`);
 
     return doctor();
@@ -65,8 +96,6 @@ async function up() {
 
     return false;
   }
-
-  mkdirSync(HOME, { recursive: true });
 
   const log = openSync(LOG, "w");
   // 새 프로세스 그룹으로 띄워서, down 이 next dev 가 낳은 자식까지 그룹째 끌 수 있게 합니다.
@@ -126,7 +155,10 @@ async function doctor() {
     return false;
   }
 
-  report(isAlive(state.pid), `${state.owner} server pid ${state.pid} alive`);
+  report(
+    servesHere(state.pid),
+    `${state.owner} server pid ${state.pid} runs in ${APP}`,
+  );
 
   const listener = listenersIn(APP).find(({ port }) => port === state.port);
 
@@ -169,7 +201,8 @@ async function down() {
     return true;
   }
 
-  if (isGroupAlive(state.pid)) {
+  // 기록한 서버가 이미 죽었으면 그 PID 를 다른 프로세스가 쓰고 있을 수 있으므로, 이 앱 폴더의 프로세스일 때만 끕니다.
+  if (servesHere(state.pid)) {
     process.kill(-state.pid, "SIGTERM");
 
     for (let i = 0; i < 50 && isGroupAlive(state.pid); i++) {
@@ -179,12 +212,15 @@ async function down() {
     if (isGroupAlive(state.pid)) {
       process.kill(-state.pid, "SIGKILL");
     }
+  } else {
+    console.log(`the recorded server pid ${state.pid} is already gone`);
   }
 
-  const stillListening = listenersOn(state.port).length > 0;
+  const stillListening = listenersIn(APP).some(
+    ({ port }) => port === state.port,
+  );
 
   rmSync(STATE, { force: true });
-  rmSync(LOG, { force: true });
   console.log(
     stillListening
       ? `Error: port ${state.port} is still in use`
@@ -220,7 +256,6 @@ function freePort() {
   return undefined;
 }
 
-// 듣고 있는 TCP 포트마다 그 프로세스의 작업 폴더를 보고, folder 에서 띄운 서버만 고릅니다.
 function listenersIn(folder) {
   return listeners().filter(({ pid }) => cwdOf(pid) === folder);
 }
@@ -271,6 +306,10 @@ function isAlive(pid) {
   return signal(pid);
 }
 
+function servesHere(pid) {
+  return isAlive(pid) && cwdOf(pid) === APP;
+}
+
 function isGroupAlive(pid) {
   return signal(-pid);
 }
@@ -290,7 +329,6 @@ function readState() {
 }
 
 function writeState(state) {
-  mkdirSync(HOME, { recursive: true });
   writeFileSync(STATE, `${JSON.stringify(state, null, 2)}\n`);
 }
 
