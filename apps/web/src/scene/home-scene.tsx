@@ -57,7 +57,7 @@ const ROOM = buildRoom(DEFAULT_ROOM);
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { entry, exitFrom, beforeShow, dims } = useHomeEntry();
+  const { entry, exitFrom, beforeShow, showDims } = useHomeEntry();
   const seatsTaken = useVisitorSeatsTaken();
   const modelState = useCharacterModelState();
   const aboveHeads = useRef<AboveHeadsHandle>(null);
@@ -66,7 +66,7 @@ export function HomeScene() {
   const showing = isShow(stage);
   // 어두워짐 전환은 가장 어두울 때 화면을 바꾸므로, 그때까지는 조작부도 연출 직전의 단계를 보여 줍니다.
   const controlsEntry =
-    showing && dims && beforeShow !== null
+    showing && showDims && beforeShow !== null
       ? { ...entry, stage: beforeShow }
       : entry;
   const door = doorOf(controlsEntry, seatsTaken, modelState);
@@ -84,7 +84,7 @@ export function HomeScene() {
           <PreloadCharacter />
           <SelfView
             stage={stage}
-            dims={dims}
+            dims={showDims}
             tilts={!reducedMotion}
             exitFrom={exitFrom}
             onFrame={trackSelf}

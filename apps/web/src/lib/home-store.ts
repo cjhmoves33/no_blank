@@ -33,12 +33,9 @@ import { prefersReducedMotion } from "./use-prefers-reduced-motion";
 
 export interface HomeEntry {
   readonly entry: Entry;
-  /** 나가기 연출이 시작할 자기 캐릭터의 마지막 모습입니다. 3인칭 화면 없이 나가면 null 입니다. */
   readonly exitFrom: SelfFrame | null;
-  /** 연출이 시작되기 직전의 단계입니다. */
   readonly beforeShow: Entry["stage"] | null;
-  /** 연출을 어두워짐 전환으로 보여 주는지입니다. 연출이 시작될 때 정하고 끝날 때까지 바꾸지 않습니다. */
-  readonly dims: boolean;
+  readonly showDims: boolean;
 }
 
 const NOBODY: readonly Occupant[] = [];
@@ -49,7 +46,7 @@ const FIRST_HOME_ENTRY: HomeEntry = {
   entry: INITIAL_ENTRY,
   exitFrom: null,
   beforeShow: null,
-  dims: false,
+  showDims: false,
 };
 
 let homeEntry = FIRST_HOME_ENTRY;
@@ -171,7 +168,7 @@ function openHome(): void {
   window.addEventListener("keydown", noticeActivity);
   document.addEventListener("visibilitychange", noticeVisibility);
 
-  if (isShow(homeEntry.entry.stage) && homeEntry.dims) {
+  if (isShow(homeEntry.entry.stage) && homeEntry.showDims) {
     playCurtain(endShow);
   }
 }
@@ -230,11 +227,11 @@ function stepHome(event: EntryEvent): boolean {
 
   sendAll(send);
 
-  return stageChanged && homeEntry.dims;
+  return stageChanged && homeEntry.showDims;
 }
 
 function nextHomeEntry(
-  { entry: before, exitFrom, beforeShow, dims }: HomeEntry,
+  { entry: before, exitFrom, beforeShow, showDims }: HomeEntry,
   after: Entry,
   stageChanged: boolean,
 ): HomeEntry {
@@ -246,7 +243,7 @@ function nextHomeEntry(
     exitFrom: leavingFrom,
     beforeShow:
       isShow(after.stage) && !isShow(before.stage) ? before.stage : beforeShow,
-    dims: stageChanged ? dimsFor(after.stage, leavingFrom) : dims,
+    showDims: stageChanged ? dimsFor(after.stage, leavingFrom) : showDims,
   };
 }
 

@@ -303,13 +303,13 @@ describe("홈 store", () => {
     attachCurtain(curtain);
     startEntering(home);
     reducedMotion = true;
-    expect(home.entrySnapshot().dims).toBe(false);
+    expect(home.entrySnapshot().showDims).toBe(false);
     home.dispatchEntry({ kind: "showEnded" });
     home.trackSelf(frameAt(START));
     home.dispatchEntry({ kind: "exit" });
 
     expect(home.entrySnapshot().entry.stage.kind).toBe("leaving");
-    expect(home.entrySnapshot().dims).toBe(true);
+    expect(home.entrySnapshot().showDims).toBe(true);
     expect(curtain.animations).toHaveLength(1);
   });
 });

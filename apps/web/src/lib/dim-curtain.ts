@@ -49,7 +49,6 @@ export function attachCurtain(
   };
 }
 
-/** 막을 어둡게 했다가 밝히고, 가장 어두울 때 onMiddle 을 부릅니다. 막이 없으면 바로 부릅니다. */
 export function playCurtain(onMiddle: () => void): void {
   const element = layer;
 
