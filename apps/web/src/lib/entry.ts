@@ -84,7 +84,6 @@ export const INITIAL_ENTRY: Entry = {
   stage: { kind: "watching", notice: null },
 };
 
-/** modelState 는 이벤트를 받은 때의 캐릭터 모델 상태입니다. 모델을 다 받기 전에는 입장하지 않습니다. */
 export function stepEntry(
   entry: Entry,
   event: EntryEvent,

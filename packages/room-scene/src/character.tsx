@@ -82,7 +82,6 @@ export function Character({ ref }: CharacterProps) {
   const rig = useRef<Rig | null>(null);
 
   // 단계가 바뀌면 자기 캐릭터가 새로 만들어지는데, ref callback 은 커밋 안에서 불리므로 캐릭터 없는 프레임이 끼지 않습니다.
-  // callback 이 바뀌면 모델을 다시 만들므로 useCallback 으로 고정합니다.
   const attachRig = useCallback(
     (group: Group | null) => {
       if (!group) {
@@ -143,7 +142,6 @@ export function Character({ ref }: CharacterProps) {
 }
 
 function rigOf(gltf: GLTF): Rig {
-  // 모델 store 는 장면을 하나만 가지므로, 캐릭터마다 뼈대까지 복제합니다.
   const model = clone(gltf.scene);
   const mixer = new AnimationMixer(model);
   const idle = mixer.clipAction(

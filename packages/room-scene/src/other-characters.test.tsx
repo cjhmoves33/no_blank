@@ -122,7 +122,6 @@ describe("OtherCharacters", () => {
     ]);
 
     await scene.renderer.advanceFrames(2, FRAME);
-    // 탭이 가려진 동안 연결이 끊겼다가 다시 이어지면, 프레임 없이 목록만 비었다가 같은 id 로 다시 채워집니다.
     await scene.receive([]);
     await scene.receive([
       { id: 1, ...there },

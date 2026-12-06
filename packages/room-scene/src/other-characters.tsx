@@ -22,7 +22,6 @@ export interface OtherCharactersProps {
   readonly onNameTags: (places: readonly NameTagPlace[]) => void;
 }
 
-/** 캐릭터 모델을 불러오지 못하면 아무도 그리지 않습니다. 모두 같은 모델을 쓰기 때문입니다. */
 export function OtherCharacters({
   characters,
   onNameTags,
@@ -36,16 +35,15 @@ export function OtherCharacters({
 
     for (const character of characters) {
       // 가려졌던 탭으로 돌아온 첫 프레임은 delta 가 몇 초이므로, 자르지 않고 넘겨야 그동안 받은 자리에 바로 섭니다.
-      const shown =
-        glidingCharacters.current
-          .get(character.id)
-          ?.glideTo(character, delta) ?? null;
+      const glided = glidingCharacters.current
+        .get(character.id)
+        ?.glideTo(character, delta);
 
-      if (shown === null) {
+      if (!glided?.drawn) {
         continue;
       }
 
-      const point = nameTagPoint(shown.at, { camera, size });
+      const point = nameTagPoint(glided.shown.at, { camera, size });
 
       if (point !== null) {
         places.push({ id: character.id, ...point });
@@ -75,12 +73,15 @@ export function OtherCharacters({
   );
 }
 
-interface GlidingCharacterHandle {
-  /** 받은 자세 쪽으로 미끄러집니다. 캐릭터를 그렸으면 보이는 자세를, 아직 모델을 받는 중이면 null 을 돌려줍니다. */
-  readonly glideTo: (target: Stance, seconds: number) => Stance | null;
+interface Glided {
+  readonly shown: Stance;
+  readonly drawn: boolean;
 }
 
-/** 한 사람의 캐릭터입니다. 보이는 자세를 이 컴포넌트가 가지므로, 그 사람이 나가면 지난 자세도 함께 사라집니다. */
+interface GlidingCharacterHandle {
+  readonly glideTo: (target: Stance, seconds: number) => Glided;
+}
+
 function GlidingCharacter({
   ref,
 }: {
@@ -98,14 +99,9 @@ function GlidingCharacter({
           : { stance: target, walking: false };
 
         shown.current = glided.stance;
+        body.current?.pose(glided.stance, glided.walking);
 
-        if (!body.current) {
-          return null;
-        }
-
-        body.current.pose(glided.stance, glided.walking);
-
-        return glided.stance;
+        return { shown: glided.stance, drawn: body.current !== null };
       },
     }),
     [],

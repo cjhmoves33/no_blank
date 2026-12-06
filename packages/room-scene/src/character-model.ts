@@ -38,7 +38,7 @@ export function characterModelState(): CharacterModelState {
   return state;
 }
 
-/** 캐릭터 모델을 불러오는 상태입니다. 불러오기는 PreloadCharacter 나 캐릭터가 모델을 처음 읽을 때 시작합니다. */
+/** 불러오기는 PreloadCharacter 나 캐릭터가 모델을 처음 읽을 때 시작합니다. */
 export function useCharacterModelState(): CharacterModelState {
   return useSyncExternalStore(
     subscribeToCharacterModel,

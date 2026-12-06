@@ -20,7 +20,6 @@ interface Played {
   readonly sent: readonly ClientMessage[];
 }
 
-// 대부분의 경우는 캐릭터 모델을 다 받은 뒤에 일어나므로, 다 받은 상태를 기본으로 둡니다.
 function play(
   events: readonly EntryEvent[],
   from = INITIAL_ENTRY,

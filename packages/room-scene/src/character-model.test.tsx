@@ -9,7 +9,6 @@ const loader = vi.hoisted(() => ({
   finish: (_outcome: "loaded" | "failed") => {},
 }));
 
-// 테스트는 node 환경이라 모델 파일을 읽을 수 없으므로, 불러오기를 테스트가 끝내는 가짜로 바꿉니다.
 vi.mock("three/addons/loaders/GLTFLoader.js", () => ({
   GLTFLoader: class {
     loadAsync(): Promise<object> {
