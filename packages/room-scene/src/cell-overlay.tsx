@@ -7,7 +7,6 @@ import {
   type Room as BuiltRoom,
   type RoomLayout,
 } from "@no-blank/room-rules";
-import { useMemo } from "react";
 
 export interface CellOverlayProps {
   readonly room: BuiltRoom;
@@ -25,8 +24,8 @@ const ON_TOP = {
 /** 작업대에서 바닥 위에 칸을 그리고, 막힌 칸과 시작 칸을 표시합니다. */
 export function CellOverlay({ room }: CellOverlayProps) {
   const { start } = room.layout;
-  const lines = useMemo(() => cellLines(room.layout), [room.layout]);
-  const blocked = useMemo(() => blockedCells(room), [room]);
+  const lines = cellLines(room.layout);
+  const blocked = blockedCells(room);
 
   return (
     <group renderOrder={10}>

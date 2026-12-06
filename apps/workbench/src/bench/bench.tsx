@@ -26,7 +26,7 @@ import {
   ThirdPersonWalk,
 } from "@no-blank/room-scene";
 import Link from "next/link";
-import { type CSSProperties, useMemo, useReducer, useState } from "react";
+import { type CSSProperties, useReducer, useState } from "react";
 import type { Group } from "three";
 
 import { FreeOrbit } from "./free-orbit";
@@ -114,11 +114,8 @@ export function Bench() {
   const [decorating, dispatch] = useReducer(decorate, ROOM, startDecorating);
   const [decorates, setDecorates] = useState(false);
   const { room } = decorating;
-  const start = useMemo(() => startStance(room, []), [room]);
-  const cellRoom = useMemo(
-    () => roomWithoutHeld(room, decorating.held),
-    [room, decorating.held],
-  );
+  const start = startStance(room, []);
+  const cellRoom = roomWithoutHeld(room, decorating.held);
   const stopDecorating = () => {
     setDecorates(false);
     dispatch({ type: "cancel" });

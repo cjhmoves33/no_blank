@@ -5,8 +5,8 @@ import {
   walk,
 } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useRef, useState } from "react";
-import { PerspectiveCamera, Vector3 } from "three";
+import { useLayoutEffect, useRef } from "react";
+import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
 import { type CharacterHandle, SelfCharacter } from "./character";
@@ -54,7 +54,6 @@ export function ThirdPersonWalk({
   const focus = useRef<FloorPoint | null>(null);
   const { thirdPersonDistanceRef } = useKeptZoom();
   const shownDistance = useRef<number | null>(null);
-  const [head] = useState(() => new Vector3());
 
   useWheelZoom(surface, (notches) => {
     thirdPersonDistanceRef.current = zoomDistance(
@@ -116,7 +115,7 @@ export function ThirdPersonWalk({
 
     if (onAboveHead) {
       camera.updateMatrixWorld();
-      onAboveHead(nameTagPoint(walked.stance.at, { camera, size }, head));
+      onAboveHead(nameTagPoint(walked.stance.at, { camera, size }));
     }
   }, MOVES_CAMERA);
 
