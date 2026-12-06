@@ -66,11 +66,15 @@ async function finish(outcome: "loaded" | "failed") {
 }
 
 describe("캐릭터 모델 store", () => {
-  it("구독하면 불러오기를 시작하고, 다 받으면 loaded 가 된다", async () => {
-    const { seen } = await watchState();
+  it("구독만 해서는 불러오지 않고, 처음 읽으면 불러오기를 시작해 다 받으면 loaded 가 된다", async () => {
+    const { seen, characterModel } = await watchState();
+
+    expect(loader.calls).toBe(0);
+    expect(seen.at(-1)).toBe("loading");
+
+    void characterModel();
 
     expect(loader.calls).toBe(1);
-    expect(seen.at(-1)).toBe("loading");
 
     await finish("loaded");
 
