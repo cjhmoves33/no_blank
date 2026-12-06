@@ -19,18 +19,26 @@ no_blank는 3D 그래픽과 음악·효과음을 쓸 데스크톱 웹 사이드 
 
 새 코드를 쓰기 전에 같은 종류의 예시 파일을 먼저 읽습니다.
 
-| 만들 것              | 예시                                              |
-| -------------------- | ------------------------------------------------- |
-| API 라우트           | `apps/server/src/routes/health.ts`                |
-| API 테스트           | `apps/server/src/app.test.ts`                     |
-| API 응답 타입과 파서 | `packages/shared/src/home.ts`                     |
-| 환경 변수 파서       | `apps/server/src/env.ts`                          |
-| web에서 API 호출     | `apps/web/src/lib/home-connection.ts`             |
-| web 테스트           | `apps/web/src/lib/home-connection.test.ts`        |
-| 3D 장면              | `packages/room-scene/src/room-canvas.tsx`         |
-| 3D 오브젝트          | `packages/room-scene/src/furniture-models.tsx`    |
-| 가구 배치 검사       | `packages/room-rules/src/room.ts`, `room.test.ts` |
-| 3D 오브젝트 테스트   | `packages/room-scene/src/room.test.tsx`           |
+| 만들 것                                    | 예시                                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| API 라우트                                 | `apps/server/src/routes/health.ts`                                                                  |
+| API 테스트                                 | `apps/server/src/app.test.ts`                                                                       |
+| API 응답 타입과 파서                       | `packages/shared/src/home.ts`                                                                       |
+| 환경 변수 파서                             | `apps/server/src/env.ts`                                                                            |
+| web에서 API 호출                           | `apps/web/src/lib/home-connection.ts`                                                               |
+| web 테스트                                 | `apps/web/src/lib/home-connection.test.ts`                                                          |
+| React 밖에서 바뀌는 값의 store와 Hook      | `apps/web/src/lib/session.ts`, 조각마다 Hook을 둔 store는 `home-store.ts`                           |
+| store 테스트                               | `apps/web/src/lib/home-store.test.ts`, 가짜 WebSocket은 `fake-web-socket.ts`                        |
+| window, document, 요소의 이벤트 듣기       | `packages/room-scene/src/walk-controls.ts`                                                          |
+| browser-hooks의 Hook과 테스트              | `packages/browser-hooks/src/use-event-listener.ts`, `use-event-listener.test.tsx`                   |
+| 요소를 등록하는 ref callback               | `apps/web/src/lib/dim-curtain.ts`의 `attachCurtain`                                                 |
+| 렌더링 오류 알리기(Error Boundary)         | `apps/web/src/scene/report-room-error.tsx`                                                          |
+| 3D 장면                                    | `packages/room-scene/src/room-canvas.tsx`                                                           |
+| 3D 오브젝트                                | `packages/room-scene/src/furniture-models.tsx`                                                      |
+| three.js 클래스를 JSX로 쓰기(R3F `extend`) | `packages/room-scene/src/block.tsx`, 생성자 인자가 있으면 `apps/workbench/src/bench/free-orbit.tsx` |
+| 자식 객체를 붙이는 ref callback            | `packages/room-scene/src/character.tsx`의 `attachRig`                                               |
+| 가구 배치 검사                             | `packages/room-rules/src/room.ts`, `room.test.ts`                                                   |
+| 3D 오브젝트 테스트                         | `packages/room-scene/src/room.test.tsx`                                                             |
 
 ## 범위를 지킵니다
 
@@ -64,6 +72,21 @@ expect(parseServerMessageSpy).toHaveBeenCalledTimes(1);
 // 합니다: 사용하는 쪽이 받는 결과를 검증합니다.
 expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
 ```
+
+## React 코드
+
+web, 작업대, room-scene의 React 코드에 적용합니다. 규칙의 이유가 필요하면 ADR 0007(React Compiler), ADR 0008(상태 관리), [`docs/research/react-code-standards.md`](docs/research/react-code-standards.md)를 읽습니다.
+
+- ref callback은 그 요소나 객체에 딸린 일, 곧 자신을 등록하고 지우는 일, 자식 객체를 붙이고 떼는 일, 그 요소가 가진 자원을 정리하는 일, 크기를 재는 일에만 씁니다. 데이터 가져오기, 타이머, window 이벤트 구독처럼 그 요소와 상관없는 일을 ref callback이나 class lifecycle로 옮겨서 lint를 피하지 않습니다.
+- Effect 없이 할 수 없는 일은 `packages/browser-hooks`에 용도가 이름에 드러나는 Hook(예: `useEventListener`, `usePointerLock`)을 파일 하나로 더해서 합니다. 더하기 전에 Effect 없는 공식 대안(R3F `extend`, `key`와 `autoFocus`, Web Animations API, 이벤트 핸들러)을 먼저 찾고, PR에서 사용자의 승인을 받습니다.
+- 상태는 바뀌는 곳에 따라 둡니다. 컴포넌트 하나나 가까운 부모의 상태는 `useState`와 `useReducer`에, server 연결이나 브라우저 API, 불러오는 에셋처럼 React 밖에서 바뀌는 상태는 모듈 수준 store에, 매 프레임 바뀌는 값(걷기 키, 줌, 카메라)은 ref에 두고 `useFrame`에서 읽습니다. store는 그것을 읽는 Hook과 한 파일에 두고, 컴포넌트가 쓰는 조각마다 Hook을 따로 두며, snapshot은 바뀌지 않는 동안 같은 객체를 돌려줍니다.
+- state에는 최소한만 둡니다(react.dev의 Choosing the State Structure). 계산할 수 있는 값은 렌더링 중에 계산하고, props는 state에 복사하지 않고 그대로 읽으며, 서로 어긋날 수 있는 boolean 여러 개는 `status` 하나로 바꾸고, 선택한 항목은 ID로 둡니다.
+- 깊이 내려가는 값은 먼저 props로 넘깁니다. 중간 컴포넌트가 쓰지 않고 넘기기만 하면 JSX를 `children`으로 넘기도록 컴포넌트를 나누고, 그래도 트리의 멀리 떨어진 여러 곳이 읽어야 할 때 Context를 씁니다(react.dev의 Passing Data Deeply with Context). 자주 바뀌는 값은 Context 대신 store에 둡니다. provider의 값이 바뀌면 그 Context를 읽는 컴포넌트가 모두 다시 렌더링되기 때문입니다.
+- layout과 page는 Server Component로 두고, `"use client"`는 상호작용하는 하위 트리의 입구 파일에만 둡니다(Next.js의 Server and Client Components). Client Component에는 직렬화할 수 있는 값 중 필요한 것만 props로 넘깁니다. props는 브라우저로 보내지기 때문입니다.
+- memoization은 React Compiler에 맡깁니다. `useMemo`와 `useCallback`은 정밀한 제어가 필요할 때만 쓰고, 그 이유가 정확성이면 테스트로 지킵니다(예: `character.tsx`의 `attachRig`와 `character.test.tsx`).
+- 컴포넌트와 Hook 안에서는 `try`에 `catch`를 붙이고, `??=` 대신 `if`로 대입합니다. Compiler 1.0.0은 `catch` 없는 `try`…`finally`나 `??=`가 있는 함수를 오류 없이 컴파일에서 빼고, lint도 이것을 잡지 않습니다.
+- `useFrame`에서 바꾸는 three.js 객체는, 계산 중간에만 쓰면 모듈 수준에 한 번 만들고(예: `decorating-room.tsx`의 `raycaster`), 컴포넌트마다 남아야 하면 ref에 둡니다. Compiler는 `useMemo`나 `useState`가 돌려준 값을 바뀌지 않는 값으로 다루기 때문입니다. R3F 문서의 `useMemo` 관례와 다른 이유는 ADR 0007에 있습니다.
+- 공식 문서의 권장이 CLAUDE.md나 ADR과 부딪히면, 규칙을 바꾸기 전에 원인을 분석해 해결책을 제안하고 사용자가 정하게 합니다. 바꾸기로 하면 CLAUDE.md나 ADR을 고치는 PR을 따로 냅니다.
 
 ## 그 밖의 약속
 
