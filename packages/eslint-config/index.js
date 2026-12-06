@@ -177,6 +177,19 @@ export const react = defineConfig(
           ],
         },
       ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "TryStatement[handler=null]",
+          message:
+            "React Compiler 는 catch 없는 try…finally 가 있는 함수를 오류 없이 컴파일에서 뺍니다(ADR 0007). catch 를 붙이거나 Promise 의 finally() 를 씁니다.",
+        },
+        {
+          selector: "AssignmentExpression[operator='??=']",
+          message:
+            "React Compiler 는 ??= 가 있는 함수를 오류 없이 컴파일에서 뺍니다(ADR 0007). if 로 대입합니다.",
+        },
+      ],
     },
   },
 );
