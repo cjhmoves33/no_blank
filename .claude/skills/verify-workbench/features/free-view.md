@@ -4,7 +4,7 @@
 
 ## 세부 기능
 
-- `free-enter` 디오라마 시점, 확대한 디오라마 시점(`5a7e9d4`), 캐릭터로 걷기(`47b5534`) 어디서 넘어와도 같은 화면에서 시작합니다. 꾸미기 체크박스는 꺼집니다(disabled).
+- `free-enter` 디오라마 시점, 확대한 디오라마 시점(`5a7e9d4`), 캐릭터로 걷기(`47b5534`) 어디서 넘어와도 같은 화면에서 시작합니다. 자유 시점에서 돌린 뒤 캐릭터로 걷기를 거쳐 돌아와도 같은 화면에서 시작합니다(`be1f260` 에서 더한 동작). 꾸미기 체크박스는 꺼집니다(disabled).
 - `free-pan` 왼쪽 버튼으로 끌어 옮깁니다.
 - `free-rotate` 오른쪽 버튼으로 끌어 돌립니다.
 - `free-dolly` 휠로 커서 쪽으로 다가가거나 물러납니다.
@@ -21,7 +21,7 @@
 
 - 기준 상태에서 시작합니다. 증거 폴더 `.claude/verify/workbench/free-view/` 를 비우고 시작합니다.
 
-- **넘어오기.** 디오라마 시점, 확대한 디오라마 시점, 캐릭터로 걷기에서 각각 자유 시점으로 넘어와 비교합니다.
+- **넘어오기.** 디오라마 시점, 확대한 디오라마 시점, 캐릭터로 걷기, 자유 시점에서 돌린 뒤 캐릭터로 걷기에서 각각 자유 시점으로 넘어와 비교합니다.
 
   ```bash
   node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
@@ -31,9 +31,12 @@
     move-to:640,400 wheel:-500 wait:3000 click-text:'자유 시점' wait:2000 shot:from-zoomed same:from-diorama,from-zoomed
   node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
     click-text:'캐릭터로 걷기' wait:3000 click-text:'자유 시점' wait:2000 shot:from-walk same:from-diorama,from-walk
+  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+    click-text:'자유 시점' wait:2000 move-to:640,400 drag-right:300,0 wait:2000 shot:free-rotated differ:from-diorama,free-rotated \
+    click-text:'캐릭터로 걷기' wait:3000 click-text:'자유 시점' wait:2000 shot:from-free-walk same:from-diorama,from-free-walk
   ```
 
-  두 `same` 이 0 px 입니다. 확대한 화각이 남으면 `5a7e9d4`, 3인칭 시점의 화각과 자리가 남으면 `47b5534` 의 결함입니다.
+  세 `same` 이 0 px 입니다. 확대한 화각이 남으면 `5a7e9d4`, 3인칭 시점의 화각과 자리가 남으면 `47b5534` 의 결함입니다. `from-free-walk` 가 `free-rotated` 처럼 돌린 구도로 돌아오면 `be1f260` 에서 더한 동작이 깨진 것입니다.
 
 - **옮기고, 돌리고, 다가가기.** 왼쪽 끌기, 오른쪽 끌기, 휠을 차례로 씁니다.
 
