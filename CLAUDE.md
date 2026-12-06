@@ -19,26 +19,27 @@ no_blank는 3D 그래픽과 음악·효과음을 쓸 데스크톱 웹 사이드 
 
 새 코드를 쓰기 전에 같은 종류의 예시 파일을 먼저 읽습니다.
 
-| 만들 것                                    | 예시                                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| API 라우트                                 | `apps/server/src/routes/health.ts`                                                                  |
-| API 테스트                                 | `apps/server/src/app.test.ts`                                                                       |
-| API 응답 타입과 파서                       | `packages/shared/src/home.ts`                                                                       |
-| 환경 변수 파서                             | `apps/server/src/env.ts`                                                                            |
-| web에서 API 호출                           | `apps/web/src/lib/home-connection.ts`                                                               |
-| web 테스트                                 | `apps/web/src/lib/home-connection.test.ts`                                                          |
-| React 밖에서 바뀌는 값의 store와 Hook      | `apps/web/src/lib/session.ts`, 조각마다 Hook을 둔 store는 `home-store.ts`                           |
-| store 테스트                               | `apps/web/src/lib/home-store.test.ts`, 가짜 WebSocket은 `fake-web-socket.ts`                        |
-| window, document, 요소의 이벤트 듣기       | `packages/room-scene/src/walk-controls.ts`                                                          |
-| browser-hooks의 Hook과 테스트              | `packages/browser-hooks/src/use-event-listener.ts`, `use-event-listener.test.tsx`                   |
-| 요소를 등록하는 ref callback               | `apps/web/src/lib/dim-curtain.ts`의 `attachCurtain`                                                 |
-| 렌더링 오류 알리기(Error Boundary)         | `apps/web/src/scene/report-room-error.tsx`                                                          |
-| 3D 장면                                    | `packages/room-scene/src/room-canvas.tsx`                                                           |
-| 3D 오브젝트                                | `packages/room-scene/src/furniture-models.tsx`                                                      |
-| three.js 클래스를 JSX로 쓰기(R3F `extend`) | `packages/room-scene/src/block.tsx`, 생성자 인자가 있으면 `apps/workbench/src/bench/free-orbit.tsx` |
-| 자식 객체를 붙이는 ref callback            | `packages/room-scene/src/character.tsx`의 `attachRig`                                               |
-| 가구 배치 검사                             | `packages/room-rules/src/room.ts`, `room.test.ts`                                                   |
-| 3D 오브젝트 테스트                         | `packages/room-scene/src/room.test.tsx`                                                             |
+| 만들 것                                          | 예시                                                                                                |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| API 라우트                                       | `apps/server/src/routes/health.ts`                                                                  |
+| API 테스트                                       | `apps/server/src/app.test.ts`                                                                       |
+| API 응답 타입과 파서                             | `packages/shared/src/home.ts`                                                                       |
+| 환경 변수 파서                                   | `apps/server/src/env.ts`                                                                            |
+| web에서 API 호출                                 | `apps/web/src/lib/home-connection.ts`                                                               |
+| web 테스트                                       | `apps/web/src/lib/home-connection.test.ts`                                                          |
+| React 밖에서 바뀌는 값의 store와 Hook            | `apps/web/src/lib/session.ts`, 조각마다 Hook을 둔 store는 `home-store.ts`                           |
+| store 테스트                                     | `apps/web/src/lib/home-store.test.ts`, 가짜 WebSocket은 `fake-web-socket.ts`                        |
+| window, document, 요소의 이벤트 듣기             | `packages/room-scene/src/walk-controls.ts`                                                          |
+| browser-hooks의 Hook과 테스트                    | `packages/browser-hooks/src/use-event-listener.ts`, `use-event-listener.test.tsx`                   |
+| 요소를 등록하는 ref callback, Web Animations API | `apps/web/src/lib/dim-curtain.ts`의 `attachCurtain`, `playCurtain`                                  |
+| 입력 창에 다시 포커스 주기(`key`와 `autoFocus`)  | `apps/web/src/scene/name-window.tsx`                                                                |
+| 렌더링 오류 알리기(Error Boundary)               | `apps/web/src/scene/report-room-error.tsx`                                                          |
+| 3D 장면                                          | `packages/room-scene/src/room-canvas.tsx`                                                           |
+| 3D 오브젝트                                      | `packages/room-scene/src/furniture-models.tsx`                                                      |
+| three.js 클래스를 JSX로 쓰기(R3F `extend`)       | `packages/room-scene/src/block.tsx`, 생성자 인자가 있으면 `apps/workbench/src/bench/free-orbit.tsx` |
+| 자식 객체를 붙이는 ref callback                  | `packages/room-scene/src/character.tsx`의 `attachRig`(`useCallback`은 테스트가 지키는 예외)         |
+| 가구 배치 검사                                   | `packages/room-rules/src/room.ts`, `room.test.ts`                                                   |
+| 3D 오브젝트 테스트                               | `packages/room-scene/src/room.test.tsx`                                                             |
 
 ## 범위를 지킵니다
 
@@ -75,17 +76,17 @@ expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
 
 ## React 코드
 
-web, 작업대, room-scene의 React 코드에 적용합니다. 규칙의 이유가 필요하면 ADR 0007(React Compiler), ADR 0008(상태 관리), [`docs/research/react-code-standards.md`](docs/research/react-code-standards.md)를 읽습니다.
+web, 작업대, room-scene, browser-hooks의 React 코드에 적용합니다. 규칙의 이유가 필요하면 [ADR 0007](docs/adr/0007-react-compiler.md)(React Compiler), [ADR 0008](docs/adr/0008-state-without-library.md)(상태 관리), [`docs/research/react-code-standards.md`](docs/research/react-code-standards.md)를 읽습니다.
 
-- ref callback은 그 요소나 객체에 딸린 일, 곧 자신을 등록하고 지우는 일, 자식 객체를 붙이고 떼는 일, 그 요소가 가진 자원을 정리하는 일, 크기를 재는 일에만 씁니다. 데이터 가져오기, 타이머, window 이벤트 구독처럼 그 요소와 상관없는 일을 ref callback이나 class lifecycle로 옮겨서 lint를 피하지 않습니다.
-- Effect 없이 할 수 없는 일은 `packages/browser-hooks`에 용도가 이름에 드러나는 Hook(예: `useEventListener`, `usePointerLock`)을 파일 하나로 더해서 합니다. 더하기 전에 Effect 없는 공식 대안(R3F `extend`, `key`와 `autoFocus`, Web Animations API, 이벤트 핸들러)을 먼저 찾고, PR에서 사용자의 승인을 받습니다.
-- 상태는 바뀌는 곳에 따라 둡니다. 컴포넌트 하나나 가까운 부모의 상태는 `useState`와 `useReducer`에, server 연결이나 브라우저 API, 불러오는 에셋처럼 React 밖에서 바뀌는 상태는 모듈 수준 store에, 매 프레임 바뀌는 값(걷기 키, 줌, 카메라)은 ref에 두고 `useFrame`에서 읽습니다. store는 그것을 읽는 Hook과 한 파일에 두고, 컴포넌트가 쓰는 조각마다 Hook을 따로 두며, snapshot은 바뀌지 않는 동안 같은 객체를 돌려줍니다.
-- state에는 최소한만 둡니다(react.dev의 Choosing the State Structure). 계산할 수 있는 값은 렌더링 중에 계산하고, props는 state에 복사하지 않고 그대로 읽으며, 서로 어긋날 수 있는 boolean 여러 개는 `status` 하나로 바꾸고, 선택한 항목은 ID로 둡니다.
+- ref callback은 그 요소나 객체에 딸린 일, 곧 자신을 등록하고 지우는 일, 자식 객체를 붙이고 떼는 일, 그 요소가 가진 자원을 정리하는 일, 크기를 재는 일에 씁니다. 그 요소와 상관없는 일(데이터 가져오기, 타이머, window 이벤트 구독, 부모에게 다른 상태 알리기)은 이벤트 핸들러, store, browser-hooks의 Hook으로 하고, ref callback이나 class lifecycle로 옮기지 않습니다. Error Boundary의 `componentDidCatch`는 함수 컴포넌트로 대신할 수 없는 Error Boundary 자체의 API이므로 여기에 해당하지 않습니다.
+- Effect 없이 할 수 없는 일은 `packages/browser-hooks`에 용도가 이름에 드러나는 Hook(예: `useEventListener`, `usePointerLock`)을 파일 하나로 더해서 합니다. 더하기 전에 Effect 없는 공식 대안(이벤트 핸들러, `key`와 `autoFocus`, ref callback, store, R3F `extend`, Web Animations API 등)을 먼저 찾고, PR에서 사용자의 승인을 받습니다.
+- 상태는 바뀌는 곳에 따라 둡니다. 컴포넌트 하나나 가까운 부모의 상태는 `useState`와 `useReducer`에, server 연결이나 브라우저 API, 불러오는 에셋처럼 React 밖에서 바뀌는 상태는 모듈 수준 store에, 매 프레임 바뀌는 값(걷기 키, 줌, 카메라)은 ref에 두고 `useFrame`에서 읽습니다.
+- store는 그것을 읽는 Hook과 한 파일에 둡니다. `subscribe`는 모듈 수준의 같은 함수로 두고, 연결이나 이벤트 구독은 `subscribe`가 열고 닫습니다. snapshot은 바뀌지 않는 동안 같은 객체를 돌려주고, 컴포넌트가 쓰는 조각마다 Hook을 따로 둡니다. 새 객체를 만드는 selector가 여러 곳에서 필요해지면, snapshot 캐시를 직접 짜기 전에 상태 관리 라이브러리를 들일지 사용자에게 묻습니다.
+- state에는 최소한만 둡니다(react.dev의 Choosing the State Structure). 계산할 수 있는 값은 렌더링 중에 계산하고, props는 state에 복사하지 않고 그대로 읽으며(prop의 변경을 일부러 무시할 때만 `initial`이나 `default`로 시작하는 이름의 prop을 처음 값으로 씁니다), 서로 어긋날 수 있는 boolean 여러 개는 `status` 하나로 바꾸고, 선택한 항목은 ID로 둡니다.
 - 깊이 내려가는 값은 먼저 props로 넘깁니다. 중간 컴포넌트가 쓰지 않고 넘기기만 하면 JSX를 `children`으로 넘기도록 컴포넌트를 나누고, 그래도 트리의 멀리 떨어진 여러 곳이 읽어야 할 때 Context를 씁니다(react.dev의 Passing Data Deeply with Context). 자주 바뀌는 값은 Context 대신 store에 둡니다. provider의 값이 바뀌면 그 Context를 읽는 컴포넌트가 모두 다시 렌더링되기 때문입니다.
-- layout과 page는 Server Component로 두고, `"use client"`는 상호작용하는 하위 트리의 입구 파일에만 둡니다(Next.js의 Server and Client Components). Client Component에는 직렬화할 수 있는 값 중 필요한 것만 props로 넘깁니다. props는 브라우저로 보내지기 때문입니다.
-- memoization은 React Compiler에 맡깁니다. `useMemo`와 `useCallback`은 정밀한 제어가 필요할 때만 쓰고, 그 이유가 정확성이면 테스트로 지킵니다(예: `character.tsx`의 `attachRig`와 `character.test.tsx`).
-- `useFrame`에서 바꾸는 three.js 객체는, 계산 중간에만 쓰면 모듈 수준에 한 번 만들고(예: `decorating-room.tsx`의 `raycaster`), 컴포넌트마다 남아야 하면 ref에 둡니다. Compiler는 `useMemo`나 `useState`가 돌려준 값을 바뀌지 않는 값으로 다루기 때문입니다. R3F 문서의 `useMemo` 관례와 다른 이유는 ADR 0007에 있습니다.
-- 공식 문서의 권장이 CLAUDE.md나 ADR과 부딪히면, 규칙을 바꾸기 전에 원인을 분석해 해결책을 제안하고 사용자가 정하게 합니다. 바꾸기로 하면 CLAUDE.md나 ADR을 고치는 PR을 따로 냅니다.
+- layout과 page는 Server Component로 두고, `"use client"`는 상호작용하는 하위 트리의 입구 파일에만 둡니다(Next.js의 Server and Client Components). Server Component가 Client Component에 넘기는 props는 직렬화할 수 있는 값 중 필요한 것만 넘깁니다. 이 props는 브라우저로 보내지기 때문입니다.
+- memoization은 React Compiler에 맡깁니다. `useMemo`와 `useCallback`은 정밀한 제어가 필요할 때만 쓰고, 그 이유가 정확성이면 테스트로 지킵니다. 예를 들어 ref callback이 바뀔 때 일어나는 cleanup과 재호출이 결과를 바꾸면 `useCallback`으로 고정하고, 다시 렌더링해도 결과가 같은지 테스트합니다(`character.tsx`의 `attachRig`와 `character.test.tsx`). Vitest는 Compiler를 거치지 않은 코드를 돌리기 때문입니다.
+- `useFrame`에서 바꾸는 three.js 객체는, 계산 중간에만 쓰면 모듈 수준에 한 번 만들고(예: `decorating-room.tsx`의 `raycaster`), 컴포넌트마다 남아야 하면 ref에 둡니다. Compiler는 `useMemo`나 `useState`가 돌려준 값을 바뀌지 않는 값으로 다루기 때문입니다. R3F 문서가 권하는 `useMemo`와 다릅니다.
 
 ## 그 밖의 약속
 
@@ -94,6 +95,7 @@ web, 작업대, room-scene의 React 코드에 적용합니다. 규칙의 이유�
 - 커밋 메시지와 PR 제목, 본문은 한국어 문장으로 짭니다. 코드 이름과 기술 용어는 영어 그대로 넣습니다. 예: `refactor(web): 방 안의 사람 목록을 occupants로 부르고 lib/visitors를 lib/occupants로 옮김`. 스킬이나 템플릿의 예시가 영어여도 이 규칙을 따릅니다.
 - 이름을 짓거나 주석과 문서를 쓰기 전에 [`docs/GLOSSARY.md`](docs/GLOSSARY.md)를 읽고, 거기 정의된 용어를 씁니다.
 - 라이브러리, 프레임워크, 웹 표준의 개념은 공식 문서가 부르는 이름 그대로 씁니다. 예: React의 Error Boundary, Suspense, three.js의 PerspectiveCamera, Web Animations API. 주석, 문서, 커밋, PR, 사용자에게 하는 답변 모두 같습니다.
+- 공식 문서의 권장이 CLAUDE.md나 ADR과 부딪히면, 규칙을 바꾸기 전에 원인을 분석해 해결책을 제안하고 사용자가 정하게 합니다. 바꾸기로 하면 CLAUDE.md나 ADR을 고치는 PR을 따로 냅니다.
 - Next.js 코드를 쓰기 전에 그 앱의 `AGENTS.md`(`apps/web`, `apps/workbench`)를 읽습니다. 이 저장소의 Next.js는 학습 데이터와 다를 수 있습니다.
 - 요청 사이에 남아야 하는 상태와 WebSocket 같은 실시간 연결은 `apps/server`에 두고, web의 서버 코드(Server Component, Route Handler, Server Action)는 요청마다 server나 DB에서 읽어 답하고 끝나게 씁니다. 호스팅은 배포할 때 고르는데(#87), 서버리스 호스팅에서는 요청 사이의 메모리와 파일이 남지 않습니다. 로컬의 `next dev`는 계속 떠 있는 프로세스라서 이 차이가 드러나지 않습니다.
 - `apps/server/src/routes/health.ts`의 `TODO(you)`는 사용자가 직접 작성합니다. 요청받기 전에는 구현하지 않습니다.
