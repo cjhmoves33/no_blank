@@ -1,6 +1,6 @@
 import type { Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef } from "react";
+import { type Ref, Suspense, useImperativeHandle, useRef } from "react";
 
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
@@ -27,19 +27,7 @@ export function OtherCharacters({
   characters,
   onNameTags,
 }: OtherCharactersProps) {
-  const handles = useRef(new Map<number, CharacterHandle>());
-  const shown = useRef(new Map<number, Stance>());
-
-  // 탭이 가려지면 브라우저가 프레임을 멈추므로, 나간 사람의 지난 자세는 useFrame 이 아니라 목록이 바뀔 때 지웁니다.
-  useEffect(() => {
-    const present = new Set(characters.map(({ id }) => id));
-
-    for (const id of shown.current.keys()) {
-      if (!present.has(id)) {
-        shown.current.delete(id);
-      }
-    }
-  }, [characters]);
+  const followers = useRef(new Map<number, FollowerHandle>());
 
   useFrame(({ camera, size }, delta) => {
     const places: NameTagPlace[] = [];
@@ -47,22 +35,15 @@ export function OtherCharacters({
     camera.updateMatrixWorld();
 
     for (const character of characters) {
-      const before = shown.current.get(character.id);
       // 가려졌던 탭으로 돌아온 첫 프레임은 delta 가 몇 초이므로, 자르지 않고 넘겨야 그동안 받은 자리에 바로 섭니다.
-      const glided = before
-        ? glide(before, character, delta)
-        : { stance: character, walking: false };
-      const handle = handles.current.get(character.id);
+      const shown =
+        followers.current.get(character.id)?.follow(character, delta) ?? null;
 
-      shown.current.set(character.id, glided.stance);
-
-      if (!handle) {
+      if (shown === null) {
         continue;
       }
 
-      handle.pose(glided.stance, glided.walking);
-
-      const point = nameTagPoint(glided.stance.at, { camera, size });
+      const point = nameTagPoint(shown.at, { camera, size });
 
       if (point !== null) {
         places.push({ id: character.id, ...point });
@@ -75,20 +56,58 @@ export function OtherCharacters({
   return (
     <LoadFailure>
       {characters.map(({ id }) => (
-        <Suspense key={id} fallback={null}>
-          <Character
-            ref={(handle) => {
-              if (handle) {
-                handles.current.set(id, handle);
-              }
+        <Follower
+          key={id}
+          ref={(handle) => {
+            if (handle) {
+              followers.current.set(id, handle);
+            }
 
-              return () => {
-                handles.current.delete(id);
-              };
-            }}
-          />
-        </Suspense>
+            return () => {
+              followers.current.delete(id);
+            };
+          }}
+        />
       ))}
     </LoadFailure>
+  );
+}
+
+interface FollowerHandle {
+  /** 받은 자세 쪽으로 미끄러집니다. 캐릭터를 그렸으면 보이는 자세를, 아직 모델을 받는 중이면 null 을 돌려줍니다. */
+  readonly follow: (target: Stance, seconds: number) => Stance | null;
+}
+
+/** 한 사람의 캐릭터입니다. 보이는 자세를 이 컴포넌트가 가지므로, 그 사람이 나가면 지난 자세도 함께 사라집니다. */
+function Follower({ ref }: { readonly ref: Ref<FollowerHandle> }) {
+  const shown = useRef<Stance | null>(null);
+  const body = useRef<CharacterHandle>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      follow: (target, seconds) => {
+        const glided = shown.current
+          ? glide(shown.current, target, seconds)
+          : { stance: target, walking: false };
+
+        shown.current = glided.stance;
+
+        if (!body.current) {
+          return null;
+        }
+
+        body.current.pose(glided.stance, glided.walking);
+
+        return glided.stance;
+      },
+    }),
+    [],
+  );
+
+  return (
+    <Suspense fallback={null}>
+      <Character ref={body} />
+    </Suspense>
   );
 }

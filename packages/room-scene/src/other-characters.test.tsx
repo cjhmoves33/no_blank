@@ -114,6 +114,30 @@ describe("OtherCharacters", () => {
     expect(moved.y).toBeCloseTo(standing.y, 6);
   });
 
+  it("나간 사람이 같은 id 로 다시 들어오면, 지난 자리에서 미끄러져 오지 않고 받은 자리에 바로 선다", async () => {
+    const there = { at: { x: 4.5, z: 1.5 }, facing: 1 };
+    const scene = await renderCharacters([
+      { id: 1, at: { x: 1.5, z: 4.5 }, facing: 0 },
+      { id: 2, ...there },
+    ]);
+
+    await scene.renderer.advanceFrames(2, FRAME);
+    // 탭이 가려진 동안 연결이 끊겼다가 다시 이어지면, 프레임 없이 목록만 비었다가 같은 id 로 다시 채워집니다.
+    await scene.receive([]);
+    await scene.receive([
+      { id: 1, ...there },
+      { id: 2, ...there },
+    ]);
+    await scene.renderer.advanceFrames(1, FRAME);
+
+    const places = scene.latestNameTags();
+    const returned = placeOf(places, 1);
+    const standing = placeOf(places, 2);
+
+    expect(returned.x).toBeCloseTo(standing.x, 6);
+    expect(returned.y).toBeCloseTo(standing.y, 6);
+  });
+
   it("캐릭터 모델을 불러오지 못하면 캔버스 밖으로 오류를 던지지 않고, 아무도 그리지 않는다", async () => {
     // React 가 오류 경계에서 받은 오류를 콘솔에 적으므로 테스트 출력에서 가립니다.
     vi.spyOn(console, "error").mockImplementation(() => {});
