@@ -1,12 +1,11 @@
 import { CHARACTER_HEIGHT, type Stance } from "@no-blank/room-rules";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import {
   type Ref,
   Suspense,
-  useEffect,
-  useEffectEvent,
+  use,
+  useCallback,
   useImperativeHandle,
-  useLayoutEffect,
   useRef,
 } from "react";
 import {
@@ -20,69 +19,44 @@ import {
   Mesh,
   type Object3D,
 } from "three";
-import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
+import { CHARACTER_MODEL, characterModel } from "./character-model";
 import { LoadFailure } from "./load-failure";
 import { LONGEST_FRAME } from "./measurements";
 
-/** 모델은 +z 를 봅니다. 파일은 docs/research/character-asset.md 대로 다듬은 KayKit Rogue(CC0)입니다. */
-const CHARACTER_MODEL = {
-  url: new URL("./models/rogue.glb", import.meta.url).href,
-  idle: "Idle",
-  walk: "Walking_A",
-} as const;
-
 const BLEND_SECONDS = 0.2;
 
-export interface PreloadCharacterProps {
-  /** 캐릭터 모델을 다 받으면 한 번 알립니다. */
-  readonly onLoaded: () => void;
-  /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. */
-  readonly onLoadFailed: () => void;
-}
-
 /**
- * 안에 아무도 없어도 캐릭터 모델을 미리 불러 둡니다. 첫 입장에서 캐릭터가 연출 중간에 늦게 나타나지 않게 하고,
- * 불러오지 못하면 입장하기 전에 알 수 있게 합니다.
+ * 안에 아무도 없어도 캐릭터 모델을 미리 불러 둡니다. React 가 그 Promise 를 미리 한 번 읽어 두어야,
+ * 첫 입장에서 자기 캐릭터가 이미 받은 모델을 다시 기다리느라 연출 첫 프레임에 빠지지 않습니다.
  */
-export function PreloadCharacter({
-  onLoaded,
-  onLoadFailed,
-}: PreloadCharacterProps) {
+export function PreloadCharacter() {
   return (
-    <LoadFailure onLoadFailed={onLoadFailed}>
+    <LoadFailure>
       <Suspense fallback={null}>
-        <LoadModel onLoaded={onLoaded} />
+        <ReadModel />
       </Suspense>
     </LoadFailure>
   );
 }
 
-function LoadModel({ onLoaded }: { readonly onLoaded: () => void }) {
-  const reportLoaded = useEffectEvent(onLoaded);
-
-  useLoader(GLTFLoader, CHARACTER_MODEL.url);
-
-  useEffect(() => {
-    reportLoaded();
-  }, []);
+function ReadModel() {
+  use(characterModel());
 
   return null;
 }
 
-/** 모델을 불러오지 못하면 그리지 않습니다. 그 실패는 PreloadCharacter 가 알립니다. */
 export function SelfCharacter({ ref }: CharacterProps) {
   return (
-    <LoadFailure onLoadFailed={leaveToPreload}>
+    <LoadFailure>
       <Suspense fallback={null}>
         <Character ref={ref} />
       </Suspense>
     </LoadFailure>
   );
 }
-
-function leaveToPreload(): void {}
 
 export interface CharacterHandle {
   readonly pose: (stance: Stance, walking: boolean) => void;
@@ -103,33 +77,35 @@ interface Rig {
 }
 
 export function Character({ ref }: CharacterProps) {
-  const gltf = useLoader(GLTFLoader, CHARACTER_MODEL.url);
-  const body = useRef<Group>(null);
+  const gltf = use(characterModel());
+  const body = useRef<Group | null>(null);
   const rig = useRef<Rig | null>(null);
 
-  // 단계가 바뀌면 자기 캐릭터가 새로 만들어지는데, passive effect 에서 모델을 붙이면 그 전에 프레임이 끼어
-  // 캐릭터 없는 화면이 그려지므로, 커밋 안에서 붙입니다.
-  useLayoutEffect(() => {
-    const group = body.current;
+  // 단계가 바뀌면 자기 캐릭터가 새로 만들어지는데, ref callback 은 커밋 안에서 불리므로 캐릭터 없는 프레임이 끼지 않습니다.
+  const attachRig = useCallback(
+    (group: Group | null) => {
+      if (!group) {
+        return;
+      }
 
-    if (!group) {
-      return;
-    }
+      const built = rigOf(gltf);
 
-    const built = rigOf(gltf);
+      group.add(built.model);
+      body.current = group;
+      rig.current = built;
 
-    group.add(built.model);
-    rig.current = built;
-
-    return () => {
-      group.remove(built.model);
-      built.mixer.stopAllAction();
-      built.materials.forEach((material) => {
-        material.dispose();
-      });
-      rig.current = null;
-    };
-  }, [gltf]);
+      return () => {
+        group.remove(built.model);
+        built.mixer.stopAllAction();
+        built.materials.forEach((material) => {
+          material.dispose();
+        });
+        body.current = null;
+        rig.current = null;
+      };
+    },
+    [gltf],
+  );
 
   useImperativeHandle(
     ref,
@@ -162,11 +138,10 @@ export function Character({ ref }: CharacterProps) {
     rig.current.mixer.update(seconds);
   });
 
-  return <group ref={body} />;
+  return <group ref={attachRig} />;
 }
 
 function rigOf(gltf: GLTF): Rig {
-  // useLoader 는 같은 주소의 장면을 하나만 만들어 두므로, 캐릭터마다 뼈대까지 복제합니다.
   const model = clone(gltf.scene);
   const mixer = new AnimationMixer(model);
   const idle = mixer.clipAction(

@@ -2,6 +2,7 @@
 
 import { buildRoom, DEFAULT_ROOM } from "@no-blank/room-rules";
 import {
+  characterModelState,
   DioramaCamera,
   EntryFlight,
   ExitFlight,
@@ -14,6 +15,7 @@ import {
   SelfStill,
   startStance,
   ThirdPersonWalk,
+  useCharacterModelState,
 } from "@no-blank/room-scene";
 import type { Occupant } from "@no-blank/shared";
 import { catchError } from "next/error";
@@ -87,9 +89,10 @@ export function HomeScene() {
     track,
     say,
   } = useHome();
+  const modelState = useCharacterModelState();
   const aboveHeads = useRef<AboveHeadsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
-  const [charactersFailed, setCharactersFailed] = useState(false);
+  const charactersFailed = modelState === "failed";
   const { stage } = entry;
   const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
   const showing = isShow(stage);
@@ -99,13 +102,8 @@ export function HomeScene() {
       ? { ...entry, stage: beforeShow }
       : entry;
   const seatsTaken = visitorSeatsTaken(occupants);
-  const door = doorOf(controlsEntry, seatsTaken);
+  const door = doorOf(controlsEntry, seatsTaken, modelState);
   const headcount = headcountOf(controlsEntry, seatsTaken);
-
-  function noticeCharacterLoadFailed(): void {
-    setCharactersFailed(true);
-    dispatch({ kind: "characterLoadFailed" });
-  }
 
   useEffect(() => {
     if (showing && dims) {
@@ -124,12 +122,7 @@ export function HomeScene() {
       >
         <RoomCanvas room={ROOM}>
           <Room room={ROOM} />
-          <PreloadCharacter
-            onLoaded={() => {
-              dispatch({ kind: "characterLoaded" });
-            }}
-            onLoadFailed={noticeCharacterLoadFailed}
-          />
+          <PreloadCharacter />
           <SelfView
             stage={stage}
             dims={dims}
@@ -148,7 +141,6 @@ export function HomeScene() {
             onNameTags={(places) => {
               aboveHeads.current?.place(places);
             }}
-            onLoadFailed={noticeCharacterLoadFailed}
           />
         </RoomCanvas>
       </ReportRoomError>
@@ -381,7 +373,11 @@ function useHome(): Home {
 
   const dispatch = useCallback((event: EntryEvent) => {
     const before = current.current.stage;
-    const { entry: after, send } = stepEntry(current.current, event);
+    const { entry: after, send } = stepEntry(
+      current.current,
+      event,
+      characterModelState(),
+    );
 
     current.current = after;
 

@@ -1,7 +1,6 @@
 import { Component, type ReactNode } from "react";
 
 interface LoadFailureProps {
-  readonly onLoadFailed: () => void;
   readonly children: ReactNode;
 }
 
@@ -14,10 +13,6 @@ export class LoadFailure extends Component<
 
   static getDerivedStateFromError(): { readonly failed: boolean } {
     return { failed: true };
-  }
-
-  override componentDidCatch(): void {
-    this.props.onLoadFailed();
   }
 
   override render(): ReactNode {

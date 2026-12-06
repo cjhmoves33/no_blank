@@ -1,4 +1,5 @@
 import type { Stance } from "@no-blank/room-rules";
+import type { CharacterModelState } from "@no-blank/room-scene";
 import type { ClientMessage } from "@no-blank/shared";
 import { VISITOR_SEATS } from "@no-blank/shared";
 import { describe, expect, it } from "vitest";
@@ -19,15 +20,14 @@ interface Played {
   readonly sent: readonly ClientMessage[];
 }
 
-const MODEL_LOADED: EntryEvent = { kind: "characterLoaded" };
-
-// 대부분의 경우는 캐릭터 모델을 다 받은 뒤에 일어나므로, 거기서 시작합니다.
-const READY = stepEntry(INITIAL_ENTRY, MODEL_LOADED).entry;
-
-function play(events: readonly EntryEvent[], from = READY): Played {
+function play(
+  events: readonly EntryEvent[],
+  from = INITIAL_ENTRY,
+  modelState: CharacterModelState = "loaded",
+): Played {
   return events.reduce<Played>(
     ({ entry, sent }, event) => {
-      const stepped = stepEntry(entry, event);
+      const stepped = stepEntry(entry, event, modelState);
 
       return { entry: stepped.entry, sent: [...sent, ...stepped.send] };
     },
@@ -63,15 +63,15 @@ function submit(typed: string): EntryEvent {
 
 describe("입장하기 버튼", () => {
   it("처음에는 연결 중이고, welcome 을 받으면 입장할 수 있다", () => {
-    expect(doorOf(INITIAL_ENTRY, 0)).toBe("connecting");
-    expect(doorOf(play([WELCOME]).entry, 0)).toBe("open");
+    expect(doorOf(INITIAL_ENTRY, 0, "loaded")).toBe("connecting");
+    expect(doorOf(play([WELCOME]).entry, 0, "loaded")).toBe("open");
   });
 
   it("방문자가 방문자 자리 수만큼이면 꽉 참이다", () => {
     const { entry } = play([WELCOME]);
 
-    expect(doorOf(entry, VISITOR_SEATS - 1)).toBe("open");
-    expect(doorOf(entry, VISITOR_SEATS)).toBe("full");
+    expect(doorOf(entry, VISITOR_SEATS - 1, "loaded")).toBe("open");
+    expect(doorOf(entry, VISITOR_SEATS, "loaded")).toBe("full");
   });
 
   it("끊기면 연결 중, 다시 연결을 멈추면 연결 끊김, 다시 시작하면 연결 중이다", () => {
@@ -79,9 +79,9 @@ describe("입장하기 버튼", () => {
     const stopped = play([{ kind: "stoppedRetrying" }], disconnected).entry;
     const resumed = play([{ kind: "resumedRetrying" }], stopped).entry;
 
-    expect(doorOf(disconnected, 0)).toBe("connecting");
-    expect(doorOf(stopped, 0)).toBe("stopped");
-    expect(doorOf(resumed, 0)).toBe("connecting");
+    expect(doorOf(disconnected, 0, "loaded")).toBe("connecting");
+    expect(doorOf(stopped, 0, "loaded")).toBe("stopped");
+    expect(doorOf(resumed, 0, "loaded")).toBe("connecting");
   });
 });
 
@@ -102,22 +102,19 @@ describe("입장 인원", () => {
   });
 
   it("홈에 연결된 동안에는 입장하기 버튼에 무엇이 적히든 숫자를 보여 준다", () => {
-    const linked = play([WELCOME], INITIAL_ENTRY).entry;
-    const loaded = play([MODEL_LOADED], linked).entry;
-    const entering = play([OPEN, submit("모모")], loaded).entry;
-    const unavailable = play([{ kind: "characterLoadFailed" }], linked).entry;
+    const linked = play([WELCOME]).entry;
+    const entering = play([OPEN, submit("모모")], linked).entry;
     const undrawable = play([{ kind: "roomFailed" }], linked).entry;
 
-    expect(doorOf(linked, 2)).toBe("loading");
+    expect(doorOf(linked, 2, "loading")).toBe("loading");
     expect(headcountOf(linked, 2)).toEqual({ visitors: 2, seats: 4 });
-    expect(doorOf(entering, 2)).toBe("entering");
+    expect(doorOf(entering, 2, "loaded")).toBe("entering");
     expect(headcountOf(entering, 2)).toEqual({ visitors: 2, seats: 4 });
-    expect(doorOf(unavailable, 2)).toBe("unavailable");
-    expect(headcountOf(unavailable, 2)).toEqual({ visitors: 2, seats: 4 });
-    expect(doorOf(undrawable, 2)).toBe("undrawable");
+    expect(doorOf(linked, 2, "failed")).toBe("unavailable");
+    expect(doorOf(undrawable, 2, "loaded")).toBe("undrawable");
     expect(headcountOf(undrawable, 2)).toEqual({ visitors: 2, seats: 4 });
-    expect(doorOf(loaded, 4)).toBe("full");
-    expect(headcountOf(loaded, 4)).toEqual({ visitors: 4, seats: 4 });
+    expect(doorOf(linked, 4, "loaded")).toBe("full");
+    expect(headcountOf(linked, 4)).toEqual({ visitors: 4, seats: 4 });
   });
 });
 
@@ -131,7 +128,7 @@ describe("이름 창", () => {
       { kind: "enter", name: "모모", at: START.at, facing: START.facing },
     ]);
     expect(submitted.entry.stage.kind).toBe("entering");
-    expect(doorOf(submitted.entry, 0)).toBe("entering");
+    expect(doorOf(submitted.entry, 0, "loaded")).toBe("entering");
   });
 
   it.each([
@@ -147,7 +144,10 @@ describe("이름 창", () => {
 
     expect(sent).toEqual([]);
     expect(entry.stage.kind).toBe("naming");
-    expect(namingHint(doorOf(entry, 0), typed)).toEqual({ text, bad: true });
+    expect(namingHint(doorOf(entry, 0, "loaded"), typed)).toEqual({
+      text,
+      bad: true,
+    });
   });
 
   it("버튼이 잠긴 이유를 이름의 문제보다 먼저 알린다", () => {
@@ -189,12 +189,12 @@ describe("이름 창이 열린 동안", () => {
     ]);
 
     expect(entry.stage.kind).toBe("naming");
-    expect(doorOf(entry, VISITOR_SEATS)).toBe("full");
-    expect(namingHint(doorOf(entry, VISITOR_SEATS), "모모")).toEqual({
+    expect(doorOf(entry, VISITOR_SEATS, "loaded")).toBe("full");
+    expect(namingHint(doorOf(entry, VISITOR_SEATS, "loaded"), "모모")).toEqual({
       text: "남은 자리가 없습니다",
       bad: true,
     });
-    expect(doorOf(entry, VISITOR_SEATS - 1)).toBe("open");
+    expect(doorOf(entry, VISITOR_SEATS - 1, "loaded")).toBe("open");
   });
 
   it("연결이 끊기면 창이 열린 채 연결 중이 되고, 다시 연결을 멈추면 연결 끊김이 된다", () => {
@@ -202,12 +202,12 @@ describe("이름 창이 열린 동안", () => {
     const stopped = play([{ kind: "stoppedRetrying" }], disconnected).entry;
 
     expect(disconnected.stage.kind).toBe("naming");
-    expect(namingHint(doorOf(disconnected, 0), "모모")).toEqual({
+    expect(namingHint(doorOf(disconnected, 0, "loaded"), "모모")).toEqual({
       text: "연결이 끊겨 다시 연결하고 있습니다",
       bad: true,
     });
     expect(stopped.stage.kind).toBe("naming");
-    expect(namingHint(doorOf(stopped, 0), "모모")).toEqual({
+    expect(namingHint(doorOf(stopped, 0, "loaded"), "모모")).toEqual({
       text: "연결이 끊겼습니다",
       bad: true,
     });
@@ -218,7 +218,7 @@ describe("이름 창이 열린 동안", () => {
     const resubmitted = play([WELCOME, submit("모모")], disconnected.entry);
 
     expect(disconnected.entry.stage.kind).toBe("naming");
-    expect(doorOf(disconnected.entry, 0)).toBe("connecting");
+    expect(doorOf(disconnected.entry, 0, "loaded")).toBe("connecting");
     expect(resubmitted.sent).toEqual([
       { kind: "enter", name: "모모", at: START.at, facing: START.facing },
     ]);
@@ -296,7 +296,7 @@ describe("나가기", () => {
     expect(leaving.entry.stage.kind).toBe("leaving");
     expect(out.entry.stage.kind).toBe("watching");
     expect(leftNotice(out.entry)).toBeNull();
-    expect(doorOf(out.entry, 0)).toBe("open");
+    expect(doorOf(out.entry, 0, "loaded")).toBe("open");
   });
 
   it("안에 있을 때 연결이 끊기면 나가기 연출 뒤에 끊겨서 나왔다고 알린다", () => {
@@ -365,8 +365,8 @@ describe("주인", () => {
     const owner = play([OWNER_WELCOME]).entry;
     const visitor = play([WELCOME]).entry;
 
-    expect(doorOf(owner, VISITOR_SEATS)).toBe("open");
-    expect(doorOf(visitor, VISITOR_SEATS)).toBe("full");
+    expect(doorOf(owner, VISITOR_SEATS, "loaded")).toBe("open");
+    expect(doorOf(visitor, VISITOR_SEATS, "loaded")).toBe("full");
   });
 
   it("방문자의 연결은 입장하기를 누르면 주인으로 입장하지 않고 이름 창을 연다", () => {
@@ -423,20 +423,22 @@ describe("주인", () => {
 });
 
 describe("캐릭터 모델을 불러오지 못하면", () => {
-  const FAILED: EntryEvent = { kind: "characterLoadFailed" };
-
   it("입장하기를 잠그고, 연결이나 자리보다 그 이유를 먼저 알린다", () => {
-    const { entry } = play([WELCOME, FAILED, DISCONNECTED]);
+    const { entry } = play([WELCOME, DISCONNECTED], INITIAL_ENTRY, "failed");
 
-    expect(doorOf(entry, VISITOR_SEATS)).toBe("unavailable");
-    expect(namingHint(doorOf(entry, VISITOR_SEATS), "모모")).toEqual({
+    expect(doorOf(entry, VISITOR_SEATS, "failed")).toBe("unavailable");
+    expect(namingHint(doorOf(entry, VISITOR_SEATS, "failed"), "모모")).toEqual({
       text: "캐릭터를 불러오지 못했습니다",
       bad: true,
     });
   });
 
   it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
-    const { entry, sent } = play([WELCOME, OPEN, FAILED, submit("모모")]);
+    const { entry, sent } = play(
+      [WELCOME, OPEN, submit("모모")],
+      INITIAL_ENTRY,
+      "failed",
+    );
 
     expect(sent).toEqual([]);
     expect(entry.stage.kind).toBe("naming");
@@ -445,29 +447,21 @@ describe("캐릭터 모델을 불러오지 못하면", () => {
 
 describe("캐릭터 모델을 받는 중에는", () => {
   it("입장하기를 잠그고, 다 받으면 연다", () => {
-    const loading = play([WELCOME], INITIAL_ENTRY).entry;
+    const linked = play([WELCOME]).entry;
 
-    expect(doorOf(loading, 0)).toBe("loading");
-    expect(doorOf(play([MODEL_LOADED], loading).entry, 0)).toBe("open");
+    expect(doorOf(linked, 0, "loading")).toBe("loading");
+    expect(doorOf(linked, 0, "loaded")).toBe("open");
   });
 
   it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {
     const { entry, sent } = play(
       [WELCOME, OPEN, submit("모모")],
       INITIAL_ENTRY,
+      "loading",
     );
 
     expect(sent).toEqual([]);
     expect(entry.stage.kind).toBe("naming");
-  });
-
-  it("다 받기 전에 실패하면 입장할 수 없다", () => {
-    const { entry } = play(
-      [WELCOME, { kind: "characterLoadFailed" }],
-      INITIAL_ENTRY,
-    );
-
-    expect(doorOf(entry, 0)).toBe("unavailable");
   });
 });
 
@@ -475,13 +469,19 @@ describe("방을 그릴 수 없으면", () => {
   const ROOM_FAILED: EntryEvent = { kind: "roomFailed" };
 
   it("입장하기를 잠그고, 연결이나 자리보다 그 이유를 먼저 알린다", () => {
-    const { entry } = play([WELCOME, ROOM_FAILED, DISCONNECTED], INITIAL_ENTRY);
+    const { entry } = play(
+      [WELCOME, ROOM_FAILED, DISCONNECTED],
+      INITIAL_ENTRY,
+      "loading",
+    );
 
-    expect(doorOf(entry, VISITOR_SEATS)).toBe("undrawable");
-    expect(namingHint(doorOf(entry, VISITOR_SEATS), "모모")).toEqual({
-      text: "이 브라우저에서는 방을 그릴 수 없습니다",
-      bad: true,
-    });
+    expect(doorOf(entry, VISITOR_SEATS, "loading")).toBe("undrawable");
+    expect(namingHint(doorOf(entry, VISITOR_SEATS, "loading"), "모모")).toEqual(
+      {
+        text: "이 브라우저에서는 방을 그릴 수 없습니다",
+        bad: true,
+      },
+    );
   });
 
   it("이름 창이 열려 있어도 제출한 이름을 보내지 않는다", () => {

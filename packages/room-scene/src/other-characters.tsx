@@ -1,6 +1,6 @@
 import type { Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef } from "react";
+import { type Ref, Suspense, useImperativeHandle, useRef } from "react";
 
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
@@ -20,28 +20,13 @@ export interface OtherCharactersProps {
   readonly characters: readonly OtherCharacter[];
   /** 매 프레임, 화면 앞쪽에 있는 캐릭터마다 이름표를 둘 점을 알립니다. */
   readonly onNameTags: (places: readonly NameTagPlace[]) => void;
-  /** 캐릭터 모델을 불러오지 못하면 한 번 알립니다. 모두 같은 모델을 쓰므로, 그 뒤로는 아무도 그리지 않습니다. */
-  readonly onLoadFailed: () => void;
 }
 
 export function OtherCharacters({
   characters,
   onNameTags,
-  onLoadFailed,
 }: OtherCharactersProps) {
-  const handles = useRef(new Map<number, CharacterHandle>());
-  const shown = useRef(new Map<number, Stance>());
-
-  // 탭이 가려지면 브라우저가 프레임을 멈추므로, 나간 사람의 지난 자세는 useFrame 이 아니라 목록이 바뀔 때 지웁니다.
-  useEffect(() => {
-    const present = new Set(characters.map(({ id }) => id));
-
-    for (const id of shown.current.keys()) {
-      if (!present.has(id)) {
-        shown.current.delete(id);
-      }
-    }
-  }, [characters]);
+  const glidingCharacters = useRef(new Map<number, GlidingCharacterHandle>());
 
   useFrame(({ camera, size }, delta) => {
     const places: NameTagPlace[] = [];
@@ -49,22 +34,16 @@ export function OtherCharacters({
     camera.updateMatrixWorld();
 
     for (const character of characters) {
-      const before = shown.current.get(character.id);
       // 가려졌던 탭으로 돌아온 첫 프레임은 delta 가 몇 초이므로, 자르지 않고 넘겨야 그동안 받은 자리에 바로 섭니다.
-      const glided = before
-        ? glide(before, character, delta)
-        : { stance: character, walking: false };
-      const handle = handles.current.get(character.id);
+      const glided = glidingCharacters.current
+        .get(character.id)
+        ?.glideTo(character, delta);
 
-      shown.current.set(character.id, glided.stance);
-
-      if (!handle) {
+      if (!glided?.drawn) {
         continue;
       }
 
-      handle.pose(glided.stance, glided.walking);
-
-      const point = nameTagPoint(glided.stance.at, { camera, size });
+      const point = nameTagPoint(glided.shown.at, { camera, size });
 
       if (point !== null) {
         places.push({ id: character.id, ...point });
@@ -75,22 +54,62 @@ export function OtherCharacters({
   });
 
   return (
-    <LoadFailure onLoadFailed={onLoadFailed}>
+    <LoadFailure>
       {characters.map(({ id }) => (
-        <Suspense key={id} fallback={null}>
-          <Character
-            ref={(handle) => {
-              if (handle) {
-                handles.current.set(id, handle);
-              }
+        <GlidingCharacter
+          key={id}
+          ref={(handle) => {
+            if (handle) {
+              glidingCharacters.current.set(id, handle);
+            }
 
-              return () => {
-                handles.current.delete(id);
-              };
-            }}
-          />
-        </Suspense>
+            return () => {
+              glidingCharacters.current.delete(id);
+            };
+          }}
+        />
       ))}
     </LoadFailure>
+  );
+}
+
+interface Glided {
+  readonly shown: Stance;
+  readonly drawn: boolean;
+}
+
+interface GlidingCharacterHandle {
+  readonly glideTo: (target: Stance, seconds: number) => Glided;
+}
+
+function GlidingCharacter({
+  ref,
+}: {
+  readonly ref: Ref<GlidingCharacterHandle>;
+}) {
+  const shown = useRef<Stance | null>(null);
+  const body = useRef<CharacterHandle>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      glideTo: (target, seconds) => {
+        const glided = shown.current
+          ? glide(shown.current, target, seconds)
+          : { stance: target, walking: false };
+
+        shown.current = glided.stance;
+        body.current?.pose(glided.stance, glided.walking);
+
+        return { shown: glided.stance, drawn: body.current !== null };
+      },
+    }),
+    [],
+  );
+
+  return (
+    <Suspense fallback={null}>
+      <Character ref={body} />
+    </Suspense>
   );
 }
