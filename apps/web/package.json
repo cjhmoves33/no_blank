@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@no-blank/browser-hooks": "workspace:*",
     "@no-blank/room-rules": "workspace:*",
     "@no-blank/room-scene": "workspace:*",
     "@no-blank/shared": "workspace:*",

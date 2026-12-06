@@ -1,5 +1,6 @@
+import { useEventListener } from "@no-blank/browser-hooks";
 import { LONGEST_SPEECH, speechLength, speechProblem } from "@no-blank/shared";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { answerSayKey } from "@/lib/say-keys";
 
@@ -21,7 +22,7 @@ export function SayInput({ onSay }: SayInputProps) {
     setTyped("");
   }
 
-  const answerKey = useEffectEvent((event: KeyboardEvent) => {
+  useEventListener("window", "keydown", (event) => {
     const answer = answerSayKey(
       {
         key: event.key,
@@ -51,18 +52,6 @@ export function SayInput({ onSay }: SayInputProps) {
         break;
     }
   });
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      answerKey(event);
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
 
   if (!open) {
     return null;
