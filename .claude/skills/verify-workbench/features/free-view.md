@@ -51,11 +51,12 @@
 
   ```bash
   node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
-    click-text:'자유 시점' wait:2000 move-to:793,320 \
-    wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wait:2000 shot:close
+    click-text:'자유 시점' wait:2000 move-to:793,320 shot:close-start \
+    wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wait:2000 shot:close differ:close-start,close \
+    wheel:-3000 wait:2000 shot:close-again same:close,close-again
   ```
 
-  `close` 는 선반의 앞면과 손잡이가 화면을 채우고, 선반이 잘려 그 뒤의 벽이나 바닥이 비쳐 보이지 않습니다.
+  `same` 이 0 px 이면 가장 가까운 거리에서 더 다가가지 않고 멈춘 것입니다. `close` 는 선반의 앞면과 손잡이가 화면을 채우고, 선반이 잘려 그 뒤의 벽이나 바닥이 비쳐 보이지 않습니다. 잘려 보이면 `5ed1638` 이나 `f988a4d` 의 결함입니다.
 
 ## 함정
 

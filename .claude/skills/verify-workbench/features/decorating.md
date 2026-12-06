@@ -4,11 +4,11 @@
 
 ## 세부 기능
 
-- `decorating-toggle` 꾸미기를 켜고 끕니다. 디오라마 시점에서만 켤 수 있고, 꾸미는 동안에는 디오라마 시점이 커서를 따라 기울지 않습니다(`399e386`).
+- `decorating-toggle` 꾸미기를 켜고 끕니다. 디오라마 시점에서만 켤 수 있고, 꾸미는 동안에는 디오라마 시점이 커서를 따라 기울지 않습니다(`399e386` 에서 더한 동작).
 - `decorating-move` 놓인 가구를 눌러 들고, 옮기고, 눌러 내려놓습니다. 든 동안 그 가구의 원래 칸은 막힌 칸으로 그리지 않습니다(`1972838`).
 - `decorating-rotate` 든 가구를 R 로 90° 돌립니다.
 - `decorating-refuse` 놓을 수 없는 자리에서는 이유 글이 뜨고, 눌러도 내려놓이지 않습니다. 가구 윗면을 가리키면 그 아래 칸을 가리킵니다(`e930867`). 이유 글 위로 마우스를 옮겨도 미리 보기와 글이 깜빡이지 않습니다(`1972838`). 화분의 잎도 미리 보기에서 반투명하고, 놓을 수 없으면 빨갛습니다(`a53c49e`).
-- `decorating-new` 목록에서 새 바닥 가구와 창을 골라 놓습니다.
+- `decorating-new` 목록에서 새 바닥 가구와 창을 골라 놓습니다. 가구를 내려놓은 직후 마우스를 곧장 캔버스 밖으로 옮겨 목록에서 새 가구를 골라도, 미리 보기는 마우스가 캔버스에 돌아올 때까지 보이지 않습니다(`e930867`).
 - `decorating-remove` 든 가구를 Delete 나 Backspace 로 치웁니다.
 - `decorating-cancel` 든 가구를 Esc 로 놓으면 원래 자리에 그대로 있습니다.
 - `decorating-reset` "기본 방으로"를 누르면 꾸민 배치가 기본 방으로 돌아갑니다.
@@ -93,6 +93,17 @@
   ```
 
   `new-after` 에는 앞쪽 바닥에 분홍 러그가 하나 더 있고, 분홍 뒤쪽 벽에 창이 걸려 있습니다. 러그 아래 칸은 주황이 아닙니다(밟을 수 있는 가구).
+
+- **내려놓고 곧장 벗어나기.** 선반을 옮겨 내려놓은 직후, 캔버스 안에서 움직이지 않고 곧장 목록의 러그 버튼 위로 옮긴 뒤 러그를 고릅니다.
+
+  ```bash
+  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+    click-text:꾸미기 move-to:640,680 wait:8000 \
+    click-at:793,320 move-to:783,576 click-at:783,576 jump-to:60,154 wait:500 shot:jump-dropped \
+    click-text:러그 wait:500 shot:jump-picked same:jump-dropped,jump-picked,120,60,1280,750
+  ```
+
+  `same` 이 0 px 이면 러그를 골랐어도 캔버스에 미리 보기가 없는 것입니다. 선반을 내려놓은 칸에 러그 미리 보기가 보이면 `e930867` 의 결함입니다. `move-to` 는 처음에 제자리에서 한 번 움직여 결함을 가리므로 `jump-to` 를 씁니다.
 
 - **치우기.** 의자를 들어 Delete 로, 화분을 들어 Backspace 로 치웁니다.
 
