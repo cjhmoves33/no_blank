@@ -5,9 +5,13 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(
     subscribeToReducedMotion,
-    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    prefersReducedMotion,
     () => false,
   );
+}
+
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 function subscribeToReducedMotion(onChange: () => void): () => void {
