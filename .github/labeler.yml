@@ -20,7 +20,9 @@ web:
 
 공용:
   - changed-files:
-      - any-glob-to-any-file: packages/shared/**
+      - any-glob-to-any-file:
+          - packages/shared/**
+          - packages/browser-hooks/**
 
 문서:
   - changed-files:
