@@ -1,10 +1,10 @@
+import { useEventListener } from "@no-blank/browser-hooks";
 import { useThree } from "@react-three/fiber";
 import {
   createContext,
   type ReactNode,
   type RefObject,
   use,
-  useEffect,
   useState,
 } from "react";
 
@@ -45,16 +45,9 @@ export function useKeptZoom(): KeptZoom {
 }
 
 // 브라우저는 트랙패드 핀치를 Ctrl+휠로 보내고, 막지 않으면 페이지를 확대합니다.
+// 캔버스의 wheel 리스너는 옵션 없이도 passive 가 아니어서 preventDefault 가 듣습니다.
 function useBlockPageZoom(surface: HTMLElement): void {
-  useEffect(() => {
-    const keepPage = (event: WheelEvent) => {
-      event.preventDefault();
-    };
-
-    surface.addEventListener("wheel", keepPage, { passive: false });
-
-    return () => {
-      surface.removeEventListener("wheel", keepPage);
-    };
-  }, [surface]);
+  useEventListener(surface, "wheel", (event) => {
+    event.preventDefault();
+  });
 }

@@ -1,6 +1,7 @@
+import { useEventListener } from "@no-blank/browser-hooks";
 import { type FloorSize, floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
@@ -75,20 +76,15 @@ function usePointing(
   const surface = useThree((state) => state.gl.domElement);
   const cursorRef = useCursor(surface);
 
-  useEffect(() => {
-    const leave = () => {
-      dispatch({ type: "point", pointing: POINTING_NOWHERE });
-    };
-
-    surface.addEventListener("pointerleave", leave);
-
-    return () => {
-      surface.removeEventListener("pointerleave", leave);
-    };
-  }, [surface, dispatch]);
-
   useFrame(() => {
-    if (!room || !cursorRef.current) {
+    if (!room) {
+      return;
+    }
+
+    // 커서가 캔버스를 떠나면 useCursor 가 null 로 둡니다. 같은 값이면 reducer 가 상태를 그대로 돌려주므로 매 프레임 알려도 됩니다.
+    if (!cursorRef.current) {
+      dispatch({ type: "point", pointing: POINTING_NOWHERE });
+
       return;
     }
 
@@ -113,22 +109,14 @@ function usePointing(
 }
 
 function useKeyActions(dispatch: (action: DecoratingAction) => void): void {
-  useEffect(() => {
-    const down = (event: KeyboardEvent) => {
-      const action = KEY_ACTIONS[event.code];
+  useEventListener("window", "keydown", (event) => {
+    const action = KEY_ACTIONS[event.code];
 
-      if (!action || event.repeat || isTyping(event) || isShortcut(event)) {
-        return;
-      }
+    if (!action || event.repeat || isTyping(event) || isShortcut(event)) {
+      return;
+    }
 
-      event.preventDefault();
-      dispatch(action);
-    };
-
-    window.addEventListener("keydown", down);
-
-    return () => {
-      window.removeEventListener("keydown", down);
-    };
-  }, [dispatch]);
+    event.preventDefault();
+    dispatch(action);
+  });
 }

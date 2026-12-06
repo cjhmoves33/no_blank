@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@no-blank/browser-hooks": "workspace:*",
     "@no-blank/room-rules": "workspace:*"
   },
   "peerDependencies": {

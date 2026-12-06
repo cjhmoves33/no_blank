@@ -1,5 +1,6 @@
+import { useEventListener, usePointerLock } from "@no-blank/browser-hooks";
 import type { WalkKeys } from "@no-blank/room-rules";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useRef } from "react";
 
 import {
   ENTRY_VIEW_ANGLE,
@@ -30,125 +31,88 @@ const STILL: WalkKeys = { forward: 0, right: 0 };
 
 export function useWalkKeys(): RefObject<WalkKeys> {
   const keys = useRef(STILL);
+  const pressed = useRef(new Set<string>());
 
-  useEffect(() => {
-    const pressed = new Set<string>();
-    const update = () => {
-      keys.current = {
-        forward: axis(pressed, CONTROL_KEYS.forward, CONTROL_KEYS.back),
-        right: axis(pressed, CONTROL_KEYS.right, CONTROL_KEYS.left),
-      };
+  const update = () => {
+    keys.current = {
+      forward: axis(pressed.current, CONTROL_KEYS.forward, CONTROL_KEYS.back),
+      right: axis(pressed.current, CONTROL_KEYS.right, CONTROL_KEYS.left),
     };
+  };
 
-    const down = (event: KeyboardEvent) => {
-      if (!isTyping(event) && !isShortcut(event)) {
-        pressed.add(event.code);
-        update();
-      }
-    };
+  const leave = () => {
+    pressed.current.clear();
+    update();
+  };
 
-    const up = (event: KeyboardEvent) => {
-      pressed.delete(event.code);
+  useEventListener("window", "keydown", (event) => {
+    if (!isTyping(event) && !isShortcut(event)) {
+      pressed.current.add(event.code);
       update();
-    };
-
-    const leave = () => {
-      pressed.clear();
-      update();
-    };
-
-    const focus = (event: FocusEvent) => {
-      if (isTextInput(event.target)) {
-        leave();
-      }
-    };
-
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", leave);
-    window.addEventListener("focusin", focus);
-
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", leave);
-      window.removeEventListener("focusin", focus);
-    };
-  }, []);
+    }
+  });
+  useEventListener("window", "keyup", (event) => {
+    pressed.current.delete(event.code);
+    update();
+  });
+  useEventListener("window", "blur", leave);
+  useEventListener("window", "focusin", (event) => {
+    if (isTextInput(event.target)) {
+      leave();
+    }
+  });
 
   return keys;
 }
 
 export function useViewTurning(surface: HTMLElement): RefObject<ViewAngle> {
   const angle = useRef(ENTRY_VIEW_ANGLE);
+  const pointerLock = usePointerLock(surface);
 
-  useEffect(() => {
-    const locked = () => document.pointerLockElement === surface;
-    const turn = (event: MouseEvent) => {
-      angle.current = turnView(angle.current, event.movementX, event.movementY);
-    };
+  const turn = (event: MouseEvent) => {
+    angle.current = turnView(angle.current, event.movementX, event.movementY);
+  };
 
-    // 다른 버튼이 이미 눌려 있으면 브라우저는 오른쪽 버튼을 누르고 뗀 것을 pointerdown, pointerup 이 아니라
-    // pointermove 로 알리므로, 움직일 때마다 지금 눌린 버튼을 봅니다.
-    const drag = (event: PointerEvent) => {
-      if ((event.buttons & SECONDARY_HELD) === 0 || locked()) {
-        return;
-      }
+  // 다른 버튼이 이미 눌려 있으면 브라우저는 오른쪽 버튼을 누르고 뗀 것을 pointerdown, pointerup 이 아니라
+  // pointermove 로 알리므로, 움직일 때마다 지금 눌린 버튼을 봅니다.
+  useEventListener(surface, "pointermove", (event) => {
+    if ((event.buttons & SECONDARY_HELD) === 0 || pointerLock.locked) {
+      return;
+    }
 
-      if (!surface.hasPointerCapture(event.pointerId)) {
-        surface.setPointerCapture(event.pointerId);
-      }
+    if (!surface.hasPointerCapture(event.pointerId)) {
+      surface.setPointerCapture(event.pointerId);
+    }
 
+    turn(event);
+  });
+  useEventListener(surface, "contextmenu", (event) => {
+    event.preventDefault();
+  });
+  useEventListener("document", "mousemove", (event) => {
+    if (pointerLock.locked) {
       turn(event);
-    };
+    }
+  });
+  useEventListener("window", "keydown", (event) => {
+    if (
+      event.code !== CONTROL_KEYS.mouseLock ||
+      event.repeat ||
+      isTyping(event) ||
+      isShortcut(event)
+    ) {
+      return;
+    }
 
-    const turnWithLockedMouse = (event: MouseEvent) => {
-      if (locked()) {
-        turn(event);
-      }
-    };
+    if (pointerLock.locked) {
+      pointerLock.unlock();
 
-    const toggleLock = (event: KeyboardEvent) => {
-      if (
-        event.code !== CONTROL_KEYS.mouseLock ||
-        event.repeat ||
-        isTyping(event) ||
-        isShortcut(event)
-      ) {
-        return;
-      }
+      return;
+    }
 
-      if (locked()) {
-        document.exitPointerLock();
-
-        return;
-      }
-
-      // Shift 같은 보조 키는 사용자 활성화를 만들지 않아 잠금이 거절될 수 있어서 글자 키를 씁니다.
-      // Safari 18.4 전에는 Promise 를 돌려주지 않으므로 감쌉니다.
-      void Promise.resolve(surface.requestPointerLock()).catch(stayUnlocked);
-    };
-
-    const noMenu = (event: Event) => {
-      event.preventDefault();
-    };
-
-    surface.addEventListener("pointermove", drag);
-    surface.addEventListener("contextmenu", noMenu);
-    document.addEventListener("mousemove", turnWithLockedMouse);
-    window.addEventListener("keydown", toggleLock);
-
-    return () => {
-      surface.removeEventListener("pointermove", drag);
-      surface.removeEventListener("contextmenu", noMenu);
-      document.removeEventListener("mousemove", turnWithLockedMouse);
-      window.removeEventListener("keydown", toggleLock);
-
-      if (locked()) {
-        document.exitPointerLock();
-      }
-    };
-  }, [surface]);
+    // Shift 같은 보조 키는 사용자 활성화를 만들지 않아 잠금이 거절될 수 있어서 글자 키를 씁니다.
+    pointerLock.lock();
+  });
 
   return angle;
 }
@@ -181,5 +145,3 @@ function isTextInput(target: EventTarget | null): boolean {
 export function isShortcut(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey || event.altKey;
 }
-
-function stayUnlocked(): void {}

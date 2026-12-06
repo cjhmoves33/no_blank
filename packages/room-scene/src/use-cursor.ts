@@ -1,27 +1,17 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { useEventListener } from "@no-blank/browser-hooks";
+import { type RefObject, useRef } from "react";
 
 import { ndcOf, type NdcPoint } from "./ndc";
 
 export function useCursor(surface: HTMLElement): RefObject<NdcPoint | null> {
   const cursor = useRef<NdcPoint | null>(null);
 
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      cursor.current = ndcOf(surface, event);
-    };
-
-    const leave = () => {
-      cursor.current = null;
-    };
-
-    surface.addEventListener("pointermove", move);
-    surface.addEventListener("pointerleave", leave);
-
-    return () => {
-      surface.removeEventListener("pointermove", move);
-      surface.removeEventListener("pointerleave", leave);
-    };
-  }, [surface]);
+  useEventListener(surface, "pointermove", (event) => {
+    cursor.current = ndcOf(surface, event);
+  });
+  useEventListener(surface, "pointerleave", () => {
+    cursor.current = null;
+  });
 
   return cursor;
 }
