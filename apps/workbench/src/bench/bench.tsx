@@ -135,7 +135,9 @@ export function Bench() {
         {view === "diorama" ? (
           <DioramaCamera room={room} tilts={!decorates} />
         ) : null}
-        {view === "free" && shown ? <FreeOrbit around={shown} /> : null}
+        {view === "free" && shown ? (
+          <FreeOrbit room={room} around={shown} />
+        ) : null}
         {view === "walk" ? <ThirdPersonWalk room={room} start={start} /> : null}
       </RoomCanvas>
       <Link href="/" style={BACK}>

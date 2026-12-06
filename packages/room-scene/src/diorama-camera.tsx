@@ -1,6 +1,6 @@
 import type { Room as BuiltRoom } from "@no-blank/room-rules";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useRef } from "react";
 import { PerspectiveCamera } from "three";
 
 import { aimCamera } from "./aim-camera";
@@ -38,7 +38,6 @@ interface Shown {
  * 캔버스의 카메라를 디오라마 시점에 둡니다. 화면 크기가 바뀌면 방이 다시 화면에 꼭 맞게 거리를 고칩니다.
  * 휠로 커서 쪽을 조금 확대하거나 축소할 수 있고, 화면은 휠로 정한 줌을 부드럽게 따라갑니다.
  * tilts 이면 커서를 따라 살짝 기울고, 커서가 캔버스를 떠나면 제자리로 돌아옵니다.
- * 빠질 때는 카메라를 1배 화면으로 되돌려서, 다음 시점이 좁힌 화각에서 시작하지 않게 합니다.
  */
 export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
   const camera = useThree((state) => state.camera);
@@ -46,15 +45,7 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
   const { dioramaZoomRef, lastDioramaViewRef } = useKeptZoom();
-  const unzoomed = useMemo<Unzoomed | null>(() => {
-    if (height === 0) {
-      return null;
-    }
-
-    const aspect = width / height;
-
-    return { view: dioramaView(room.layout, aspect), aspect };
-  }, [room, width, height]);
+  const unzoomed = unzoomedOf(room, width, height);
   const shown = useRef<Shown | null>(null);
   const cursorRef = useCursor(surface);
 
@@ -65,22 +56,6 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
       cursor,
     );
   });
-
-  useLayoutEffect(() => {
-    if (!(camera instanceof PerspectiveCamera) || !unzoomed) {
-      return;
-    }
-
-    lastDioramaViewRef.current = show(
-      camera,
-      unzoomed,
-      shown.current ?? { zoom: dioramaZoomRef.current, tilt: NO_TILT },
-    );
-
-    return () => {
-      aimCamera(camera, unzoomed.view);
-    };
-  }, [camera, unzoomed, dioramaZoomRef, lastDioramaViewRef]);
 
   useFrame((_state, delta) => {
     if (!(camera instanceof PerspectiveCamera) || !unzoomed) {
@@ -106,6 +81,20 @@ export function DioramaCamera({ room, tilts }: DioramaCameraProps) {
   }, MOVES_CAMERA);
 
   return null;
+}
+
+function unzoomedOf(
+  room: BuiltRoom,
+  width: number,
+  height: number,
+): Unzoomed | null {
+  if (height === 0) {
+    return null;
+  }
+
+  const aspect = width / height;
+
+  return { view: dioramaView(room.layout, aspect), aspect };
 }
 
 function show(

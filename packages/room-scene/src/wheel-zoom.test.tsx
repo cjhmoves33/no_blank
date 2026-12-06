@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DioramaCamera } from "./diorama-camera";
 import { dioramaView } from "./diorama-view";
 import { KeepZoom } from "./kept-zoom";
-import { DIORAMA } from "./measurements";
+import { THIRD_PERSON } from "./measurements";
 import { EntryFlight, ExitFlight, SelfStill } from "./self-flight";
 import { renderOnSurface, scaleOf, SURFACE, wheelAt } from "./test-scene";
 import { startStance } from "./third-person-view";
@@ -67,8 +67,8 @@ describe("디오라마 시점의 휠 줌", () => {
   });
 });
 
-describe("디오라마 시점에서 빠질 때", () => {
-  it("줌했더라도 카메라를 줌하지 않은 디오라마 화면으로 되돌려, 다음 시점이 좁힌 화각에서 시작하지 않는다", async () => {
+describe("디오라마 시점 다음의 3인칭 시점", () => {
+  it("디오라마에서 줌했더라도 첫 프레임부터 3인칭 화각과 거리로 그려, 좁힌 화각에서 시작하지 않는다", async () => {
     const { renderer, surface, camera } = await renderOnSurface(
       <KeepZoom>
         <DioramaCamera room={ROOM} tilts={false} />
@@ -77,14 +77,15 @@ describe("디오라마 시점에서 빠질 때", () => {
 
     surface.dispatchEvent(wheelAt(UP_ONE_NOTCH * 2, 1100, 150));
     await renderer.advanceFrames(SETTLED, FRAME);
-    await renderer.update(<KeepZoom>{null}</KeepZoom>);
+    await renderer.update(
+      <KeepZoom>
+        <ThirdPersonWalk room={ROOM} start={START} />
+      </KeepZoom>,
+    );
+    await renderer.advanceFrames(1, FRAME);
 
-    const unzoomed = dioramaView(ROOM.layout, SURFACE.width / SURFACE.height);
-
-    expect(camera.fov).toBe(DIORAMA.fov);
-    expect(
-      camera.position.distanceTo(new Vector3(...unzoomed.position)),
-    ).toBeCloseTo(0, 9);
+    expect(camera.fov).toBe(THIRD_PERSON.fov);
+    expect(camera.position.distanceTo(LOOK_AT_START)).toBeCloseTo(2.6, 4);
   });
 });
 
