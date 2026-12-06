@@ -27,11 +27,9 @@ async function render(element: ReactElement): Promise<Renderer> {
 
 interface FakeElement {
   readonly element: HTMLElement;
-  /** element 에 붙인 리스너가 실제로 붙는 곳입니다. 여기서 이벤트를 보냅니다. */
-  readonly events: EventTarget;
+  readonly dispatch: (event: Event) => void;
 }
 
-/** 테스트는 node 환경이라 DOM 이 없으므로, 테스트 렌더러가 주는 가짜 캔버스에 리스너를 받을 곳을 붙여 요소로 씁니다. */
 async function fakeElement(): Promise<FakeElement> {
   const events = new EventTarget();
   let element: HTMLElement | undefined;
@@ -51,7 +49,7 @@ async function fakeElement(): Promise<FakeElement> {
     throw new Error("테스트 렌더러가 캔버스를 주지 않았습니다");
   }
 
-  return { element, events };
+  return { element, dispatch: (event) => events.dispatchEvent(event) };
 }
 
 function KeysOnWindow({
@@ -89,7 +87,7 @@ function WheelOn({
 }
 
 describe("useEventListener", () => {
-  it("window 의 이벤트를 받고, 컴포넌트가 사라지면 더 받지 않는다", async () => {
+  it("window 의 이벤트를 받고, unmount 되면 더 받지 않는다", async () => {
     const received: Event[] = [];
     const renderer = await render(
       <KeysOnWindow type="keydown" onKey={(event) => received.push(event)} />,
@@ -103,7 +101,7 @@ describe("useEventListener", () => {
     expect(received).toEqual([pressed]);
   });
 
-  it("document 의 이벤트를 받고, 컴포넌트가 사라지면 더 받지 않는다", async () => {
+  it("document 의 이벤트를 받고, unmount 되면 더 받지 않는다", async () => {
     const received: Event[] = [];
     const renderer = await render(
       <MouseOnDocument onMove={(event) => received.push(event)} />,
@@ -117,21 +115,29 @@ describe("useEventListener", () => {
     expect(received).toEqual([moved]);
   });
 
-  it("핸들러가 렌더링마다 바뀌어도, 이벤트마다 가장 최근의 핸들러를 한 번만 부른다", async () => {
+  it("핸들러가 렌더링마다 바뀌어도 다시 구독하지 않고, 이벤트마다 가장 최근의 핸들러를 한 번만 부른다", async () => {
     const calls: string[] = [];
+    const onOtherKey = () => calls.push("다른 리스너");
     const renderer = await render(
-      <KeysOnWindow type="keydown" onKey={() => calls.push("처음")} />,
+      <>
+        <KeysOnWindow type="keydown" onKey={() => calls.push("처음")} />
+        <KeysOnWindow type="keydown" onKey={onOtherKey} />
+      </>,
     );
 
     await renderer.update(
-      <KeysOnWindow type="keydown" onKey={() => calls.push("나중")} />,
+      <>
+        <KeysOnWindow type="keydown" onKey={() => calls.push("나중")} />
+        <KeysOnWindow type="keydown" onKey={onOtherKey} />
+      </>,
     );
     window.dispatchEvent(new Event("keydown"));
 
-    expect(calls).toEqual(["나중"]);
+    // 다시 구독했다면 먼저 붙은 리스너가 다른 리스너 뒤로 밀려서 순서가 바뀝니다.
+    expect(calls).toEqual(["나중", "다른 리스너"]);
   });
 
-  it("이벤트 이름이 바뀌면 이전 이름의 이벤트는 더 받지 않는다", async () => {
+  it("이벤트 type 이 바뀌면 이전 type 의 이벤트는 더 받지 않는다", async () => {
     const received: Event[] = [];
     const onKey = (event: Event) => received.push(event);
     const renderer = await render(
@@ -148,29 +154,30 @@ describe("useEventListener", () => {
     expect(received).toEqual([released]);
   });
 
-  it("대상이 null 이면 아무것도 듣지 않고, 대상 요소가 바뀌면 이전 요소에서는 더 받지 않는다", async () => {
+  it("대상이 null 이면 window 와 document 도 듣지 않고, 대상 요소가 바뀌면 이전 요소에서는 더 받지 않는다", async () => {
     const first = await fakeElement();
     const second = await fakeElement();
     const received: Event[] = [];
     const onWheel = (event: Event) => received.push(event);
     const renderer = await render(<WheelOn target={null} onWheel={onWheel} />);
 
-    first.events.dispatchEvent(new Event("wheel"));
+    window.dispatchEvent(new Event("wheel"));
+    document.dispatchEvent(new Event("wheel"));
     await renderer.update(<WheelOn target={first.element} onWheel={onWheel} />);
 
     const onFirst = new Event("wheel");
 
-    first.events.dispatchEvent(onFirst);
+    first.dispatch(onFirst);
     await renderer.update(
       <WheelOn target={second.element} onWheel={onWheel} />,
     );
 
     const onSecond = new Event("wheel");
 
-    first.events.dispatchEvent(new Event("wheel"));
-    second.events.dispatchEvent(onSecond);
+    first.dispatch(new Event("wheel"));
+    second.dispatch(onSecond);
     await renderer.update(<WheelOn target={null} onWheel={onWheel} />);
-    second.events.dispatchEvent(new Event("wheel"));
+    second.dispatch(new Event("wheel"));
 
     expect(received).toEqual([onFirst, onSecond]);
   });
