@@ -1,6 +1,6 @@
 import { type FloorSize, floorSize } from "@no-blank/room-rules";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { type Group, type Object3D, Raycaster, Vector2 } from "three";
 
 import {
@@ -28,6 +28,9 @@ const KEY_ACTIONS: Readonly<Record<string, DecoratingAction>> = {
   Escape: { type: "cancel" },
 };
 
+// 매 프레임 가리키는 곳을 찾을 때 바꿔 쓰는 객체입니다. 계산 중간에만 쓰므로 모듈에 하나만 둡니다(ADR 0007).
+const raycaster = new Raycaster();
+
 /**
  * 꾸미는 동안의 방입니다. 놓인 가구를 눌러 들고, 마우스를 움직여 옮기고, 다시 눌러 내려놓습니다.
  * 든 동안 R 로 돌리고, Delete 나 Backspace 로 치우고, Esc 로 취소합니다.
@@ -35,7 +38,7 @@ const KEY_ACTIONS: Readonly<Record<string, DecoratingAction>> = {
  */
 export function DecoratingRoom({ decorating, dispatch }: DecoratingRoomProps) {
   const { room, held } = decorating;
-  const shown = useMemo(() => roomWithoutHeld(room, held), [room, held]);
+  const shown = roomWithoutHeld(room, held);
   const preview = previewOf(decorating);
   const floor = floorSize(room.layout);
   const [roomGroup, setRoomGroup] = useState<Group | null>(null);
@@ -72,7 +75,6 @@ function usePointing(
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const cursorRef = useCursor(surface);
-  const raycaster = useMemo(() => new Raycaster(), []);
 
   useEffect(() => {
     const leave = () => {

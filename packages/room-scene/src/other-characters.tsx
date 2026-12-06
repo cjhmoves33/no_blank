@@ -1,7 +1,6 @@
 import type { Stance } from "@no-blank/room-rules";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { Vector3 } from "three";
+import { Suspense, useEffect, useRef } from "react";
 
 import { Character, type CharacterHandle } from "./character";
 import { glide } from "./glide";
@@ -32,7 +31,6 @@ export function OtherCharacters({
 }: OtherCharactersProps) {
   const handles = useRef(new Map<number, CharacterHandle>());
   const shown = useRef(new Map<number, Stance>());
-  const [head] = useState(() => new Vector3());
 
   // 탭이 가려지면 브라우저가 프레임을 멈추므로, 나간 사람의 지난 자세는 useFrame 이 아니라 목록이 바뀔 때 지웁니다.
   useEffect(() => {
@@ -66,7 +64,7 @@ export function OtherCharacters({
 
       handle.pose(glided.stance, glided.walking);
 
-      const point = nameTagPoint(glided.stance.at, { camera, size }, head);
+      const point = nameTagPoint(glided.stance.at, { camera, size });
 
       if (point !== null) {
         places.push({ id: character.id, ...point });

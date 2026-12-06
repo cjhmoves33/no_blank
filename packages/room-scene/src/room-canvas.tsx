@@ -1,6 +1,6 @@
 import { floorSize, type Room as BuiltRoom } from "@no-blank/room-rules";
 import { Canvas } from "@react-three/fiber";
-import { type ReactNode, useMemo } from "react";
+import type { ReactNode } from "react";
 import { NoToneMapping, Object3D } from "three";
 
 import { KeepZoom } from "./kept-zoom";
@@ -38,14 +38,10 @@ function Sunlight({ room }: { readonly room: BuiltRoom }) {
   const { width, depth } = floorSize(room.layout);
   const shadowReach = Math.max(width, depth);
   // 햇빛의 target 은 장면 밖에 있어 three 가 위치를 갱신하지 않으므로, 만들 때 직접 갱신합니다.
-  const center = useMemo(() => {
-    const target = new Object3D();
+  const center = new Object3D();
 
-    target.position.set(width / 2, 0, depth / 2);
-    target.updateMatrixWorld();
-
-    return target;
-  }, [width, depth]);
+  center.position.set(width / 2, 0, depth / 2);
+  center.updateMatrixWorld();
 
   return (
     <directionalLight

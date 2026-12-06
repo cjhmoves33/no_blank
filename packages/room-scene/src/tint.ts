@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext } from "react";
 import { Color } from "three";
 
 export interface Tint {
@@ -18,13 +18,9 @@ export function useTinted(color: string): {
   readonly castShadow: boolean;
 } {
   const tint = useContext(TintContext);
-  const shown = useMemo(
-    () =>
-      tint
-        ? `#${new Color(color).lerp(new Color(tint.color), tint.amount).getHexString()}`
-        : color,
-    [color, tint],
-  );
+  const shown = tint
+    ? `#${new Color(color).lerp(new Color(tint.color), tint.amount).getHexString()}`
+    : color;
 
   return {
     material: {

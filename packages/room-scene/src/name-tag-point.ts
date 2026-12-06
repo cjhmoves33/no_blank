@@ -1,5 +1,5 @@
 import { CHARACTER_HEIGHT, type FloorPoint } from "@no-blank/room-rules";
-import type { Camera, Vector3 } from "three";
+import { type Camera, Vector3 } from "three";
 
 import { NAME_TAG_LIFT } from "./measurements";
 
@@ -14,11 +14,13 @@ interface Screen {
   readonly size: { readonly width: number; readonly height: number };
 }
 
-/** 카메라 뒤에 있으면 null 입니다. 매 프레임 부르므로 계산에 쓸 head 를 받아서 씁니다. */
+// 매 프레임 부르므로 계산에 쓸 객체를 새로 만들지 않고 모듈에 하나만 둡니다(ADR 0007).
+const head = new Vector3();
+
+/** 카메라 뒤에 있으면 null 입니다. */
 export function nameTagPoint(
   at: FloorPoint,
   { camera, size }: Screen,
-  head: Vector3,
 ): ScreenPoint | null {
   head.set(at.x, CHARACTER_HEIGHT + NAME_TAG_LIFT, at.z).project(camera);
 
