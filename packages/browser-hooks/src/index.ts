@@ -1,2 +1,2 @@
 export { useEventListener } from "./use-event-listener";
-export { type PointerLock, usePointerLock } from "./use-pointer-lock";
+export { usePointerLock } from "./use-pointer-lock";

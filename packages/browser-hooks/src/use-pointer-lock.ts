@@ -7,10 +7,7 @@ export interface PointerLock {
   readonly unlock: () => void;
 }
 
-/**
- * target 의 Pointer Lock 을 다룹니다. 연결이 끊겨 시점이 사라지는 것처럼 사용자가 아무것도 누르지 않아도 target 을
- * 쓰던 컴포넌트가 unmount 될 수 있으므로, unmount 되거나 target 이 바뀌면 target 의 잠금을 풉니다.
- */
+/** unmount 되거나 target 이 바뀌면 target 의 잠금을 풉니다. 다른 요소의 잠금은 그대로 둡니다. */
 export function usePointerLock(target: HTMLElement): PointerLock {
   const locked = useSyncExternalStore(
     subscribeToPointerLock,

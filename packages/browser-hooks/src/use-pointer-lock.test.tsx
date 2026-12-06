@@ -62,14 +62,15 @@ function Locker({
   return null;
 }
 
-async function renderLocker(
-  target: HTMLElement,
-): Promise<{ readonly latest: () => PointerLock }> {
-  const rendered: PointerLock[] = [];
+interface RenderedLocker {
+  readonly latest: () => PointerLock;
+  readonly changeTarget: (target: HTMLElement) => Promise<void>;
+}
 
-  await render(
-    <Locker target={target} onRender={(lock) => rendered.push(lock)} />,
-  );
+async function renderLocker(target: HTMLElement): Promise<RenderedLocker> {
+  const rendered: PointerLock[] = [];
+  const onRender = (lock: PointerLock) => rendered.push(lock);
+  const renderer = await render(<Locker target={target} onRender={onRender} />);
 
   return {
     latest: () => {
@@ -80,6 +81,9 @@ async function renderLocker(
       }
 
       return last;
+    },
+    changeTarget: async (next) => {
+      await renderer.update(<Locker target={next} onRender={onRender} />);
     },
   };
 }
@@ -138,16 +142,15 @@ describe("usePointerLock", () => {
   it("target 이 바뀌면 이전 target 의 잠금을 푼다", async () => {
     const first = await lockable();
     const second = await lockable();
-    const rendered: PointerLock[] = [];
-    const onRender = (lock: PointerLock) => rendered.push(lock);
-    const renderer = await render(
-      <Locker target={first} onRender={onRender} />,
-    );
+    const { latest, changeTarget } = await renderLocker(first);
 
     await act(async () => {
-      rendered.at(-1)?.lock();
+      latest().lock();
     });
-    await renderer.update(<Locker target={second} onRender={onRender} />);
+
+    expect(fakeDocument.pointerLockElement).toBe(first);
+
+    await changeTarget(second);
 
     expect(fakeDocument.pointerLockElement).toBeNull();
   });

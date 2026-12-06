@@ -40,7 +40,7 @@ export function useWalkKeys(): RefObject<WalkKeys> {
     };
   };
 
-  const leave = () => {
+  const releaseAllKeys = () => {
     pressed.current.clear();
     update();
   };
@@ -55,10 +55,10 @@ export function useWalkKeys(): RefObject<WalkKeys> {
     pressed.current.delete(event.code);
     update();
   });
-  useEventListener("window", "blur", leave);
+  useEventListener("window", "blur", releaseAllKeys);
   useEventListener("window", "focusin", (event) => {
     if (isTextInput(event.target)) {
-      leave();
+      releaseAllKeys();
     }
   });
 
