@@ -348,6 +348,9 @@ importers:
 
   packages/room-scene:
     dependencies:
+      '@no-blank/browser-hooks':
+        specifier: workspace:*
+        version: link:../browser-hooks
       '@no-blank/room-rules':
         specifier: workspace:*
         version: link:../room-rules

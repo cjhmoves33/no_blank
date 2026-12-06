@@ -1,12 +1,7 @@
-import ReactThreeTestRenderer from "@react-three/test-renderer";
-import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fakeElement, render, unmountRendered } from "./test-renderer";
 import { useEventListener } from "./use-event-listener";
-
-type Renderer = Awaited<ReturnType<typeof ReactThreeTestRenderer.create>>;
-
-let mounted: Renderer | undefined;
 
 beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
@@ -14,43 +9,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await mounted?.unmount();
-  mounted = undefined;
+  await unmountRendered();
   vi.unstubAllGlobals();
 });
-
-async function render(element: ReactElement): Promise<Renderer> {
-  mounted = await ReactThreeTestRenderer.create(element);
-
-  return mounted;
-}
-
-interface FakeElement {
-  readonly element: HTMLElement;
-  readonly dispatch: (event: Event) => void;
-}
-
-async function fakeElement(): Promise<FakeElement> {
-  const events = new EventTarget();
-  let element: HTMLElement | undefined;
-  const renderer = await ReactThreeTestRenderer.create(<group />, {
-    beforeReturn(canvas) {
-      Object.assign(canvas, {
-        addEventListener: events.addEventListener.bind(events),
-        removeEventListener: events.removeEventListener.bind(events),
-      });
-      element = canvas;
-    },
-  });
-
-  await renderer.unmount();
-
-  if (element === undefined) {
-    throw new Error("테스트 렌더러가 캔버스를 주지 않았습니다");
-  }
-
-  return { element, dispatch: (event) => events.dispatchEvent(event) };
-}
 
 function KeysOnWindow({
   type,

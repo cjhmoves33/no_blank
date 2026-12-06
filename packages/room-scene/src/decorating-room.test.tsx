@@ -1,10 +1,13 @@
 import { buildRoom, type FurnitureShape } from "@no-blank/room-rules";
+import { act } from "@react-three/test-renderer";
 import type { PerspectiveCamera, Vector3Tuple } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decorate, type DecoratingAction, startDecorating } from "./decorating";
 import { DecoratingRoom } from "./decorating-room";
+import { POINTING_NOWHERE } from "./pointing";
 import {
+  pointerLeave,
   pointerMove,
   type Renderer,
   renderInteractive,
@@ -135,5 +138,45 @@ describe("DecoratingRoom: 가리키는 곳", () => {
       type: "point",
       pointing: { floor: { x: 3, z: 3 }, wall: null },
     });
+  });
+
+  it("커서가 캔버스를 떠나면 가리키는 곳이 없다고 한 번만 알리고, 그 뒤의 프레임에서는 알리지 않는다", async () => {
+    const dispatched: DecoratingAction[] = [];
+    const { renderer, surface } = await renderOnSurface(
+      <DecoratingRoom
+        decorating={startDecorating(ROOM)}
+        dispatch={(action) => dispatched.push(action)}
+      />,
+    );
+
+    surface.dispatchEvent(pointerMove());
+    await renderer.advanceFrames(1, FRAME);
+    dispatched.length = 0;
+    surface.dispatchEvent(pointerLeave());
+    await act(async () => {
+      await renderer.advanceFrames(30, FRAME);
+    });
+
+    expect(dispatched).toEqual([{ type: "point", pointing: POINTING_NOWHERE }]);
+  });
+
+  it("다시 마운트된 뒤 커서를 움직이기 전에는, 남아 있던 가리키는 곳을 지우지 않는다", async () => {
+    const dispatched: DecoratingAction[] = [];
+    const pointed = decorate(startDecorating(ROOM), {
+      type: "point",
+      pointing: { floor: { x: 3, z: 3 }, wall: null },
+    });
+    const { renderer } = await renderOnSurface(
+      <DecoratingRoom
+        decorating={pointed}
+        dispatch={(action) => dispatched.push(action)}
+      />,
+    );
+
+    await act(async () => {
+      await renderer.advanceFrames(30, FRAME);
+    });
+
+    expect(dispatched).toEqual([]);
   });
 });
