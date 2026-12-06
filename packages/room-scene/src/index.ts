@@ -1,3 +1,4 @@
+export { aimCamera } from "./aim-camera";
 export { CellOverlay } from "./cell-overlay";
 export { PreloadCharacter } from "./character";
 export {
@@ -12,6 +13,7 @@ export {
 } from "./decorating";
 export { DecoratingRoom } from "./decorating-room";
 export { DioramaCamera } from "./diorama-camera";
+export { dioramaView } from "./diorama-view";
 export {
   type NameTagPlace,
   type OtherCharacter,

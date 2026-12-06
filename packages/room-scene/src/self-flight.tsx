@@ -117,7 +117,9 @@ function Flight({ routeAtStart, stance, onView, onEnd }: FlightProps) {
 
   useFrame((_state, delta) => {
     elapsed.current += Math.min(delta, LONGEST_FRAME);
-    route.current ??= routeAtStart();
+    if (route.current === null) {
+      route.current = routeAtStart();
+    }
 
     const progress = Math.min(elapsed.current / FLIGHT.seconds, 1);
     const view = flightView(
