@@ -43,12 +43,12 @@ afterEach(async () => {
 });
 
 async function watchState() {
-  const { characterModel, useCharacterModel } =
+  const { characterModel, useCharacterModelState } =
     await import("./character-model");
   const seen: CharacterModelState[] = [];
 
   function Watcher() {
-    seen.push(useCharacterModel());
+    seen.push(useCharacterModelState());
 
     return null;
   }

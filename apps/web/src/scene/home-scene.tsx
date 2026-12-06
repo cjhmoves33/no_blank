@@ -15,7 +15,7 @@ import {
   SelfStill,
   startStance,
   ThirdPersonWalk,
-  useCharacterModel,
+  useCharacterModelState,
 } from "@no-blank/room-scene";
 import type { Occupant } from "@no-blank/shared";
 import { catchError } from "next/error";
@@ -89,10 +89,10 @@ export function HomeScene() {
     track,
     say,
   } = useHome();
-  const character = useCharacterModel();
+  const modelState = useCharacterModelState();
   const aboveHeads = useRef<AboveHeadsHandle>(null);
   const curtain = useRef<DimCurtainHandle>(null);
-  const charactersFailed = character === "failed";
+  const charactersFailed = modelState === "failed";
   const { stage } = entry;
   const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
   const showing = isShow(stage);
@@ -102,7 +102,7 @@ export function HomeScene() {
       ? { ...entry, stage: beforeShow }
       : entry;
   const seatsTaken = visitorSeatsTaken(occupants);
-  const door = doorOf(controlsEntry, seatsTaken, character);
+  const door = doorOf(controlsEntry, seatsTaken, modelState);
   const headcount = headcountOf(controlsEntry, seatsTaken);
 
   useEffect(() => {

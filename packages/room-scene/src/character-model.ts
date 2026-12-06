@@ -14,7 +14,7 @@ let model: Promise<GLTF> | null = null;
 let state: CharacterModelState = "loading";
 const listeners = new Set<() => void>();
 
-/** 처음 부를 때 캐릭터 모델을 불러오기 시작하고, 그 뒤로는 같은 Promise 를 돌려줍니다. */
+/** use 에 넘기는 Promise 는 매번 같아야 하므로, 처음 부를 때 한 번 만들고 그 뒤로는 같은 Promise 를 돌려줍니다. */
 export function characterModel(): Promise<GLTF> {
   if (model === null) {
     model = new GLTFLoader().loadAsync(CHARACTER_MODEL.url).then(
@@ -39,7 +39,7 @@ export function characterModelState(): CharacterModelState {
 }
 
 /** 캐릭터 모델을 불러오는 상태입니다. 처음 구독할 때 불러오기를 시작합니다. */
-export function useCharacterModel(): CharacterModelState {
+export function useCharacterModelState(): CharacterModelState {
   return useSyncExternalStore(
     subscribeToCharacterModel,
     characterModelState,

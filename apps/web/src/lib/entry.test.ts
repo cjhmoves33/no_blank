@@ -24,11 +24,11 @@ interface Played {
 function play(
   events: readonly EntryEvent[],
   from = INITIAL_ENTRY,
-  character: CharacterModelState = "loaded",
+  modelState: CharacterModelState = "loaded",
 ): Played {
   return events.reduce<Played>(
     ({ entry, sent }, event) => {
-      const stepped = stepEntry(entry, event, character);
+      const stepped = stepEntry(entry, event, modelState);
 
       return { entry: stepped.entry, sent: [...sent, ...stepped.send] };
     },

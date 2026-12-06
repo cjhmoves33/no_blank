@@ -4,7 +4,7 @@ export { PreloadCharacter } from "./character";
 export {
   type CharacterModelState,
   characterModelState,
-  useCharacterModel,
+  useCharacterModelState,
 } from "./character-model";
 export {
   type Decorating,

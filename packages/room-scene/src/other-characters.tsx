@@ -27,7 +27,7 @@ export function OtherCharacters({
   characters,
   onNameTags,
 }: OtherCharactersProps) {
-  const followers = useRef(new Map<number, FollowerHandle>());
+  const glidingCharacters = useRef(new Map<number, GlidingCharacterHandle>());
 
   useFrame(({ camera, size }, delta) => {
     const places: NameTagPlace[] = [];
@@ -37,7 +37,9 @@ export function OtherCharacters({
     for (const character of characters) {
       // 가려졌던 탭으로 돌아온 첫 프레임은 delta 가 몇 초이므로, 자르지 않고 넘겨야 그동안 받은 자리에 바로 섭니다.
       const shown =
-        followers.current.get(character.id)?.follow(character, delta) ?? null;
+        glidingCharacters.current
+          .get(character.id)
+          ?.glideTo(character, delta) ?? null;
 
       if (shown === null) {
         continue;
@@ -56,15 +58,15 @@ export function OtherCharacters({
   return (
     <LoadFailure>
       {characters.map(({ id }) => (
-        <Follower
+        <GlidingCharacter
           key={id}
           ref={(handle) => {
             if (handle) {
-              followers.current.set(id, handle);
+              glidingCharacters.current.set(id, handle);
             }
 
             return () => {
-              followers.current.delete(id);
+              glidingCharacters.current.delete(id);
             };
           }}
         />
@@ -73,20 +75,24 @@ export function OtherCharacters({
   );
 }
 
-interface FollowerHandle {
+interface GlidingCharacterHandle {
   /** 받은 자세 쪽으로 미끄러집니다. 캐릭터를 그렸으면 보이는 자세를, 아직 모델을 받는 중이면 null 을 돌려줍니다. */
-  readonly follow: (target: Stance, seconds: number) => Stance | null;
+  readonly glideTo: (target: Stance, seconds: number) => Stance | null;
 }
 
 /** 한 사람의 캐릭터입니다. 보이는 자세를 이 컴포넌트가 가지므로, 그 사람이 나가면 지난 자세도 함께 사라집니다. */
-function Follower({ ref }: { readonly ref: Ref<FollowerHandle> }) {
+function GlidingCharacter({
+  ref,
+}: {
+  readonly ref: Ref<GlidingCharacterHandle>;
+}) {
   const shown = useRef<Stance | null>(null);
   const body = useRef<CharacterHandle>(null);
 
   useImperativeHandle(
     ref,
     () => ({
-      follow: (target, seconds) => {
+      glideTo: (target, seconds) => {
         const glided = shown.current
           ? glide(shown.current, target, seconds)
           : { stance: target, walking: false };

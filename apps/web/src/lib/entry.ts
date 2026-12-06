@@ -84,11 +84,11 @@ export const INITIAL_ENTRY: Entry = {
   stage: { kind: "watching", notice: null },
 };
 
-/** character 는 이벤트를 받은 때의 캐릭터 모델 상태입니다. 모델을 다 받기 전에는 입장하지 않습니다. */
+/** modelState 는 이벤트를 받은 때의 캐릭터 모델 상태입니다. 모델을 다 받기 전에는 입장하지 않습니다. */
 export function stepEntry(
   entry: Entry,
   event: EntryEvent,
-  character: CharacterModelState,
+  modelState: CharacterModelState,
 ): Stepped {
   const { stage } = entry;
   const next = {
@@ -98,7 +98,7 @@ export function stepEntry(
     hidden: hiddenAfter(entry.hidden, event),
     roomFailed: entry.roomFailed || event.kind === "roomFailed",
   };
-  const ready = readyToEnter(next, character);
+  const ready = readyToEnter(next, modelState);
 
   switch (stage.kind) {
     case "watching":
@@ -118,7 +118,7 @@ export function stepEntry(
 export function doorOf(
   entry: Entry,
   seatsTaken: number,
-  character: CharacterModelState,
+  modelState: CharacterModelState,
 ): Door {
   if (entry.stage.kind === "entering") {
     return "entering";
@@ -128,7 +128,7 @@ export function doorOf(
     return "undrawable";
   }
 
-  if (character === "failed") {
+  if (modelState === "failed") {
     return "unavailable";
   }
 
@@ -136,7 +136,7 @@ export function doorOf(
     return entry.link;
   }
 
-  if (character === "loading") {
+  if (modelState === "loading") {
     return "loading";
   }
 
@@ -268,8 +268,10 @@ function enterAsOwner(entry: Entry, start: Stance, ready: boolean): Stepped {
   });
 }
 
-function readyToEnter(entry: Entry, character: CharacterModelState): boolean {
-  return entry.link === "linked" && character === "loaded" && !entry.roomFailed;
+function readyToEnter(entry: Entry, modelState: CharacterModelState): boolean {
+  return (
+    entry.link === "linked" && modelState === "loaded" && !entry.roomFailed
+  );
 }
 
 function startEntering(
