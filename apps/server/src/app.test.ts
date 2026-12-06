@@ -19,6 +19,7 @@ import { buildApp } from "./app.js";
 import { createDb } from "./db/client.js";
 import { accounts } from "./db/schema.js";
 import { createTestDb } from "./test/create-test-db.js";
+import { waitWithinFakeTime } from "./test/wait-within-fake-time.js";
 
 const WEB = "http://localhost:3000";
 
@@ -493,15 +494,13 @@ describe("세션을 찾는 DB 가 연결만 받고 답하지 않으면", () => {
     });
 
     try {
-      await vi.waitFor(
-        () => {
-          vi.advanceTimersByTime(1000);
-          expect(inbox).toEqual([
-            { kind: "welcome", occupants: [], asOwner: false },
-          ]);
-        },
-        { timeout: 3000 },
+      const received = await waitWithinFakeTime(3000 + 1000, () =>
+        inbox.length > 0 ? inbox : undefined,
       );
+
+      expect(received).toEqual([
+        { kind: "welcome", occupants: [], asOwner: false },
+      ]);
     } finally {
       socket.terminate();
       vi.useRealTimers();

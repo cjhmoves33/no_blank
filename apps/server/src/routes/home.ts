@@ -22,7 +22,6 @@ export interface HomeRoutesOptions {
 
 const TICK_MILLISECONDS = 1000;
 const PING_MILLISECONDS = 30_000;
-const SESSION_LOOKUP_LIMIT_MILLISECONDS = 3000;
 
 export const homeRoutes: FastifyPluginAsync<HomeRoutesOptions> = async (
   app,
@@ -109,7 +108,7 @@ async function ownerOf(db: Db, request: FastifyRequest): Promise<Owner | null> {
   }
 
   try {
-    const account = await withinLookupLimit(findSessionAccount(db, token));
+    const account = await findSessionAccount(db, token);
 
     return account === null ? null : { name: account.name };
   } catch (err) {
@@ -120,23 +119,6 @@ async function ownerOf(db: Db, request: FastifyRequest): Promise<Owner | null> {
 
     return null;
   }
-}
-
-function withinLookupLimit<T>(lookup: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(
-        new Error(
-          `session lookup took over ${SESSION_LOOKUP_LIMIT_MILLISECONDS}ms`,
-        ),
-      );
-    }, SESSION_LOOKUP_LIMIT_MILLISECONDS);
-  });
-
-  return Promise.race([lookup, timedOut]).finally(() => {
-    clearTimeout(timer);
-  });
 }
 
 /** 노트북 덮개를 닫거나 네트워크가 끊기면 닫기 신호 없이 연결이 사라져서, 그 사람이 자기 자리를 계속 차지합니다. */

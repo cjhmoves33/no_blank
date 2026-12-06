@@ -16,6 +16,7 @@ type Admission =
 
 export interface LoginThrottle {
   countUnlessBlocked(loginId: string): Admission;
+  uncount(loginId: string): void;
   forgive(loginId: string): void;
 }
 
@@ -66,6 +67,21 @@ export function createLoginThrottle(): LoginThrottle {
       });
 
       return { kind: "countedAsFailure" };
+    },
+    uncount(loginId) {
+      const found = failures.get(loginId);
+
+      if (found === undefined || found.count <= 1) {
+        failures.delete(loginId);
+
+        return;
+      }
+
+      failures.set(loginId, {
+        count: found.count - 1,
+        lastAt: found.lastAt,
+        blockedUntil: null,
+      });
     },
     forgive(loginId) {
       failures.delete(loginId);

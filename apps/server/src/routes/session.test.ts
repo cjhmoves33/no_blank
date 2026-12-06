@@ -16,11 +16,16 @@ import {
 } from "../accounts/accounts.js";
 import { findSessionAccount, startSession } from "../accounts/sessions.js";
 import { buildApp } from "../app.js";
+import { createDb } from "../db/client.js";
 import { accounts } from "../db/schema.js";
+import { createDbRelay } from "../test/create-db-relay.js";
 import { createTestDb } from "../test/create-test-db.js";
+import { waitWithinFakeTime } from "../test/wait-within-fake-time.js";
 
 const WEB = "http://localhost:3000";
 const PASSWORD = "correct horse battery";
+const RIGHT = { loginId: "operator", password: PASSWORD };
+const WRONG = { loginId: "operator", password: "wrong horse battery" };
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
@@ -73,14 +78,16 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
     return setCookie.split(";")[0] ?? "";
   }
 
-  async function sessionWith(cookie: string | undefined) {
-    const response = await app.inject({
+  function checkSession(cookie: string | undefined) {
+    return app.inject({
       method: "GET",
       url: "/api/session",
       headers: cookie === undefined ? {} : { cookie },
     });
+  }
 
-    return response.json<unknown>();
+  async function sessionWith(cookie: string | undefined) {
+    return (await checkSession(cookie)).json<unknown>();
   }
 
   it("맞는 아이디와 비밀번호로 로그인하면 HttpOnly 세션 쿠키를 받고, 그 쿠키로 계정 이름을 받는다", async () => {
@@ -222,9 +229,6 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
   });
 
   describe("잇따른 실패", () => {
-    const WRONG = { loginId: "operator", password: "wrong horse battery" };
-    const RIGHT = { loginId: "operator", password: PASSWORD };
-
     async function failTimes(count: number, body: object = WRONG) {
       for (let i = 0; i < count; i++) {
         expect((await logIn(body)).statusCode).toBe(401);
@@ -344,6 +348,92 @@ describe("로그인과 세션 API", { timeout: 30_000 }, () => {
         "access-control-allow-credentials": "true",
         "access-control-allow-methods": "POST",
         "access-control-allow-headers": "content-type",
+      });
+    });
+  });
+
+  describe("DB 가 답하지 않거나 연결을 끊으면", () => {
+    const FAIL_WITHIN_MILLISECONDS = 3000 + 1000;
+    let relay: Awaited<ReturnType<typeof createDbRelay>>;
+    let relayedPool: ReturnType<typeof createDb>["pool"];
+
+    beforeEach(async () => {
+      relay = await createDbRelay(testDb.url);
+
+      const relayed = createDb(relay.url);
+
+      relayedPool = relayed.pool;
+      await app.close();
+      app = await buildApp({ db: relayed.db, webOrigin: WEB });
+    });
+
+    afterEach(async () => {
+      await relayedPool.end();
+      await relay.close();
+    });
+
+    async function statusCodesOf(
+      send: () => ReturnType<typeof checkSession>[],
+    ): Promise<number[]> {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+      let statusCodes: number[] | undefined;
+
+      void Promise.all(send()).then((responses) => {
+        statusCodes = responses.map((response) => response.statusCode);
+      });
+
+      return waitWithinFakeTime(FAIL_WITHIN_MILLISECONDS, () => statusCodes);
+    }
+
+    it("새 연결을 맺을 때 답하지 않으면 로그인과 세션 확인은 오래 기다리지 않고 500 을 받는다", async () => {
+      relay.stopAnswering();
+
+      expect(
+        await statusCodesOf(() => [
+          logIn(RIGHT),
+          checkSession("session=token-from-yesterday"),
+        ]),
+      ).toEqual([500, 500]);
+    });
+
+    it("맺어 둔 연결로 물을 때 답하지 않게 되면 로그인과 세션 확인은 오래 기다리지 않고 500 을 받는다", async () => {
+      const cookie = cookieOf(await logIn(RIGHT));
+
+      relay.stopAnswering();
+
+      expect(
+        await statusCodesOf(() => [logIn(RIGHT), checkSession(cookie)]),
+      ).toEqual([500, 500]);
+    });
+
+    it("답하지 않는 동안 실패한 로그인은 틀린 시도로 세지 않아서, 네 번 틀린 뒤라도 다시 답하면 맞는 비밀번호로 로그인할 수 있다", async () => {
+      for (let i = 0; i < 4; i++) {
+        expect((await logIn(WRONG)).statusCode).toBe(401);
+      }
+
+      relay.stopAnswering();
+
+      for (let i = 0; i < 5; i++) {
+        expect(await statusCodesOf(() => [logIn(RIGHT)])).toEqual([500]);
+      }
+
+      vi.useRealTimers();
+      relay.restart();
+
+      expect((await logIn(RIGHT)).statusCode).toBe(204);
+    });
+
+    it("쉬고 있던 연결을 DB 가 끊어도 server 는 멈추지 않고, 다음 세션 확인은 정상으로 처리된다", async () => {
+      const cookie = cookieOf(await logIn(RIGHT));
+
+      relay.dropConnections();
+      await vi.waitFor(() => {
+        expect(relayedPool.totalCount).toBe(0);
+      });
+
+      expect(await sessionWith(cookie)).toEqual({
+        account: { name: "운영자" },
       });
     });
   });
