@@ -8,7 +8,7 @@
 
 | 질문                                | 공식 문서가 말하는 것                                                                                                                                                                                                                                  | 자세히 |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 1. React Compiler                   | `babel-plugin-react-compiler`를 설치하고 `reactCompiler: true`를 둡니다. web에서 켜면 room-scene도 web 안에서 컴파일되지만(소스와 실험), vitest 테스트에는 적용되지 않습니다. 기존 memoization은 "그대로 두거나 신중히 테스트한 뒤 지우라"고 합니다.   | 1절    |
+| 1. React Compiler                   | `babel-plugin-react-compiler`를 설치하고 `reactCompiler: true`를 둡니다. web에서 켜면 room-scene도 web 안에서 컴파일되지만(소스와 실험), Vitest 테스트에는 적용되지 않습니다. 기존 memoization은 "그대로 두거나 신중히 테스트한 뒤 지우라"고 합니다.   | 1절    |
 | 2. 외부 store와 구독                | React 밖에서 바뀌는 값은 `useSyncExternalStore`로 읽고 custom Hook으로 감쌉니다. `getSnapshot`은 같은 값을, `subscribe`는 컴포넌트 밖에 둔 같은 함수를 넘깁니다. 가능하면 내장 state를 쓰라고 합니다.                                                  | 2절    |
 | 3. `useEffectEvent`                 | `useEffect`, `useLayoutEffect`, `useInsertionEffect` 안이나 다른 Effect Event에서만 부를 수 있고, 렌더링 중 호출과 이벤트 핸들러 호출, 다른 곳으로 넘기기를 막습니다. Effect가 한 파일로 줄면 쓸 자리도 그 파일로 줄어듭니다.                          | 3절    |
 | 4. 데이터 가져오기                  | framework의 기능, 그다음 클라이언트 캐시(TanStack Query, SWR)를 권합니다. Next.js는 Server Component에서 가져오고 Client Component에는 Promise를 넘겨 `use`로 읽게 합니다. 세션은 서버의 DAL에서 `cookies()`로 읽어 props나 Context로 넘기라고 합니다. | 4절    |
@@ -46,11 +46,11 @@
 - 실험: 저장소 사본에서 `babel-plugin-react-compiler` 1.0.0을 web에 설치하고 `reactCompiler: true`를 둔 뒤 `next build`와 `next dev`를 돌렸습니다. 브라우저용 청크에서 room-scene 모듈은 `[project]/packages/room-scene/src/...`라는 실제 경로로 나왔고, web의 클라이언트 번들에 들어온 room-scene의 `.tsx` 14개 중 13개와 `use-cursor.ts`가 `react/compiler-runtime`을 가져왔습니다. 가져오지 않은 하나는 class 컴포넌트인 `load-failure.tsx`(Error Boundary)입니다. 결론적으로 web에서 Compiler를 켜면 room-scene도 web의 클라이언트 번들 안에서 컴파일됩니다. `transpilePackages`는 필요 없었습니다.
 - 실험: 같은 사본에서 Compiler의 `logger`로 범위 안의 컴포넌트와 Hook 56개를 컴파일해 보니 54개가 성공했습니다. 실패한 둘은 `apps/web/src/scene/account-corner.tsx`의 `catch` 없는 `try`…`finally`("Handle TryStatement without a catch clause")와 `packages/room-scene/src/self-flight.tsx`에 있는 함수 하나의 `??=`("Handle ??= operators in AssignmentExpression")입니다. 이 둘은 빌드를 멈추지 않고 컴파일 없이 그대로 남았습니다. `panicThreshold`의 기본값이 `'none'`이기 때문이며, react.dev는 "Production builds should always use `'none'`"라고 합니다. (출처: https://react.dev/reference/react-compiler/panicThreshold 의 "Caveats") 실험은 빌드 결과물만 보았고, 화면이 그대로 동작하는지는 확인하지 않았습니다.
 
-### vitest로 도는 room-scene 테스트
+### Vitest로 도는 room-scene 테스트
 
 - react.dev에는 Jest나 Vitest에 Compiler를 적용하라는 문장이 없습니다(`src/content` 전체에서 `jest`, `vitest` 0건). 확인하지 못했습니다.
 - 테스트에 관한 문장은 라이브러리 저자에게 "Test your library both with and without compilation to ensure compatibility."라고 권하는 것과(출처: https://react.dev/reference/react-compiler/compiling-libraries 의 "Testing Strategy"), 버그를 보고하기 전에 "Test without the compiler"로 확인하라는 것(출처: https://react.dev/learn/react-compiler/debugging), 앱은 "continuous end-to-end testing"을 하라는 것(출처: https://react.dev/blog/2025/10/07/react-compiler-1 의 "Upgrading React Compiler")뿐입니다.
-- 지금 web과 room-scene에는 `vitest.config` 파일이 없어서, vitest는 Compiler 없이 Vite의 기본 변환으로 테스트합니다. Next.js에서 Compiler를 켜도 테스트는 컴파일되지 않은 코드를 돌립니다.
+- 지금 web과 room-scene에는 `vitest.config` 파일이 없어서, Vitest는 Compiler 없이 Vite의 기본 변환으로 테스트합니다. Next.js에서 Compiler를 켜도 테스트는 컴파일되지 않은 코드를 돌립니다.
 - 테스트에도 적용하려면 Vite 경로를 써야 합니다. react.dev는 `@vitejs/plugin-react` 6.0.0 이상에서 `reactCompilerPreset`과 `@rolldown/plugin-babel`을 쓰라고 합니다. (출처: https://react.dev/learn/react-compiler/installation 의 "Vite") 이 저장소에는 `@vitejs/plugin-react`가 없습니다. Next.js의 Vitest 안내(`next-docs/01-app/02-guides/testing/vitest.md`)에는 Compiler 이야기가 없습니다.
 
 ### 켠 뒤의 `useMemo`와 `useCallback`
@@ -402,7 +402,7 @@ export default defineConfig(
 
 - react.dev는 "We encourage everyone to start using React Compiler."라고 하고, 앞으로 일부 기능은 Compiler가 있어야 온전히 동작할 수 있다고 합니다. (출처: https://react.dev/learn/react-compiler/introduction 의 "Should I try out the compiler?") Next.js는 빌드 성능 자료를 모으는 중이라 기본으로 켜지 않는다고 하고, 16 업그레이드 점검 목록에는 "React Compiler and Cache Components are not enabled merely to complete the upgrade."가 있습니다. (출처: `next-docs/01-app/02-guides/upgrading/version-16.md`)
 - 마일스톤은 "켜면 직접 쓴 `useMemo`와 `useCallback`을 정리합니다"라고 정했는데, react.dev Compiler 소개는 기존 memoization을 "leaving existing memoization in place (removing it can change compilation output) or carefully testing before removing"하라고 합니다. 반면 `React.memo` 참조와 `preserve-manual-memoization` lint 페이지는 지워도 된다고 적습니다(1절).
-- web에서 켜면 room-scene도 web 안에서 컴파일되지만, vitest로 도는 room-scene과 web의 테스트는 컴파일되지 않은 코드를 돌립니다(1절). react.dev는 라이브러리 저자에게 컴파일한 코드와 하지 않은 코드를 모두 테스트하라고 합니다.
+- web에서 켜면 room-scene도 web 안에서 컴파일되지만, Vitest로 도는 room-scene과 web의 테스트는 컴파일되지 않은 코드를 돌립니다(1절). react.dev는 라이브러리 저자에게 컴파일한 코드와 하지 않은 코드를 모두 테스트하라고 합니다.
 - R3F 문서는 `useMemo`로 만든 three.js 객체를 공유하고 `useFrame`에서 직접 바꾸는 관례를 권하는데, 2차 자료인 R3F 이슈 #3904에서 메인테이너는 `useMemo`의 반환값을 바꾸는 것은 원래 규칙 위반이며 Compiler가 이를 오류로 다룬다고 했습니다(1절).
 
 ### 데이터 가져오기와 세션

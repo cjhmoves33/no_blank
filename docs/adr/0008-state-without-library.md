@@ -13,7 +13,7 @@ store로 옮기는 상태와 읽는 방법은 다음과 같습니다.
 
 - Zustand를 씁니다: React Three Fiber 문서가 빠르게 바뀌는 값을 store에서 직접 읽는 예로 드는 같은 pmndrs의 라이브러리입니다. 하지만 위의 store들은 값 몇 개와 구독만 있으면 되고, 라이브러리가 주는 selector와 미들웨어가 필요한 곳이 없어서 새 의존성을 들일 이유가 되지 않습니다.
 - 홈 상태를 `useReducer`와 Context로 내려 줍니다(react.dev의 "Scaling Up with Reducer and Context"): WebSocket과 window 이벤트를 여는 일은 여전히 컴포넌트의 Effect에 남습니다. 또 provider의 값이 바뀌면 그 Context를 읽는 모든 컴포넌트가 다시 렌더링되므로, 입장한 사람이 움직일 때마다(한 사람당 1초에 최대 20번) 목록을 쓰지 않는 컴포넌트까지 렌더링됩니다.
-- 세션을 Server Component에서 읽습니다(Next.js의 Data Access Layer와 `cookies()`): 세션 쿠키는 `Path=/api`이고 `Domain`이 없어서(ADR 0006) web의 서버로 가는 요청에 실리지 않습니다. 쿠키의 범위를 바꾸는 일은 기능 마일스톤 "첫 화면부터 로그인 상태 보기"(milestone/10)에서 다룹니다.
+- 세션을 Server Component에서 읽습니다(Next.js의 Data Access Layer와 `cookies()`): 세션 쿠키는 `Path=/api`이고 `Domain`이 없어서(`apps/server/src/routes/session-cookie.ts`) web의 서버로 가는 요청에 실리지 않습니다. 쿠키의 범위를 바꾸는 일은 기능 마일스톤 "첫 화면부터 로그인 상태 보기"(milestone/10)에서 다룹니다.
 - 세션을 TanStack Query나 SWR로 가져옵니다: 한 번 묻고 로그인과 로그아웃 때 바뀌는 값 하나를 위해 캐시 라이브러리를 들이게 됩니다.
 - 캐릭터 모델을 지금처럼 `useLoader`로 불러옵니다: `useLoader.preload`는 값을 돌려주지 않아서 web이 불러오기 상태를 알 수 없고, 그래서 캐릭터가 Effect로 상태를 알리고 있습니다.
 
