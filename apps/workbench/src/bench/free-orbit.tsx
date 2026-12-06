@@ -1,18 +1,34 @@
 import type { Room as BuiltRoom } from "@no-blank/room-rules";
 import { aimCamera, dioramaView } from "@no-blank/room-scene";
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { extend, useFrame, useThree } from "@react-three/fiber";
+import { useRef } from "react";
 import {
   Box3,
+  type Camera,
   MOUSE,
   type Object3D,
   PerspectiveCamera,
-  type Vector3,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // 카메라의 near(0.05 m)보다 가까워지면 보려던 곳이 잘려 나갑니다.
 const CLOSEST = 0.15;
+
+const BUTTONS = {
+  LEFT: MOUSE.PAN,
+  MIDDLE: MOUSE.DOLLY,
+  RIGHT: MOUSE.ROTATE,
+};
+
+class CenteredOrbitControls extends OrbitControls {
+  constructor(camera: Camera, surface: HTMLElement, around: Object3D) {
+    super(camera, surface);
+    new Box3().setFromObject(around).getCenter(this.target);
+    this.update();
+  }
+}
+
+const CenteredOrbit = extend(CenteredOrbitControls);
 
 export interface FreeOrbitProps {
   readonly room: BuiltRoom;
@@ -22,29 +38,8 @@ export interface FreeOrbitProps {
 export function FreeOrbit({ room, around }: FreeOrbitProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
-  const controls = useRef<OrbitControls>(null);
+  const controls = useRef<CenteredOrbitControls>(null);
   const aimedAtStart = useRef(false);
-
-  useEffect(() => {
-    const orbit = new OrbitControls(camera, surface);
-
-    centerOf(around, orbit.target);
-    orbit.mouseButtons = {
-      LEFT: MOUSE.PAN,
-      MIDDLE: MOUSE.DOLLY,
-      RIGHT: MOUSE.ROTATE,
-    };
-    orbit.zoomToCursor = true;
-    orbit.minDistance = CLOSEST;
-    orbit.enableDamping = true;
-    orbit.update();
-    controls.current = orbit;
-
-    return () => {
-      orbit.dispose();
-      controls.current = null;
-    };
-  }, [camera, surface, around]);
 
   useFrame(({ size }) => {
     if (
@@ -59,9 +54,14 @@ export function FreeOrbit({ room, around }: FreeOrbitProps) {
     controls.current?.update();
   });
 
-  return null;
-}
-
-function centerOf(object: Object3D, target: Vector3): void {
-  new Box3().setFromObject(object).getCenter(target);
+  return (
+    <CenteredOrbit
+      ref={controls}
+      args={[camera, surface, around]}
+      mouseButtons={BUTTONS}
+      zoomToCursor
+      minDistance={CLOSEST}
+      enableDamping
+    />
+  );
 }
