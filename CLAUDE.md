@@ -84,7 +84,6 @@ web, 작업대, room-scene의 React 코드에 적용합니다. 규칙의 이유�
 - 깊이 내려가는 값은 먼저 props로 넘깁니다. 중간 컴포넌트가 쓰지 않고 넘기기만 하면 JSX를 `children`으로 넘기도록 컴포넌트를 나누고, 그래도 트리의 멀리 떨어진 여러 곳이 읽어야 할 때 Context를 씁니다(react.dev의 Passing Data Deeply with Context). 자주 바뀌는 값은 Context 대신 store에 둡니다. provider의 값이 바뀌면 그 Context를 읽는 컴포넌트가 모두 다시 렌더링되기 때문입니다.
 - layout과 page는 Server Component로 두고, `"use client"`는 상호작용하는 하위 트리의 입구 파일에만 둡니다(Next.js의 Server and Client Components). Client Component에는 직렬화할 수 있는 값 중 필요한 것만 props로 넘깁니다. props는 브라우저로 보내지기 때문입니다.
 - memoization은 React Compiler에 맡깁니다. `useMemo`와 `useCallback`은 정밀한 제어가 필요할 때만 쓰고, 그 이유가 정확성이면 테스트로 지킵니다(예: `character.tsx`의 `attachRig`와 `character.test.tsx`).
-- 컴포넌트와 Hook 안에서는 `try`에 `catch`를 붙이고, `??=` 대신 `if`로 대입합니다. Compiler 1.0.0은 `catch` 없는 `try`…`finally`나 `??=`가 있는 함수를 오류 없이 컴파일에서 빼고, lint도 이것을 잡지 않습니다.
 - `useFrame`에서 바꾸는 three.js 객체는, 계산 중간에만 쓰면 모듈 수준에 한 번 만들고(예: `decorating-room.tsx`의 `raycaster`), 컴포넌트마다 남아야 하면 ref에 둡니다. Compiler는 `useMemo`나 `useState`가 돌려준 값을 바뀌지 않는 값으로 다루기 때문입니다. R3F 문서의 `useMemo` 관례와 다른 이유는 ADR 0007에 있습니다.
 - 공식 문서의 권장이 CLAUDE.md나 ADR과 부딪히면, 규칙을 바꾸기 전에 원인을 분석해 해결책을 제안하고 사용자가 정하게 합니다. 바꾸기로 하면 CLAUDE.md나 ADR을 고치는 PR을 따로 냅니다.
 
