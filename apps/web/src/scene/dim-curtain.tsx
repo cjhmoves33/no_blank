@@ -2,11 +2,12 @@ import { type Ref, useCallback, useImperativeHandle, useRef } from "react";
 
 const FADE_MILLISECONDS = 250;
 const HOLD_MILLISECONDS = 100;
-const HALF_MILLISECONDS = FADE_MILLISECONDS + HOLD_MILLISECONDS / 2;
+const DARKEN_MILLISECONDS = FADE_MILLISECONDS + HOLD_MILLISECONDS / 2;
+const BRIGHTEN_MILLISECONDS = HOLD_MILLISECONDS / 2 + FADE_MILLISECONDS;
 
 const DARKEN: Keyframe[] = [
   { opacity: 0, easing: "ease-in-out" },
-  { opacity: 1, offset: FADE_MILLISECONDS / HALF_MILLISECONDS },
+  { opacity: 1, offset: FADE_MILLISECONDS / DARKEN_MILLISECONDS },
   { opacity: 1 },
 ];
 
@@ -14,7 +15,7 @@ const BRIGHTEN: Keyframe[] = [
   { opacity: 1 },
   {
     opacity: 1,
-    offset: HOLD_MILLISECONDS / 2 / HALF_MILLISECONDS,
+    offset: HOLD_MILLISECONDS / 2 / BRIGHTEN_MILLISECONDS,
     easing: "ease-in-out",
   },
   { opacity: 0 },
@@ -54,10 +55,10 @@ export function DimCurtain({ ref }: DimCurtainProps) {
         }
 
         cancelAnimations(element);
-        element.animate(DARKEN, HALF_MILLISECONDS).finished.then(
+        element.animate(DARKEN, DARKEN_MILLISECONDS).finished.then(
           () => {
             onMiddle();
-            element.animate(BRIGHTEN, HALF_MILLISECONDS);
+            element.animate(BRIGHTEN, BRIGHTEN_MILLISECONDS);
           },
           // 다시 재생하거나 막이 사라져 취소되면 화면을 바꾸지 않습니다.
           () => {},

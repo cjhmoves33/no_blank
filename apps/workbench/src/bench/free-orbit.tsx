@@ -14,12 +14,14 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 // 카메라의 near(0.05 m)보다 가까워지면 보려던 곳이 잘려 나갑니다.
 const CLOSEST = 0.15;
 
-const BUTTONS = {
+const MOUSE_BUTTONS = {
   LEFT: MOUSE.PAN,
   MIDDLE: MOUSE.DOLLY,
   RIGHT: MOUSE.ROTATE,
 };
 
+// target 을 prop 으로 주면 렌더링 중에 장면을 재야 하고, 다시 렌더링될 때 옮겨 둔 시점이 처음 자리로 돌아갈 수 있어서
+// 만들 때 한 번만 정합니다. around 가 바뀌면 args 가 바뀌어 R3F 가 새로 만듭니다.
 class CenteredOrbitControls extends OrbitControls {
   constructor(camera: Camera, surface: HTMLElement, around: Object3D) {
     super(camera, surface);
@@ -58,7 +60,7 @@ export function FreeOrbit({ room, around }: FreeOrbitProps) {
     <CenteredOrbit
       ref={controls}
       args={[camera, surface, around]}
-      mouseButtons={BUTTONS}
+      mouseButtons={MOUSE_BUTTONS}
       zoomToCursor
       minDistance={CLOSEST}
       enableDamping
