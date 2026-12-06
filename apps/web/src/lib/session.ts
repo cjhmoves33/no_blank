@@ -62,7 +62,7 @@ export function useLoggedInAccount(): LoggedInAccount {
 }
 
 let account: LoggedInAccount = null;
-let latestAsk = 0;
+let latestAskNumber = 0;
 const accountListeners = new Set<() => void>();
 
 export function subscribeToAccount(onChange: () => void): () => void {
@@ -82,13 +82,13 @@ export function accountSnapshot(): LoggedInAccount {
 }
 
 function askAccount(): void {
-  latestAsk += 1;
-  const ask = latestAsk;
+  latestAskNumber += 1;
+  const askNumber = latestAskNumber;
 
   void currentAccount()
     .catch(() => null)
     .then((found) => {
-      if (ask !== latestAsk) {
+      if (askNumber !== latestAskNumber) {
         return;
       }
 
