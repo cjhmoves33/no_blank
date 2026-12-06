@@ -28,7 +28,6 @@ const KEY_ACTIONS: Readonly<Record<string, DecoratingAction>> = {
   Escape: { type: "cancel" },
 };
 
-// 매 프레임 가리키는 곳을 찾을 때 바꿔 쓰는 객체입니다. 계산 중간에만 쓰므로 모듈에 하나만 둡니다(ADR 0007).
 const raycaster = new Raycaster();
 
 /**

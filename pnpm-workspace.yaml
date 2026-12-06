@@ -20,7 +20,7 @@ catalog:
   react-dom: 19.3.1
   "@types/react": 19.3.3
   "@types/react-dom": 19.3.0
-  # vitest 는 Compiler 없이 돌아서 컴파일된 코드를 검사하지 못하므로, 버전이 올라 memoization 방식이 바뀌지 않게 정확한 버전으로 고정합니다(ADR 0007).
+  # Vitest 는 React Compiler 없이 돌아서 컴파일된 코드를 검사하지 못하므로, 버전이 올라 memoization 방식이 바뀌지 않게 정확한 버전으로 고정합니다(ADR 0007).
   babel-plugin-react-compiler: 1.0.0
 
 allowBuilds:

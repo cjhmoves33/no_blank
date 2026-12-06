@@ -14,7 +14,6 @@ interface Screen {
   readonly size: { readonly width: number; readonly height: number };
 }
 
-// 매 프레임 부르므로 계산에 쓸 객체를 새로 만들지 않고 모듈에 하나만 둡니다(ADR 0007).
 const head = new Vector3();
 
 /** 카메라 뒤에 있으면 null 입니다. */
