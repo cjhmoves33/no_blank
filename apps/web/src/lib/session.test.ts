@@ -115,4 +115,95 @@ describe("session", () => {
       await expect(logOut()).rejects.toThrow("403");
     });
   });
+
+  describe("세션 store", () => {
+    async function freshSession() {
+      vi.resetModules();
+
+      return import("./session");
+    }
+
+    it("처음 구독하면 /api/session 에 묻고, 답을 받으면 구독자에게 알린다", async () => {
+      answer = () => Response.json({ account: { name: "운영자" } });
+      const { subscribeToAccount, accountSnapshot } = await freshSession();
+      const seen: unknown[] = [];
+
+      subscribeToAccount(() => {
+        seen.push(accountSnapshot());
+      });
+
+      expect(accountSnapshot()).toBeNull();
+      await vi.waitFor(() => {
+        expect(seen).toEqual([{ name: "운영자" }]);
+      });
+      expect(sent.map(({ url }) => url)).toEqual([
+        "http://localhost:4000/api/session",
+      ]);
+    });
+
+    it("다시 물었는데 server 가 실패하면 로그인하지 않은 것(null)으로 둔다", async () => {
+      answer = () => Response.json({ account: { name: "운영자" } });
+      const { subscribeToAccount, accountSnapshot } = await freshSession();
+      const leave = subscribeToAccount(() => {});
+
+      await vi.waitFor(() => {
+        expect(accountSnapshot()).toEqual({ name: "운영자" });
+      });
+      leave();
+      answer = () => new Response(null, { status: 500 });
+      subscribeToAccount(() => {});
+
+      await vi.waitFor(() => {
+        expect(accountSnapshot()).toBeNull();
+      });
+    });
+
+    it("이미 구독 중일 때 더 구독해도 다시 묻지 않는다", async () => {
+      answer = () => Response.json({ account: null });
+      const { subscribeToAccount } = await freshSession();
+
+      subscribeToAccount(() => {});
+      subscribeToAccount(() => {});
+
+      expect(sent).toHaveLength(1);
+    });
+
+    it("구독이 모두 풀렸다가 다시 구독하면 다시 묻는다", async () => {
+      answer = () => Response.json({ account: null });
+      const { subscribeToAccount } = await freshSession();
+      const leaveFirst = subscribeToAccount(() => {});
+      const leaveSecond = subscribeToAccount(() => {});
+
+      leaveFirst();
+      leaveSecond();
+      subscribeToAccount(() => {});
+
+      expect(sent).toHaveLength(2);
+    });
+
+    it("늦게 온 옛 답이 새 답을 덮지 않는다", async () => {
+      const replies: ((response: Response) => void)[] = [];
+
+      vi.stubGlobal(
+        "fetch",
+        () =>
+          new Promise<Response>((resolve) => {
+            replies.push(resolve);
+          }),
+      );
+      const { subscribeToAccount, accountSnapshot } = await freshSession();
+      const leave = subscribeToAccount(() => {});
+
+      leave();
+      subscribeToAccount(() => {});
+      replies[1]?.(Response.json({ account: { name: "운영자" } }));
+      await vi.waitFor(() => {
+        expect(accountSnapshot()).toEqual({ name: "운영자" });
+      });
+      replies[0]?.(Response.json({ account: null }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(accountSnapshot()).toEqual({ name: "운영자" });
+    });
+  });
 });

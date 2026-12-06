@@ -1,37 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { currentAccount, type LoggedInAccount, logOut } from "@/lib/session";
+import { logOut, useLoggedInAccount } from "@/lib/session";
 
 export function AccountCorner() {
-  const [account, setAccount] = useState<LoggedInAccount>(null);
+  const account = useLoggedInAccount();
   const [loggingOut, setLoggingOut] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-
-    void currentAccount()
-      .catch(() => null)
-      .then((found) => {
-        if (current) {
-          setAccount(found);
-        }
-      });
-
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  async function submitLogOut(): Promise<void> {
-    setLoggingOut(true);
-
-    try {
-      await logOut();
-      reconnectHomeLoggedOut();
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   if (account === null) {
     return null;
@@ -45,7 +18,13 @@ export function AccountCorner() {
         disabled={loggingOut}
         className="cursor-pointer font-bold text-[#8f63d6] disabled:cursor-default disabled:text-[#b2a6c0]"
         onClick={() => {
-          void submitLogOut().catch(() => {});
+          setLoggingOut(true);
+          void logOut()
+            .then(reconnectHomeLoggedOut)
+            .catch(() => {})
+            .finally(() => {
+              setLoggingOut(false);
+            });
         }}
       >
         로그아웃

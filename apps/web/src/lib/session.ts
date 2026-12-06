@@ -3,6 +3,7 @@ import {
   parseSessionResponse,
   type SessionResponse,
 } from "@no-blank/shared";
+import { useSyncExternalStore } from "react";
 
 import { apiUrl } from "./api-url";
 
@@ -54,4 +55,47 @@ export async function currentAccount(): Promise<LoggedInAccount> {
   }
 
   return parseSessionResponse(await response.json()).account;
+}
+
+export function useLoggedInAccount(): LoggedInAccount {
+  return useSyncExternalStore(subscribeToAccount, accountSnapshot, () => null);
+}
+
+let account: LoggedInAccount = null;
+let latestAskNumber = 0;
+const accountListeners = new Set<() => void>();
+
+export function subscribeToAccount(onChange: () => void): () => void {
+  accountListeners.add(onChange);
+
+  if (accountListeners.size === 1) {
+    askAccount();
+  }
+
+  return () => {
+    accountListeners.delete(onChange);
+  };
+}
+
+export function accountSnapshot(): LoggedInAccount {
+  return account;
+}
+
+function askAccount(): void {
+  latestAskNumber += 1;
+  const askNumber = latestAskNumber;
+
+  void currentAccount()
+    .catch(() => null)
+    .then((found) => {
+      if (askNumber !== latestAskNumber) {
+        return;
+      }
+
+      account = found;
+
+      for (const listener of accountListeners) {
+        listener();
+      }
+    });
 }
