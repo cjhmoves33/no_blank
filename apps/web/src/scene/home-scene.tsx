@@ -409,7 +409,7 @@ function useHome(): Home {
     }
   }, []);
 
-  const track = useCallback((frame: SelfFrame) => {
+  const track = (frame: SelfFrame) => {
     const { stage } = current.current;
 
     lastFrame.current = frame;
@@ -431,13 +431,13 @@ function useHome(): Home {
 
       connection.current?.send({ kind: "moved", at, facing });
     }
-  }, []);
+  };
 
-  const say = useCallback((text: string) => {
+  const say = (text: string) => {
     if (current.current.stage.kind === "inside") {
       connection.current?.send({ kind: "say", text });
     }
-  }, []);
+  };
 
   useEffect(() => {
     const opened = connectToHome((event) => {
