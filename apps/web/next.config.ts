@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../../"),
   cacheComponents: true,
   partialPrefetching: true,
+  // 생략하면 설치된 Compiler 의 기본값을 쓰는데, 기본값은 버전마다 다를 수 있어서 적어 둡니다(ADR 0007).
+  reactCompiler: {
+    environment: { enablePreserveExistingMemoizationGuarantees: true },
+  },
   turbopack: {
     rules: {
       "*.css": {
