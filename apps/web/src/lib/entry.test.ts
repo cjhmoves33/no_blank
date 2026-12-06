@@ -12,6 +12,7 @@ import {
   INITIAL_ENTRY,
   leftNotice,
   namingHint,
+  sameEntry,
   stepEntry,
 } from "./entry";
 
@@ -489,5 +490,20 @@ describe("방을 그릴 수 없으면", () => {
 
     expect(sent).toEqual([]);
     expect(entry.stage.kind).toBe("naming");
+  });
+});
+
+describe("입장 상태 비교", () => {
+  it("필드가 모두 같으면 같은 입장 상태로 보고, 하나라도 다르면 다르게 본다", () => {
+    expect(sameEntry(INITIAL_ENTRY, { ...INITIAL_ENTRY })).toBe(true);
+    expect(sameEntry(INITIAL_ENTRY, { ...INITIAL_ENTRY, hidden: true })).toBe(
+      false,
+    );
+    expect(
+      sameEntry(INITIAL_ENTRY, {
+        ...INITIAL_ENTRY,
+        stage: { kind: "watching", notice: null },
+      }),
+    ).toBe(false);
   });
 });

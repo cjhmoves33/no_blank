@@ -294,4 +294,22 @@ describe("홈 store", () => {
       expect(home.entrySnapshot().entry.stage.kind).toBe("inside");
     });
   });
+
+  it("연출 도중에 동작 줄이기를 켜도 그 연출은 처음 정한 대로 끝나고, 다음 연출부터 막을 쓴다", async () => {
+    const home = await freshHome();
+    const { attachCurtain } = await import("./dim-curtain");
+    const curtain = new FakeCurtain();
+
+    attachCurtain(curtain);
+    startEntering(home);
+    reducedMotion = true;
+    expect(home.entrySnapshot().dims).toBe(false);
+    home.dispatchEntry({ kind: "showEnded" });
+    home.trackSelf(frameAt(START));
+    home.dispatchEntry({ kind: "exit" });
+
+    expect(home.entrySnapshot().entry.stage.kind).toBe("leaving");
+    expect(home.entrySnapshot().dims).toBe(true);
+    expect(curtain.animations).toHaveLength(1);
+  });
 });

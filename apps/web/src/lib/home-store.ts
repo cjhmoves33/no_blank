@@ -3,7 +3,14 @@ import type { ClientMessage, Occupant } from "@no-blank/shared";
 import { useSyncExternalStore } from "react";
 
 import { playCurtain } from "./dim-curtain";
-import { type Entry, type EntryEvent, INITIAL_ENTRY, stepEntry } from "./entry";
+import {
+  type Entry,
+  type EntryEvent,
+  INITIAL_ENTRY,
+  isShow,
+  sameEntry,
+  stepEntry,
+} from "./entry";
 import {
   connectToHome,
   type HomeConnection,
@@ -30,6 +37,8 @@ export interface HomeEntry {
   readonly exitFrom: SelfFrame | null;
   /** 연출이 시작되기 직전의 단계입니다. */
   readonly beforeShow: Entry["stage"] | null;
+  /** 연출을 어두워짐 전환으로 보여 주는지입니다. 연출이 시작될 때 정하고 끝날 때까지 바꾸지 않습니다. */
+  readonly dims: boolean;
 }
 
 const NOBODY: readonly Occupant[] = [];
@@ -40,6 +49,7 @@ const FIRST_HOME_ENTRY: HomeEntry = {
   entry: INITIAL_ENTRY,
   exitFrom: null,
   beforeShow: null,
+  dims: false,
 };
 
 let homeEntry = FIRST_HOME_ENTRY;
@@ -107,13 +117,17 @@ export function speechBubblesSnapshot(): SpeechBubbles {
 }
 
 export function dispatchEntry(event: EntryEvent): void {
-  const curtained = stepHome(event);
+  const playsCurtain = stepHome(event);
 
   notify();
 
-  if (curtained) {
+  if (playsCurtain) {
     playCurtain(endShow);
   }
+}
+
+export function endShow(): void {
+  dispatchEntry(SHOW_ENDED);
 }
 
 export function trackSelf(frame: SelfFrame): void {
@@ -157,7 +171,7 @@ function openHome(): void {
   window.addEventListener("keydown", noticeActivity);
   document.addEventListener("visibilitychange", noticeVisibility);
 
-  if (dimShowing()) {
+  if (isShow(homeEntry.entry.stage) && homeEntry.dims) {
     playCurtain(endShow);
   }
 }
@@ -193,13 +207,7 @@ function receive(event: HomeEvent): void {
     bubbles = updateSpeechBubbles(bubbles, { event, now: performance.now() });
   }
 
-  const curtained = stepHome(event);
-
-  notify();
-
-  if (curtained) {
-    playCurtain(endShow);
-  }
+  dispatchEntry(event);
 }
 
 function stepHome(event: EntryEvent): boolean {
@@ -209,32 +217,36 @@ function stepHome(event: EntryEvent): boolean {
     event,
     characterModelState(),
   );
-  const entered = after.stage.kind !== before.stage.kind;
+  const stageChanged = after.stage.kind !== before.stage.kind;
 
-  if (entered && after.stage.kind === "arriving") {
+  if (stageChanged && after.stage.kind === "arriving") {
     lastFrame = null;
     pace = null;
   }
 
   if (!sameEntry(before, after)) {
-    homeEntry = nextHomeEntry(homeEntry, after, entered);
+    homeEntry = nextHomeEntry(homeEntry, after, stageChanged);
   }
 
   sendAll(send);
 
-  return entered && dimShowing();
+  return stageChanged && homeEntry.dims;
 }
 
 function nextHomeEntry(
-  { entry: before, exitFrom, beforeShow }: HomeEntry,
+  { entry: before, exitFrom, beforeShow, dims }: HomeEntry,
   after: Entry,
-  entered: boolean,
+  stageChanged: boolean,
 ): HomeEntry {
+  const leavingFrom =
+    stageChanged && after.stage.kind === "leaving" ? lastFrame : exitFrom;
+
   return {
     entry: after,
-    exitFrom: entered && after.stage.kind === "leaving" ? lastFrame : exitFrom,
+    exitFrom: leavingFrom,
     beforeShow:
       isShow(after.stage) && !isShow(before.stage) ? before.stage : beforeShow,
+    dims: stageChanged ? dimsFor(after.stage, leavingFrom) : dims,
   };
 }
 
@@ -248,32 +260,11 @@ function sendAll(messages: readonly ClientMessage[]): void {
   }
 }
 
-function dimShowing(): boolean {
-  const { entry, exitFrom } = homeEntry;
-
+function dimsFor(stage: Entry["stage"], exitFrom: SelfFrame | null): boolean {
   return (
-    isShow(entry.stage) &&
-    (prefersReducedMotion() ||
-      (entry.stage.kind === "leaving" && exitFrom === null))
+    isShow(stage) &&
+    (prefersReducedMotion() || (stage.kind === "leaving" && exitFrom === null))
   );
-}
-
-function endShow(): void {
-  dispatchEntry(SHOW_ENDED);
-}
-
-function sameEntry(a: Entry, b: Entry): boolean {
-  return (
-    a.stage === b.stage &&
-    a.link === b.link &&
-    a.asOwner === b.asOwner &&
-    a.hidden === b.hidden &&
-    a.roomFailed === b.roomFailed
-  );
-}
-
-export function isShow(stage: Entry["stage"]): boolean {
-  return stage.kind === "arriving" || stage.kind === "leaving";
 }
 
 function notify(): void {

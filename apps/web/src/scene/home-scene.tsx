@@ -24,14 +24,14 @@ import {
   type Door,
   doorOf,
   type Entry,
-  type EntryEvent,
   type Headcount,
   headcountOf,
+  isShow,
   leftNotice,
 } from "@/lib/entry";
 import {
   dispatchEntry,
-  isShow,
+  endShow,
   occupantsSnapshot,
   say,
   trackSelf,
@@ -55,17 +55,14 @@ import { ReportRoomError } from "./report-room-error";
 
 const ROOM = buildRoom(DEFAULT_ROOM);
 
-const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
-
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
-  const { entry, exitFrom, beforeShow } = useHomeEntry();
+  const { entry, exitFrom, beforeShow, dims } = useHomeEntry();
   const seatsTaken = useVisitorSeatsTaken();
   const modelState = useCharacterModelState();
   const aboveHeads = useRef<AboveHeadsHandle>(null);
   const charactersFailed = modelState === "failed";
   const { stage } = entry;
-  const dims = reducedMotion || (stage.kind === "leaving" && exitFrom === null);
   const showing = isShow(stage);
   // 어두워짐 전환은 가장 어두울 때 화면을 바꾸므로, 그때까지는 조작부도 연출 직전의 단계를 보여 줍니다.
   const controlsEntry =
@@ -94,9 +91,7 @@ export function HomeScene() {
             onAboveHead={(point) => {
               aboveHeads.current?.placeSelfBubble(point);
             }}
-            onEnd={() => {
-              dispatchEntry(SHOW_ENDED);
-            }}
+            onEnd={endShow}
           />
           <HomeOccupants
             onNameTags={(places) => {
