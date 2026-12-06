@@ -23,7 +23,7 @@ export function FreeOrbit({ room, around }: FreeOrbitProps) {
   const camera = useThree((state) => state.camera);
   const surface = useThree((state) => state.gl.domElement);
   const controls = useRef<OrbitControls>(null);
-  const started = useRef(false);
+  const aimedAtStart = useRef(false);
 
   useEffect(() => {
     const orbit = new OrbitControls(camera, surface);
@@ -48,9 +48,13 @@ export function FreeOrbit({ room, around }: FreeOrbitProps) {
 
   useFrame(({ size }) => {
     // 앞 시점이 남긴 카메라(좁힌 화각이나 3인칭 자리)에서 돌기 시작하지 않도록, 줌하지 않은 디오라마 화면에서 시작합니다.
-    if (!started.current && camera instanceof PerspectiveCamera) {
+    if (
+      !aimedAtStart.current &&
+      size.height > 0 &&
+      camera instanceof PerspectiveCamera
+    ) {
       aimCamera(camera, dioramaView(room.layout, size.width / size.height));
-      started.current = true;
+      aimedAtStart.current = true;
     }
 
     controls.current?.update();
