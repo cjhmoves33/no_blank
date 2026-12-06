@@ -82,12 +82,13 @@ describe("캐릭터 모델 store", () => {
 
   it("불러오지 못하면 failed 가 된다", async () => {
     const { seen, characterModel } = await watchState();
-    const loading = characterModel();
+    const rejected =
+      expect(characterModel()).rejects.toThrow("모델을 불러오지 못했습니다.");
 
     await finish("failed");
 
     expect(seen.at(-1)).toBe("failed");
-    await expect(loading).rejects.toThrow("모델을 불러오지 못했습니다.");
+    await rejected;
   });
 
   it("여러 곳에서 읽어도 한 번만 불러오고, 같은 Promise 를 돌려준다", async () => {
