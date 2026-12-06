@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// headless Chrome 을 띄워 작업대 페이지를 DevTools 프로토콜로 움직이고 화면을 찍습니다.
-// Playwright 없이 Node 내장 fetch, WebSocket 만 씁니다. 단계의 목록과 뜻은 같은 폴더의 SKILL.md 에 있습니다.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -26,15 +24,18 @@ if (!address || !outDir) {
   process.exit(2);
 }
 
-const url = address.startsWith("/") ? `${recordedServer()}${address}` : address;
-
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const APP = join(ROOT, "apps/workbench");
 const CHROME =
   process.env.CHROME ??
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SIZE = process.env.SIZE ?? "1280x800";
-const [width, height] = SIZE.split("x").map(Number);
+const [width, height] = parseSize(SIZE);
 const READY = process.env.READY ?? "canvas";
-// Chrome 이 요청 하나에 이보다 오래 답하지 않으면 페이지가 멈춘 것으로 봅니다.
+const KNOWN_WARNINGS = [
+  // 앱이 아니라 @react-three/fiber 가 three 의 Clock 을 써서 늘 남깁니다.
+  "THREE.Clock: This module has been deprecated.",
+];
 const ANSWER_TIMEOUT_MS = 30_000;
 // next dev 는 처음 여는 경로를 그때 컴파일하므로 짧게 자르지 않습니다.
 const WAIT_FOR_MS = 60_000;
@@ -43,10 +44,13 @@ const MOVE_PARTS = 10;
 // 같은 장면도 안티에일리어싱 때문에 경계의 픽셀 값이 조금씩 달라지므로, same 과 differ 는 한 채널이라도
 // 이보다 크게 다른 픽셀만 바뀐 것으로 셉니다.
 const SHADE_STEP = 16;
+const SCENE_SETTLE_MS = 3000;
+const LATE_ERROR_GRACE_MS = 1000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// MouseEvent.buttons 에서 각 버튼이 차지하는 비트입니다.
-const BUTTONS = { left: 1, right: 2 };
+const url = address.startsWith("/") ? `${recordedServer()}${address}` : address;
+
+const BUTTON_BITS = { left: 1, right: 2 };
 
 const MODIFIERS = {
   Alt: { bit: 1, code: "AltLeft", key: "Alt", windowsVirtualKeyCode: 18 },
@@ -87,7 +91,7 @@ const ARGUMENTS = {
   keys: { example: "KeyW or Control+KeyA", parse: parseKeys },
   button: {
     example: "right",
-    parse: (text) => (text in BUTTONS ? text : undefined),
+    parse: (text) => (text in BUTTON_BITS ? text : undefined),
   },
   shots: {
     example: "before,after or before,after,0,60,1280,300",
@@ -95,7 +99,6 @@ const ARGUMENTS = {
   },
 };
 
-// input 이 true 인 단계는 브라우저에 실제 입력을 보내므로, 끝난 뒤 장면이 그 입력을 받을 프레임을 기다립니다.
 const STEPS = {
   shot: { takes: "text", run: shoot },
   wait: { takes: "ms", run: wait },
@@ -109,44 +112,53 @@ const STEPS = {
   differ: { takes: "shots", run: (shots) => compareShots(shots, true) },
   click: {
     takes: "text",
-    input: true,
+    sendsInput: true,
     run: (selector) =>
       clickElement(`document.querySelector(${JSON.stringify(selector)})`),
   },
   "click-text": {
     takes: "text",
-    input: true,
+    sendsInput: true,
     run: (text) =>
       clickElement(
         `[...document.querySelectorAll("button, a, label")].find((element) => element.textContent.replace(/\\s+/g, " ").trim() === ${JSON.stringify(text)})`,
       ),
   },
-  "click-at": { takes: "pixels", input: true, run: clickAt },
-  "move-to": { takes: "pixels", input: true, run: moveTo },
-  "move-by": { takes: "pixels", input: true, run: (by) => moveTo(offset(by)) },
+  "click-at": { takes: "pixels", sendsInput: true, run: clickAt },
+  "move-to": { takes: "pixels", sendsInput: true, run: moveTo },
+  "jump-to": { takes: "pixels", sendsInput: true, run: jumpTo },
+  "move-by": {
+    takes: "pixels",
+    sendsInput: true,
+    run: (by) => moveTo(offset(by)),
+  },
   "drag-left": {
     takes: "pixels",
-    input: true,
+    sendsInput: true,
     run: (by) => drag("left", by),
   },
   "drag-right": {
     takes: "pixels",
-    input: true,
+    sendsInput: true,
     run: (by) => drag("right", by),
   },
-  "mouse-down": { takes: "button", input: true, run: pressButton },
-  "mouse-up": { takes: "button", input: true, run: releaseButton },
-  wheel: { takes: "delta", input: true, run: (deltaY) => turnWheel(deltaY, 0) },
+  "mouse-down": { takes: "button", sendsInput: true, run: pressButton },
+  "mouse-up": { takes: "button", sendsInput: true, run: releaseButton },
+  wheel: {
+    takes: "delta",
+    sendsInput: true,
+    run: (deltaY) => turnWheel(deltaY, 0),
+  },
   "ctrl-wheel": {
     takes: "delta",
-    input: true,
+    sendsInput: true,
     run: (deltaY) => turnWheel(deltaY, MODIFIERS.Control.bit),
   },
-  "key-down": { takes: "keys", input: true, run: holdKeys },
-  "key-up": { takes: "keys", input: true, run: releaseKeys },
+  "key-down": { takes: "keys", sendsInput: true, run: holdKeys },
+  "key-up": { takes: "keys", sendsInput: true, run: releaseKeys },
   press: {
     takes: "keys",
-    input: true,
+    sendsInput: true,
     run: async (keys) => {
       await holdKeys(keys);
       await releaseKeys(keys);
@@ -166,18 +178,32 @@ say(`# ${new Date().toISOString()} ${url} ${SIZE}`);
 say(`# steps: ${args.join(" ")}`);
 
 const profile = mkdtempSync(join(tmpdir(), "verify-workbench-"));
+
+say(`# chrome profile: ${profile}`);
+
 // 디버깅 포트를 0 으로 주면 Chrome 이 빈 포트를 골라 profile 에 적습니다. 고정 포트를 쓰면 동시에
-// 돌린 드라이버나 남은 Chrome 에 붙습니다. WebGL 이 headless 에서 그려지려면 SwiftShader 가 필요합니다.
+// 돌린 드라이버나 남은 Chrome 에 붙습니다. WebGL 은 Mac 의 GPU(Metal)로 그립니다. SwiftShader 로 CPU 에서 그리면
+// CPU 를 열 배쯤 더 씁니다(2026-12-06 측정: 4.8코어 → 0.3코어).
 const chrome = spawn(
   CHROME,
   [
     "--headless=new",
     "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--disable-gpu-sandbox",
+    "--use-angle=metal",
+    "--enable-gpu",
+    "--ignore-gpu-blocklist",
     "--hide-scrollbars",
+    "--disable-extensions",
+    "--disable-component-update",
+    "--disable-background-networking",
+    "--disable-default-apps",
+    "--disable-sync",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--mute-audio",
+    "--disable-breakpad",
+    "--disable-features=Translate,OptimizationHints,MediaRouter,DialMediaRouteProvider,AutofillServerCommunication",
     `--window-size=${width},${height}`,
     "about:blank",
   ],
@@ -205,23 +231,26 @@ let page;
 let failure;
 
 try {
-  // 서버가 꺼져 있으면 바로, 연결만 받고 답하지 않으면 60초 뒤 실패합니다.
   await fetch(url, { signal: AbortSignal.timeout(WAIT_FOR_MS) }).catch(
     (error) => {
       throw new Error(
         error.name === "TimeoutError"
-          ? `${url} did not answer in 60s`
+          ? `${url} did not answer in ${WAIT_FOR_MS / 1000}s`
           : `no server answers ${url}`,
       );
     },
   );
 
   const port = await devToolsPort();
-  const target = await (
-    await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {
-      method: "PUT",
-    })
+  // Chrome 이 처음 연 빈 탭을 그대로 씁니다. 탭을 하나 더 열면 렌더러 프로세스가 하나 더 뜹니다.
+  const targets = await (
+    await fetch(`http://127.0.0.1:${port}/json/list`)
   ).json();
+  const target = targets.find(({ type }) => type === "page");
+
+  if (!target) {
+    throw new Error("Chrome opened no page");
+  }
 
   socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -250,57 +279,108 @@ try {
   // headless 탭은 포커스가 없어서 마우스 잠금처럼 포커스가 필요한 기능을 브라우저가 거절합니다.
   await page.send("Page.bringToFront");
   await waitFor(READY).catch(() => {
-    throw new Error(`nothing matches ${READY} on ${url} after 60s`);
+    throw new Error(
+      `nothing matches ${READY} on ${url} after ${WAIT_FOR_MS / 1000}s`,
+    );
   });
-  // 그림자와 첫 프레임이 자리 잡을 때까지 기다립니다.
-  await wait(3000);
+  await wait(SCENE_SETTLE_MS);
 
   for (const step of steps) {
-    const { run, input } = STEPS[step.command];
+    const { run, sendsInput } = STEPS[step.command];
     const detail = await run(step.argument).catch((error) => {
       throw new Error(`${step.text}: ${error.message}`);
     });
 
-    if (input) {
+    if (sendsInput) {
       await nextFrames();
     }
 
     say(typeof detail === "string" ? `${step.text} → ${detail}` : step.text);
   }
 
-  // 마지막 단계가 다음 프레임(useFrame)이나 effect 에서 일으킨 오류까지 모읍니다.
-  await wait(1000);
+  await wait(LATE_ERROR_GRACE_MS);
+
+  if (page.broken) {
+    throw page.broken;
+  }
 } catch (error) {
   failure = error;
 } finally {
   if (!stopping) {
+    const unknownWarnings =
+      page?.warnings.filter(
+        (warning) => !KNOWN_WARNINGS.some((known) => warning.startsWith(known)),
+      ) ?? [];
+
     if (page) {
-      sayList("console errors", page.problems);
+      sayList("console errors", page.errors);
       sayList("console warnings", page.warnings);
+    }
+
+    if (unknownWarnings.length > 0) {
+      say(
+        `Error: ${unknownWarnings.length} console warnings are not in KNOWN_WARNINGS`,
+        console.error,
+      );
     }
 
     if (failure) {
       say(`Error: ${failure.message}`, console.error);
     }
 
-    process.exitCode = failure || page?.problems.length > 0 ? 1 : 0;
+    process.exitCode =
+      failure || page?.errors.length > 0 || unknownWarnings.length > 0 ? 1 : 0;
     await closeChrome();
   }
 }
 
-// 경로만 받으면 server.mjs up 이 적어 둔 서버의 주소를 앞에 붙입니다.
 function recordedServer() {
-  const state = join(
-    dirname(fileURLToPath(import.meta.url)),
-    "../../../.claude/verify/workbench/server.json",
-  );
+  const file = join(ROOT, ".claude/verify/workbench/server.json");
 
-  if (!existsSync(state)) {
+  if (!existsSync(file)) {
     console.error("Error: no server recorded: run server.mjs up first");
     process.exit(2);
   }
 
-  return JSON.parse(readFileSync(state, "utf8")).url;
+  const { pid, url: recorded } = JSON.parse(readFileSync(file, "utf8"));
+
+  if (!Number.isInteger(pid) || typeof recorded !== "string") {
+    console.error(`Error: ${file} is not what server.mjs up writes`);
+    process.exit(1);
+  }
+
+  if (cwdOf(pid) !== APP) {
+    console.error(
+      `Error: the recorded server pid ${pid} is not running in ${APP}: run server.mjs doctor`,
+    );
+    process.exit(1);
+  }
+
+  return recorded;
+}
+
+function cwdOf(pid) {
+  try {
+    return execFileSync("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"], {
+      encoding: "utf8",
+    })
+      .split("\n")
+      .find((line) => line.startsWith("n"))
+      ?.slice(1);
+  } catch {
+    return undefined;
+  }
+}
+
+function parseSize(text) {
+  const match = /^([1-9]\d*)x([1-9]\d*)$/.exec(text);
+
+  if (!match) {
+    console.error(`Error: SIZE=${text}: give it like SIZE=1280x800`);
+    process.exit(2);
+  }
+
+  return [Number(match[1]), Number(match[2])];
 }
 
 function say(line, print = console.log) {
@@ -353,12 +433,17 @@ function parseShots(text) {
     return undefined;
   }
 
+  if (edges.length === 0) {
+    return { names: [before, after], area: null };
+  }
+
   const [left, top, right, bottom] = edges.map(Number);
 
-  return {
-    names: [before, after],
-    area: edges.length === 4 ? { left, top, right, bottom } : null,
-  };
+  if (left >= right || top >= bottom || right > width || bottom > height) {
+    return undefined;
+  }
+
+  return { names: [before, after], area: { left, top, right, bottom } };
 }
 
 function parseKeys(text) {
@@ -441,7 +526,7 @@ async function waitFor(selector) {
     await wait(250);
   }
 
-  throw new Error(`nothing matches ${selector} after 60s`);
+  throw new Error(`nothing matches ${selector} after ${WAIT_FOR_MS / 1000}s`);
 }
 
 async function check(expression) {
@@ -454,7 +539,6 @@ async function check(expression) {
   return "true";
 }
 
-// PNG 를 풀 의존성을 두지 않으려고 페이지의 createImageBitmap 으로 풉니다.
 async function compareShots({ names, area }, expectChange) {
   const [before, after] = names.map((name) =>
     readFileSync(join(outDir, `${name}.png`)).toString("base64"),
@@ -507,7 +591,6 @@ async function compareShots({ names, area }, expectChange) {
   return detail;
 }
 
-// 요소의 가운데를 실제 마우스로 누릅니다. 포커스가 옮겨 가고, 그 자리에 다른 요소가 덮여 있으면 그 요소가 눌립니다.
 async function clickElement(find) {
   const target = await evaluate(`(() => {
     const element = ${find};
@@ -559,17 +642,27 @@ function offset(by) {
 // 나눠 옮기기 전에 제자리에서 한 번 움직입니다(i = 0).
 async function moveTo(to) {
   const from = mouse;
-  const held =
-    Object.keys(BUTTONS).find((name) => pressed & BUTTONS[name]) ?? "none";
 
   for (let i = 0; i <= MOVE_PARTS; i++) {
     mouse = {
       x: from.x + ((to.x - from.x) * i) / MOVE_PARTS,
       y: from.y + ((to.y - from.y) * i) / MOVE_PARTS,
     };
-    await sendMouse("mouseMoved", held);
+    await sendMouse("mouseMoved", heldButton());
     await wait(16);
   }
+}
+
+async function jumpTo(to) {
+  mouse = to;
+  await sendMouse("mouseMoved", heldButton());
+}
+
+function heldButton() {
+  return (
+    Object.keys(BUTTON_BITS).find((name) => pressed & BUTTON_BITS[name]) ??
+    "none"
+  );
 }
 
 async function drag(button, by) {
@@ -580,12 +673,12 @@ async function drag(button, by) {
 
 // buttons 는 누르거나 뗀 뒤의 상태여야 브라우저가 PointerEvent.buttons 를 바르게 만듭니다.
 async function pressButton(button) {
-  pressed |= BUTTONS[button];
+  pressed |= BUTTON_BITS[button];
   await sendMouse("mousePressed", button, { clickCount: 1 });
 }
 
 async function releaseButton(button) {
-  pressed &= ~BUTTONS[button];
+  pressed &= ~BUTTON_BITS[button];
   await sendMouse("mouseReleased", button, { clickCount: 1 });
 }
 
@@ -603,7 +696,6 @@ async function sendMouse(type, button, extra = {}) {
   });
 }
 
-// 보조 키를 먼저 누르고 마지막 키를 누릅니다. 뗄 때는 거꾸로 뗍니다.
 async function holdKeys({ modifiers, key }) {
   let held = 0;
 
@@ -636,7 +728,6 @@ async function sendKey(type, { code, key, windowsVirtualKeyCode }, modifiers) {
   });
 }
 
-// Chrome 이 고른 디버깅 포트는 profile 의 DevToolsActivePort 첫 줄에 적힙니다.
 async function devToolsPort() {
   const file = join(profile, "DevToolsActivePort");
 
@@ -690,10 +781,9 @@ function connect(ws) {
   let nextId = 1;
   let broken;
   const pending = new Map();
-  const problems = [];
+  const errors = [];
   const warnings = [];
 
-  // 연결이 끊기거나 탭이 죽으면 기다리던 요청은 답을 받지 못하므로 모두 실패로 끝냅니다.
   const breakWith = (error) => {
     broken ??= error;
 
@@ -733,7 +823,7 @@ function connect(ws) {
     if (message.method === "Runtime.exceptionThrown") {
       const details = message.params.exceptionDetails;
 
-      problems.push(details.exception?.description ?? details.text);
+      errors.push(details.exception?.description ?? details.text);
     }
 
     if (message.method === "Runtime.consoleAPICalled") {
@@ -743,9 +833,9 @@ function connect(ws) {
         .join(" ");
 
       if (type === "error") {
-        problems.push(text);
+        errors.push(text);
       } else if (type === "assert") {
-        problems.push(`Assertion failed: ${text}`);
+        errors.push(`Assertion failed: ${text}`);
       } else if (type === "warning") {
         warnings.push(text);
       }
@@ -757,7 +847,7 @@ function connect(ws) {
       const { level, text, url: source } = message.params.entry;
 
       if (level === "error" && !source?.endsWith("/favicon.ico")) {
-        problems.push(source ? `${text} ${source}` : text);
+        errors.push(source ? `${text} ${source}` : text);
       }
     }
   });
@@ -784,5 +874,12 @@ function connect(ws) {
       ws.send(JSON.stringify({ id, method, params }));
     });
 
-  return { send, problems, warnings };
+  return {
+    send,
+    errors,
+    warnings,
+    get broken() {
+      return broken;
+    },
+  };
 }
