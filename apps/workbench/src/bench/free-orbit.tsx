@@ -47,7 +47,6 @@ export function FreeOrbit({ room, around }: FreeOrbitProps) {
   }, [camera, surface, around]);
 
   useFrame(({ size }) => {
-    // 앞 시점이 남긴 카메라(좁힌 화각이나 3인칭 자리)에서 돌기 시작하지 않도록, 줌하지 않은 디오라마 화면에서 시작합니다.
     if (
       !aimedAtStart.current &&
       size.height > 0 &&
