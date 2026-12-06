@@ -65,6 +65,7 @@ export function playCurtain(onMiddle: () => void): void {
       onMiddle();
       element.animate(BRIGHTEN, BRIGHTEN_MILLISECONDS);
     },
+    // 다시 재생하거나 막이 사라져 취소되면 화면을 바꾸지 않습니다.
     () => {},
   );
 }
