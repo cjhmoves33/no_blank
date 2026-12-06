@@ -18,12 +18,10 @@ import {
   useCharacterModelState,
 } from "@no-blank/room-scene";
 import type { Occupant } from "@no-blank/shared";
-import { catchError } from "next/error";
 import {
   type ReactNode,
   useCallback,
   useEffect,
-  useEffectEvent,
   useReducer,
   useRef,
   useState,
@@ -64,18 +62,13 @@ import { InsideControls } from "./inside-controls";
 import { NameWindow } from "./name-window";
 import { OutsidePanel } from "./outside-panel";
 import { ProblemNotice } from "./problem-notice";
+import { ReportRoomError } from "./report-room-error";
 
 const ROOM = buildRoom(DEFAULT_ROOM);
 
 const NOBODY: readonly Occupant[] = [];
 
 const SHOW_ENDED: EntryEvent = { kind: "showEnded" };
-
-const ReportRoomError = catchError(
-  ({ onFailed }: { readonly onFailed: () => void }) => (
-    <ReportFailure onFailed={onFailed} />
-  ),
-);
 
 export function HomeScene() {
   const reducedMotion = usePrefersReducedMotion();
@@ -187,16 +180,6 @@ export function HomeScene() {
       <DimCurtain ref={curtain} />
     </div>
   );
-}
-
-function ReportFailure({ onFailed }: { readonly onFailed: () => void }) {
-  const reportFailed = useEffectEvent(onFailed);
-
-  useEffect(() => {
-    reportFailed();
-  }, []);
-
-  return null;
 }
 
 interface StageControlsProps {
