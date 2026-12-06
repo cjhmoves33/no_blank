@@ -76,15 +76,12 @@ function usePointing(
   const surface = useThree((state) => state.gl.domElement);
   const cursorRef = useCursor(surface);
 
+  useEventListener(surface, "pointerleave", () => {
+    dispatch({ type: "point", pointing: POINTING_NOWHERE });
+  });
+
   useFrame(() => {
-    if (!room) {
-      return;
-    }
-
-    // 커서가 캔버스를 떠나면 useCursor 가 null 로 둡니다. 같은 값이면 reducer 가 상태를 그대로 돌려주므로 매 프레임 알려도 됩니다.
-    if (!cursorRef.current) {
-      dispatch({ type: "point", pointing: POINTING_NOWHERE });
-
+    if (!room || !cursorRef.current) {
       return;
     }
 
