@@ -20,8 +20,6 @@ const MOUSE_BUTTONS = {
   RIGHT: MOUSE.ROTATE,
 };
 
-// target 을 prop 으로 주면 렌더링 중에 장면을 재야 하고, 다시 렌더링될 때 옮겨 둔 시점이 처음 자리로 돌아갈 수 있어서
-// 만들 때 한 번만 정합니다. around 가 바뀌면 args 가 바뀌어 R3F 가 새로 만듭니다.
 class CenteredOrbitControls extends OrbitControls {
   constructor(camera: Camera, surface: HTMLElement, around: Object3D) {
     super(camera, surface);

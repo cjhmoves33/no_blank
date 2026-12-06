@@ -5,7 +5,6 @@ interface ReportRoomErrorProps {
   readonly children: ReactNode;
 }
 
-// React 의 Error Boundary 는 클래스로만 만들 수 있습니다.
 export class ReportRoomError extends Component<
   ReportRoomErrorProps,
   { readonly failed: boolean }

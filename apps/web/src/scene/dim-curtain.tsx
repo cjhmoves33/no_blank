@@ -32,7 +32,6 @@ export interface DimCurtainProps {
 export function DimCurtain({ ref }: DimCurtainProps) {
   const layer = useRef<HTMLDivElement>(null);
 
-  // 이 함수가 바뀌면 cleanup 이 재생 중인 애니메이션까지 취소해 화면이 바뀌지 않으므로 고정합니다.
   const attachLayer = useCallback((element: HTMLDivElement) => {
     layer.current = element;
 
