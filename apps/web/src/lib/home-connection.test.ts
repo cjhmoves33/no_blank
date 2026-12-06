@@ -1,84 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  accept,
+  fakeServer,
+  FakeWebSocket,
+  hangUp,
+  latestSocket,
+  resetFakeServer,
+  send,
+} from "./fake-web-socket";
 import { connectToHome, type HomeEvent } from "./home-connection";
 
-let sockets: FakeWebSocket[] = [];
-let server: "up" | "down" = "up";
-
-class FakeWebSocket extends EventTarget {
-  static readonly OPEN = 1;
-  readonly url: string;
-  readonly createdAt = Date.now();
-  readonly sent: string[] = [];
-  readyState = 0;
-  closedByPage = false;
-  onopen: ((event: Event) => void) | null = null;
-  onmessage: ((event: MessageEvent) => void) | null = null;
-  onclose: ((event: CloseEvent) => void) | null = null;
-
-  constructor(url: string | URL) {
-    super();
-    this.url = String(url);
-    sockets.push(this);
-
-    if (server === "down") {
-      queueMicrotask(() => {
-        hangUp(this);
-      });
-    }
-  }
-
-  send(data: string): void {
-    if (this.readyState !== FakeWebSocket.OPEN) {
-      throw new DOMException("still connecting", "InvalidStateError");
-    }
-
-    this.sent.push(data);
-  }
-
-  close(): void {
-    this.closedByPage = true;
-    queueMicrotask(() => {
-      hangUp(this, 1005);
-    });
-  }
-}
-
-function accept(socket: FakeWebSocket): void {
-  const event = new Event("open");
-
-  socket.readyState = FakeWebSocket.OPEN;
-  socket.dispatchEvent(event);
-  socket.onopen?.(event);
-}
-
-function send(socket: FakeWebSocket, data: unknown): void {
-  const event = new MessageEvent("message", { data });
-
-  socket.dispatchEvent(event);
-  socket.onmessage?.(event);
-}
-
-function hangUp(socket: FakeWebSocket, code = 1006): void {
-  const event = new CloseEvent("close", { code });
-
-  socket.readyState = 3;
-  socket.dispatchEvent(event);
-  socket.onclose?.(event);
-}
-
-function latestSocket(): FakeWebSocket {
-  const socket = sockets.at(-1);
-
-  if (socket === undefined) {
-    throw new Error("페이지가 아직 연결하지 않았습니다");
-  }
-
-  return socket;
-}
-
 function attemptedAt(start: number): number[] {
-  return sockets.map((socket) => (socket.createdAt - start) / 1000);
+  return fakeServer.sockets.map((socket) => (socket.createdAt - start) / 1000);
 }
 
 async function importWithApiUrl(apiUrl: string | undefined) {
@@ -94,8 +28,7 @@ describe("connectToHome", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("WebSocket", FakeWebSocket);
-    sockets = [];
-    server = "up";
+    resetFakeServer();
   });
 
   afterEach(() => {
@@ -109,7 +42,7 @@ describe("connectToHome", () => {
 
     connection.connectToHome(ignore);
 
-    expect(sockets.map((socket) => socket.url)).toEqual([
+    expect(fakeServer.sockets.map((socket) => socket.url)).toEqual([
       "ws://localhost:4000/api/home",
     ]);
   });
@@ -119,7 +52,7 @@ describe("connectToHome", () => {
 
     connection.connectToHome(ignore);
 
-    expect(sockets.map((socket) => socket.url)).toEqual([
+    expect(fakeServer.sockets.map((socket) => socket.url)).toEqual([
       "wss://no-blank.example.com/api/home",
     ]);
   });
@@ -161,7 +94,7 @@ describe("connectToHome", () => {
 
     expect(received).toEqual([{ kind: "occupantLeft", id: 1 }]);
     expect(socket.closedByPage).toBe(false);
-    expect(sockets).toHaveLength(1);
+    expect(fakeServer.sockets).toHaveLength(1);
   });
 
   it("열린 연결로 보낸 메시지는 JSON 으로 서버에 간다", () => {
@@ -190,7 +123,7 @@ describe("connectToHome", () => {
     connection.send({ kind: "leave" });
     accept(latestSocket());
 
-    expect(sockets.flatMap((socket) => socket.sent)).toEqual([]);
+    expect(fakeServer.sockets.flatMap((socket) => socket.sent)).toEqual([]);
   });
 
   it("열렸던 연결이 끊기면 끊겼다고 알린다", () => {
@@ -215,11 +148,11 @@ describe("connectToHome", () => {
 
     connectToHome((event) => received.push(event));
     accept(latestSocket());
-    server = "down";
+    fakeServer.state = "down";
     hangUp(latestSocket());
     await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(sockets.length).toBeGreaterThan(2);
+    expect(fakeServer.sockets.length).toBeGreaterThan(2);
     expect(received).toEqual([{ kind: "disconnected" }]);
   });
 
@@ -235,7 +168,7 @@ describe("connectToHome", () => {
   });
 
   it("서버에 닿지 않으면 1, 2, 4, 8, 10, 10초를 기다리며 다시 시도한다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const start = Date.now();
 
     connectToHome(ignore);
@@ -245,12 +178,12 @@ describe("connectToHome", () => {
   });
 
   it("열렸던 연결이 끊기면 다시 1초 뒤에 시도한다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const start = Date.now();
 
     connectToHome(ignore);
     await vi.advanceTimersByTimeAsync(14_000);
-    server = "up";
+    fakeServer.state = "up";
     await vi.advanceTimersByTimeAsync(1_000);
     accept(latestSocket());
     hangUp(latestSocket());
@@ -260,7 +193,7 @@ describe("connectToHome", () => {
   });
 
   it("활동 없이 5분이 지나면 시도를 멈추고, 활동이 생기면 바로 다시 시도한다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const start = Date.now();
     const connection = connectToHome(ignore);
 
@@ -278,7 +211,7 @@ describe("connectToHome", () => {
   });
 
   it("활동이 없어 시도를 멈추면 멈췄다고 알리고, 활동으로 다시 시작하면 다시 시작했다고 알린다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const received: HomeEvent[] = [];
     const connection = connectToHome((event) => received.push(event));
 
@@ -296,7 +229,7 @@ describe("connectToHome", () => {
   });
 
   it("4분쯤 활동이 있었다면 5분이 지난 뒤에도 계속 시도한다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const start = Date.now();
     const connection = connectToHome(ignore);
 
@@ -310,7 +243,7 @@ describe("connectToHome", () => {
   });
 
   it("다시 시도를 기다리는 동안의 활동은 기다림을 건너뛰지 않는다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const start = Date.now();
     const connection = connectToHome(ignore);
 
@@ -322,18 +255,18 @@ describe("connectToHome", () => {
   });
 
   it("백그라운드 탭에서 타이머가 늦게 불려도 실제로 흐른 시간으로 5분을 잰다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const connection = connectToHome(ignore);
 
     await vi.advanceTimersByTimeAsync(500);
     vi.setSystemTime(Date.now() + 6 * 60_000);
     await vi.advanceTimersByTimeAsync(500);
 
-    expect(sockets).toHaveLength(1);
+    expect(fakeServer.sockets).toHaveLength(1);
 
     connection.noticeActivity();
 
-    expect(sockets).toHaveLength(2);
+    expect(fakeServer.sockets).toHaveLength(2);
   });
 
   it("서버가 1008 로 끊으면 끊김에 이어 다시 연결을 멈췄다고 알린다", () => {
@@ -358,7 +291,7 @@ describe("connectToHome", () => {
     connection.noticeActivity();
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(sockets).toHaveLength(1);
+    expect(fakeServer.sockets).toHaveLength(1);
   });
 
   it("close() 하면 소켓을 닫고 다시 연결하지 않는다", async () => {
@@ -372,17 +305,17 @@ describe("connectToHome", () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(socket.closedByPage).toBe(true);
-    expect(sockets).toHaveLength(1);
+    expect(fakeServer.sockets).toHaveLength(1);
   });
 
   it("다시 시도를 기다리는 중에 close() 하면 더 시도하지 않는다", async () => {
-    server = "down";
+    fakeServer.state = "down";
     const connection = connectToHome(ignore);
 
     await vi.advanceTimersByTimeAsync(500);
     connection.close();
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(sockets).toHaveLength(1);
+    expect(fakeServer.sockets).toHaveLength(1);
   });
 });
