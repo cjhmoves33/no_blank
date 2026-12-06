@@ -13,6 +13,9 @@ export default {
   "apps/workbench/**/*.{js,mjs,cjs,ts,tsx}": eslintIn("@no-blank/workbench"),
   "apps/server/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/server"),
   "packages/shared/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/shared"),
+  "packages/browser-hooks/**/*.{js,mjs,cjs,ts,tsx}": eslintIn(
+    "@no-blank/browser-hooks",
+  ),
   "packages/room-rules/**/*.{js,mjs,cjs,ts}": eslintIn("@no-blank/room-rules"),
   "packages/room-scene/**/*.{js,mjs,cjs,ts,tsx}": eslintIn(
     "@no-blank/room-scene",

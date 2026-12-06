@@ -8,15 +8,16 @@ Next.js(SSR) 클라이언트와 Fastify API 서버로 구성된 TypeScript 풀�
 브라우저 → server (Fastify, :4000, /api/login, logout, session)  로그인과 세션 쿠키
 ```
 
-| 경로                  | 설명                                                                                                                                                                                                                                                             |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`            | Next.js 16 (App Router, SSR). 브라우저가 홈 WebSocket(`/api/home`)에 연결합니다. 연결 코드는 `src/lib/home-connection.ts`입니다.                                                                                                                                 |
-| `apps/server`         | Fastify 5 API 서버. 홈 WebSocket(`/api/home`), 로그인과 세션(`/api/login`, `/api/logout`, `/api/session`), 헬스 체크(`/api/health`)를 제공합니다.                                                                                                                |
-| `apps/workbench`      | 방을 따로 꺼내 가까이 보는 개발용 Next.js 앱(작업대)입니다. 배포하지 않습니다.                                                                                                                                                                                   |
-| `packages/room-rules` | 방의 칸, 가구 배치, 막힌 칸, 시작 칸, 캐릭터의 부딪힘을 계산합니다. React와 화면을 모릅니다. 빌드하지 않고 TS 소스를 그대로 내보내며, 가져다 쓰는 앱이 컴파일합니다.                                                                                             |
-| `packages/room-scene` | room-rules의 방을 3D로 그립니다. 바닥, 뒤쪽 벽 두 면, 가구, 디오라마 시점, 캐릭터와 3인칭 시점, 입장 연출과 나가기 연출, 다른 사람의 캐릭터, 작업대에서 쓰는 칸 겹쳐 보기가 있습니다. web의 홈과 작업대가 함께 쓰며, room-rules처럼 TS 소스를 그대로 내보냅니다. |
-| `packages/shared`     | web과 server가 함께 사용하는 API 응답과 홈 메시지의 타입, 그리고 그 파서입니다.                                                                                                                                                                                  |
-| `docker-compose.yml`  | db(Postgres), migrate, server, web 컨테이너 구성입니다.                                                                                                                                                                                                          |
+| 경로                     | 설명                                                                                                                                                                                                                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`               | Next.js 16 (App Router, SSR). 브라우저가 홈 WebSocket(`/api/home`)에 연결합니다. 연결 코드는 `src/lib/home-connection.ts`입니다.                                                                                                                                 |
+| `apps/server`            | Fastify 5 API 서버. 홈 WebSocket(`/api/home`), 로그인과 세션(`/api/login`, `/api/logout`, `/api/session`), 헬스 체크(`/api/health`)를 제공합니다.                                                                                                                |
+| `apps/workbench`         | 방을 따로 꺼내 가까이 보는 개발용 Next.js 앱(작업대)입니다. 배포하지 않습니다.                                                                                                                                                                                   |
+| `packages/room-rules`    | 방의 칸, 가구 배치, 막힌 칸, 시작 칸, 캐릭터의 부딪힘을 계산합니다. React와 화면을 모릅니다. 빌드하지 않고 TS 소스를 그대로 내보내며, 가져다 쓰는 앱이 컴파일합니다.                                                                                             |
+| `packages/room-scene`    | room-rules의 방을 3D로 그립니다. 바닥, 뒤쪽 벽 두 면, 가구, 디오라마 시점, 캐릭터와 3인칭 시점, 입장 연출과 나가기 연출, 다른 사람의 캐릭터, 작업대에서 쓰는 칸 겹쳐 보기가 있습니다. web의 홈과 작업대가 함께 쓰며, room-rules처럼 TS 소스를 그대로 내보냅니다. |
+| `packages/shared`        | web과 server가 함께 사용하는 API 응답과 홈 메시지의 타입, 그리고 그 파서입니다.                                                                                                                                                                                  |
+| `packages/browser-hooks` | window, document, 요소의 이벤트를 듣는 `useEventListener`처럼, 브라우저 API를 React와 잇는 Hook입니다. web과 room-scene이 함께 쓰도록 따로 두었고, room-rules처럼 TS 소스를 그대로 내보냅니다.                                                                   |
+| `docker-compose.yml`     | db(Postgres), migrate, server, web 컨테이너 구성입니다.                                                                                                                                                                                                          |
 
 ## 요구 사항
 
