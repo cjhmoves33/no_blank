@@ -18,3 +18,6 @@ coverage/
 # 프로젝트 스킬만 저장소에 둡니다.
 .claude/*
 !.claude/skills/
+
+# Blender 가 저장할 때 옆에 남기는 이전 판입니다.
+*.blend1
