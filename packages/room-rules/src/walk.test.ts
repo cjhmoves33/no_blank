@@ -32,7 +32,6 @@ const WALLED_ROOM = buildRoom({
 });
 const SHELF_FACE = 1.5;
 
-// 캐릭터 중심에서 가장 가까운 막힌 칸(방 밖 포함)까지의 거리입니다.
 function clearance(room: Room, at: FloorPoint): number {
   let nearest = Infinity;
 

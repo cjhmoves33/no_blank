@@ -1,6 +1,5 @@
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 
-/** JSDoc 을 export 한 선언과 그 멤버에만 쓰게 합니다. */
 export const jsdocOnExports = {
   meta: {
     type: "suggestion",
