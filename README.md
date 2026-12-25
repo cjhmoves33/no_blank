@@ -10,7 +10,7 @@ Next.js(SSR) 클라이언트와 Fastify API 서버로 구성된 TypeScript 풀�
 
 | 경로                     | 설명                                                                                                                                                                                                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`               | Next.js 16 (App Router, SSR). 브라우저가 홈 WebSocket(`/api/home`)에 연결합니다. 연결 코드는 `src/lib/home-connection.ts`입니다.                                                                                                                                 |
+| `apps/web`               | Next.js 16 (App Router, SSR). 브라우저가 홈 WebSocket(`/api/home`)에 연결합니다.                                                                                                                                                                                 |
 | `apps/server`            | Fastify 5 API 서버. 홈 WebSocket(`/api/home`), 로그인과 세션(`/api/login`, `/api/logout`, `/api/session`), 헬스 체크(`/api/health`)를 제공합니다.                                                                                                                |
 | `apps/workbench`         | 방을 따로 꺼내 가까이 보는 개발용 Next.js 앱(작업대)입니다. 배포하지 않습니다.                                                                                                                                                                                   |
 | `packages/room-rules`    | 방의 칸, 가구 배치, 막힌 칸, 시작 칸, 캐릭터의 부딪힘을 계산합니다. React와 화면을 모릅니다. 빌드하지 않고 TS 소스를 그대로 내보내며, 가져다 쓰는 앱이 컴파일합니다.                                                                                             |
@@ -95,7 +95,7 @@ pnpm --filter @no-blank/server account:show
 ## 커밋 검사와 CI
 
 - **commit-msg:** 메시지는 `<type>(<scope>): <subject>` 형식으로 씁니다. 예: `feat(web): 로그인 페이지 추가`. type은 `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert` 중 하나이고, subject는 마침표로 끝나지 않아야 합니다. subject는 한국어 문장으로 쓰며, 한글이 하나도 없으면 거부됩니다.
-- **PR 제목과 본문:** CI의 `PR title` 작업이 커밋 subject와 같은 기준으로 PR 제목에 한글이 있는지, 본문의 `##` 제목마다 한글이 있는지 검사합니다. 본문은 `.github/pull_request_template.md`의 제목을 따릅니다.
+- **PR 제목:** CI의 `PR title` 작업이 커밋 subject와 같은 기준으로 PR 제목에 한글이 있는지 검사합니다.
 - **CI:** 로컬 훅은 `--no-verify` 옵션으로 건너뛸 수 있으므로, 최종 검증은 CI가 담당합니다.
 
 ## 테스트
