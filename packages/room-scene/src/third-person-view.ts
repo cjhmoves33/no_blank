@@ -84,7 +84,7 @@ export function thirdPersonView(
   };
 }
 
-/** 카메라를 target 에서 back 쪽으로 얼마나 멀리 둘지입니다. 뒤쪽 두 벽(x = 0, z = 0)을 넘으면 벽 앞까지 당깁니다. */
+// 카메라를 target 에서 back 쪽으로 얼마나 멀리 둘지입니다. 뒤쪽 두 벽(x = 0, z = 0)을 넘으면 벽 앞까지 당깁니다.
 function reach(target: Vector3, back: Vector3, wanted: number): number {
   let distance = wanted;
 

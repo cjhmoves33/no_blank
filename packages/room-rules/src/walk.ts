@@ -34,7 +34,6 @@ export function moveCharacter(
   return at;
 }
 
-/** 캐릭터 원과 겹친 막힌 칸마다, 그 칸에서 가장 가까운 점의 반대쪽으로 반지름만큼 밀어냅니다. */
 function pushOut(room: Room, at: FloorPoint): FloorPoint {
   let { x, z } = at;
 

@@ -51,7 +51,6 @@ const ROOM = buildRoom({
   wallFurniture: [{ id: 4, shape: WINDOW, wall: "back", along: 0 }],
 });
 
-/** 성공한 결과의 방입니다. 실패했으면 그 이유를 보여 주며 테스트를 멈춥니다. */
 function roomAfter<Problem>(result: DecorateResult<Problem>): Room {
   if (!result.ok) {
     throw new Error(`실패했습니다: ${JSON.stringify(result.problems)}`);

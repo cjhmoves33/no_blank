@@ -233,7 +233,6 @@ describe("buildRoom", () => {
   });
 });
 
-/** 막힌 칸들을 "x,z" 로 적어, 기대값을 한눈에 읽을 수 있게 합니다. */
 function blockedNames(room: Room): string[] {
   return blockedCells(room).map(({ x, z }) => `${x},${z}`);
 }

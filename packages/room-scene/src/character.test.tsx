@@ -9,26 +9,25 @@ import { type OtherCharacter, OtherCharacters } from "./other-characters";
 
 // 테스트는 node 환경이라 모델 파일을 읽을 수 없으므로, 몸 하나와 두 클립만 있는 모델을 바로 돌려줍니다.
 vi.mock("three/addons/loaders/GLTFLoader.js", async () => {
-  const { AnimationClip, BoxGeometry, Group, Mesh, MeshStandardMaterial } =
-    await import("three");
+  const three = await import("three");
 
   return {
     GLTFLoader: class {
       loadAsync(): Promise<object> {
-        const scene = new Group();
-        const body = new Mesh(
-          new BoxGeometry(0.5, 1.6, 0.3),
-          new MeshStandardMaterial(),
+        const model = new three.Group();
+        const body = new three.Mesh(
+          new three.BoxGeometry(0.5, 1.6, 0.3),
+          new three.MeshStandardMaterial(),
         );
 
         body.name = "몸";
-        scene.add(body);
+        model.add(body);
 
         return Promise.resolve({
-          scene,
+          scene: model,
           animations: [
-            new AnimationClip("Idle", 1, []),
-            new AnimationClip("Walking_A", 1, []),
+            new three.AnimationClip("Idle", 1, []),
+            new three.AnimationClip("Walking_A", 1, []),
           ],
         });
       }

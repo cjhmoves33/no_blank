@@ -21,11 +21,9 @@ import {
 
 import { isSamePointing, type Pointing, POINTING_NOWHERE } from "./pointing";
 
-/**
- * 꾸미는 동안 손에 든 가구입니다. id 가 null 이면 가구 목록에서 새로 고른 가구이고,
- * 아니면 방에 놓여 있던 가구를 든 것입니다.
- * grip 은 가구를 들 때 마우스가 가리킨 칸에서 가구의 가운데 칸까지의 거리라서, 든 가구가 마우스 아래로 건너뛰지 않습니다.
- */
+// 꾸미는 동안 손에 든 가구입니다. id 가 null 이면 가구 목록에서 새로 고른 가구이고,
+// 아니면 방에 놓여 있던 가구를 든 것입니다.
+// grip 은 가구를 들 때 마우스가 가리킨 칸에서 가구의 가운데 칸까지의 거리라서, 든 가구가 마우스 아래로 건너뛰지 않습니다.
 type HeldFurniture =
   | {
       readonly on: "floor";

@@ -37,7 +37,6 @@ function renderOverlay(): Promise<Object3D> {
   return renderScene(<CellOverlay room={buildRoom(LAYOUT)} />);
 }
 
-/** 이름이 name 인 물체마다, 그 물체가 놓인 칸을 "x,z" 로 돌려줍니다. */
 function cellsMarked(scene: Object3D, name: string): string[] {
   const cells: string[] = [];
 

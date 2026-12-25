@@ -32,7 +32,7 @@ const WALLED_ROOM = buildRoom({
 });
 const SHELF_FACE = 1.5;
 
-/** 캐릭터 중심에서 가장 가까운 막힌 칸(방 밖 포함)까지의 거리입니다. */
+// 캐릭터 중심에서 가장 가까운 막힌 칸(방 밖 포함)까지의 거리입니다.
 function clearance(room: Room, at: FloorPoint): number {
   let nearest = Infinity;
 
@@ -58,7 +58,6 @@ function clearance(room: Room, at: FloorPoint): number {
   return nearest;
 }
 
-/** 실행할 때마다 같은 수열을 내는 난수입니다. */
 function seededRandom(seed: number): () => number {
   let state = seed;
 

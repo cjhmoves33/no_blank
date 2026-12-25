@@ -121,7 +121,7 @@ async function ownerOf(db: Db, request: FastifyRequest): Promise<Owner | null> {
   }
 }
 
-/** 노트북 덮개를 닫거나 네트워크가 끊기면 닫기 신호 없이 연결이 사라져서, 그 사람이 자기 자리를 계속 차지합니다. */
+// 노트북 덮개를 닫거나 네트워크가 끊기면 닫기 신호 없이 연결이 사라져서, 그 사람이 자기 자리를 계속 차지합니다.
 function keepAlive(socket: WebSocket): void {
   let awaitingPong = false;
   const pinger = setInterval(() => {

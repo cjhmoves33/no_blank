@@ -21,7 +21,7 @@ export interface DecoratingRoomProps {
   readonly dispatch: (action: DecoratingAction) => void;
 }
 
-/** 한/영 상태와 상관없도록 자판의 위치(KeyboardEvent.code)로 읽습니다. */
+// 한/영 상태와 상관없도록 자판의 위치(KeyboardEvent.code)로 읽습니다.
 const KEY_ACTIONS: Readonly<Record<string, DecoratingAction>> = {
   KeyR: { type: "rotate" },
   Delete: { type: "remove" },
