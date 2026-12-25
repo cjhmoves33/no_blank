@@ -5,7 +5,6 @@ export {
   placeFurniture,
   placeWallFurniture,
   removeFurniture,
-  rotateFurniture,
 } from "./decorate.ts";
 export { DEFAULT_ROOM, FURNITURE, WALL_FURNITURE } from "./default-room.ts";
 export {
@@ -24,13 +23,11 @@ export {
   type CellRect,
   type FloorPoint,
   type FloorSize,
-  type FloorStep,
   floorSize,
   footprintOf,
   type FurnitureKind,
   type FurnitureProblem,
   type FurnitureShape,
-  isBlocked,
   middleCellOf,
   type PlacedFurniture,
   type Room,
@@ -43,10 +40,4 @@ export {
   wallMiddleOf,
 } from "./room.ts";
 export { startPosition } from "./start.ts";
-export {
-  moveCharacter,
-  type Stance,
-  walk,
-  type WalkKeys,
-  type WalkResult,
-} from "./walk.ts";
+export { type Stance, walk, type WalkKeys, type WalkResult } from "./walk.ts";

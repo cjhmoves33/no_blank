@@ -1,12 +1,9 @@
 import {
   buildRoom,
-  cellAround,
   checkFurniture,
-  checkRotation,
   checkWallFurniture,
   type FurnitureProblem,
   furnitureProblems,
-  middleCellOf,
   normalizedRotation,
   type PlacedFurniture,
   type Room,
@@ -70,27 +67,6 @@ export function moveFurniture(
       other.id === id ? moved : other,
     ),
   }));
-}
-
-/**
- * 놓인 바닥 가구를 by(도)만큼 돌립니다. 가구는 가운데 칸(middleCellOf)을 축으로 돌아서,
- * 네 번 돌리면 정확히 제자리로 돌아옵니다. 각도가 커지는 방향은 PlacedFurniture.rotation 과 같습니다.
- */
-export function rotateFurniture(
-  room: Room,
-  id: number,
-  by: number,
-): DecorateResult<FurnitureProblem> {
-  const furniture = floorFurniture(room.layout, id);
-
-  checkRotation(furniture.shape.kind, by);
-
-  const rotation = furniture.rotation + by;
-
-  return moveFurniture(room, id, {
-    cell: cellAround(furniture.shape, middleCellOf(furniture), rotation),
-    rotation,
-  });
 }
 
 /** 바닥 가구나 벽에 거는 가구를 방에서 치웁니다. */

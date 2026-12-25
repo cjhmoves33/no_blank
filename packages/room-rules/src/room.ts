@@ -343,7 +343,7 @@ export function checkWallFurniture({
   }
 }
 
-export function checkRotation(kind: FurnitureKind, rotation: number): void {
+function checkRotation(kind: FurnitureKind, rotation: number): void {
   if (!Number.isInteger(rotation / 90)) {
     throw new Error(
       `${kind} rotation must be a multiple of 90, got ${rotation}`,

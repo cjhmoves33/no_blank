@@ -27,6 +27,7 @@
     "prettier": "3.10.1"
   },
   "knip": {
+    "includeEntryExports": true,
     "workspaces": {
       ".": {
         "entry": [

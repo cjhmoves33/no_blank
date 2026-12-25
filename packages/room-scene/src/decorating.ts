@@ -26,7 +26,7 @@ import { isSamePointing, type Pointing, POINTING_NOWHERE } from "./pointing";
  * 아니면 방에 놓여 있던 가구를 든 것입니다.
  * grip 은 가구를 들 때 마우스가 가리킨 칸에서 가구의 가운데 칸까지의 거리라서, 든 가구가 마우스 아래로 건너뛰지 않습니다.
  */
-export type HeldFurniture =
+type HeldFurniture =
   | {
       readonly on: "floor";
       readonly shape: FurnitureShape;
