@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
-    "check": "pnpm format:check && pnpm lint && pnpm knip && pnpm typecheck && pnpm test && pnpm build"
+    "check-repo": "node scripts/check-repo.mjs",
+    "check": "pnpm format:check && pnpm check-repo && pnpm lint && pnpm knip && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
