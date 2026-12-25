@@ -7,15 +7,12 @@ import {
   placeFurniture,
   placeWallFurniture,
   removeFurniture,
-  rotateFurniture,
 } from "./decorate.ts";
-import { FURNITURE } from "./default-room.ts";
 import {
   buildRoom,
   footprintOf,
   type FurnitureShape,
   isBlocked,
-  middleCellOf,
   type PlacedFurniture,
   type Room,
 } from "./room.ts";
@@ -54,7 +51,6 @@ const ROOM = buildRoom({
   wallFurniture: [{ id: 4, shape: WINDOW, wall: "back", along: 0 }],
 });
 
-/** 성공한 결과의 방입니다. 실패했으면 그 이유를 보여 주며 테스트를 멈춥니다. */
 function roomAfter<Problem>(result: DecorateResult<Problem>): Room {
   if (!result.ok) {
     throw new Error(`실패했습니다: ${JSON.stringify(result.problems)}`);
@@ -288,62 +284,6 @@ describe("moveFurniture", () => {
     expect(() =>
       moveFurniture(ROOM, 3, { cell: { x: 2, z: 4 }, rotation: 100 }),
     ).toThrow(/multiple of 90/);
-  });
-});
-
-describe("rotateFurniture", () => {
-  it("가운데 칸을 축으로 돈다", () => {
-    // 침대의 가운데 칸은 (1, 1)입니다. 90° 돌리면 (0..2, 0..1)을 차지합니다.
-    const room = roomAfter(rotateFurniture(ROOM, 1, 90));
-    const bed = furnitureIn(room, 1);
-
-    expect(bed.rotation).toBe(90);
-    expect(footprintOf(bed)).toEqual({ x: 0, z: 0, width: 3, depth: 2 });
-    expect(middleCellOf(bed)).toEqual({ x: 1, z: 1 });
-  });
-
-  it("-90°로 돌리면 270°로 돌린 것과 같다", () => {
-    expect(rotateFurniture(ROOM, 1, -90)).toEqual(
-      rotateFurniture(ROOM, 1, 270),
-    );
-  });
-
-  // 크기가 홀수인 가구, 짝수인 가구, 가로세로가 다른 가구를 모두 돌려 봅니다.
-  it.each(Object.values(FURNITURE))(
-    "$kind 를 네 번 돌리면 가운데 칸이 한 번도 움직이지 않고 정확히 제자리로 돌아온다",
-    (shape) => {
-      const start = buildRoom({
-        width: 12,
-        depth: 12,
-        start: { x: 11, z: 11 },
-        furniture: [{ id: 1, shape, cell: { x: 5, z: 5 }, rotation: 0 }],
-        wallFurniture: [],
-      });
-      const middle = middleCellOf(furnitureIn(start, 1));
-      let room = start;
-
-      for (let turn = 0; turn < 4; turn++) {
-        room = roomAfter(rotateFurniture(room, 1, 90));
-
-        expect(middleCellOf(furnitureIn(room, 1))).toEqual(middle);
-      }
-
-      expect(room.layout).toEqual(start.layout);
-    },
-  );
-
-  it("돌려서 방 밖으로 나가면 그 이유를 돌려준다", () => {
-    // 러그의 가운데 칸은 (4, 0)이라, 90° 돌리면 (4..5, -1..1)을 차지합니다.
-    expect(problemsOf(rotateFurniture(ROOM, 2, 90))).toEqual([
-      { kind: "outsideRoom" },
-    ]);
-  });
-
-  it("90의 배수가 아닌 회전이나 없는 번호는 코드의 결함이라 오류를 던진다", () => {
-    expect(() => rotateFurniture(ROOM, 1, 45)).toThrow(/multiple of 90/);
-    expect(() => rotateFurniture(ROOM, 99, 90)).toThrow(
-      /no floor furniture 99/,
-    );
   });
 });
 

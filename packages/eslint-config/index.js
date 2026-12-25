@@ -12,12 +12,24 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import { defineConfig } from "eslint/config";
 import tseslint from "typescript-eslint";
 
+import { jsdocOnExports } from "./jsdoc-on-exports.js";
+
 const TS_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"];
 const TS_FILES = [`**/*{${TS_EXTENSIONS.join(",")}}`];
 
+// 뒤의 설정이 no-restricted-syntax 를 다시 적으면 앞의 선택자는 합쳐지지 않고 사라집니다.
+// 그래서 더 적은 곳에 거는 선택자도 이 배열을 펼친 뒤에 더합니다.
+const RESTRICTED_SYNTAX = [
+  {
+    selector:
+      ":matches(Literal, JSXText)[raw=/\\p{Cf}/u], TemplateElement[value.raw=/\\p{Cf}/u]",
+    message:
+      "보이지 않는 글자는 \\u200B 처럼 escape 로 씁니다. 그대로 넣으면 편집기와 diff 에서 보이지 않습니다.",
+  },
+];
+
 /**
- * 프레임워크 설정이 없는 패키지(server, shared, room-rules, room-scene)의 기본 규칙입니다.
- * web 은 eslint-config-next 가 이 역할을 합니다.
+ * 프레임워크 설정이 없는 워크스페이스의 기본 규칙입니다. Next.js 앱에서는 eslint-config-next 가 이 역할을 합니다.
  */
 export const base = defineConfig(
   { ignores: ["dist/**"] },
@@ -90,6 +102,8 @@ export const readability = defineConfig(
       "simple-import-sort": simpleImportSort,
     },
     rules: {
+      "no-restricted-syntax": ["error", ...RESTRICTED_SYNTAX],
+
       "@stylistic/padding-line-between-statements": [
         "error",
         { blankLine: "always", prev: "*", next: "return" },
@@ -121,8 +135,11 @@ export const readability = defineConfig(
   },
   {
     files: TS_FILES,
+    plugins: { "no-blank": { rules: { "jsdoc-on-exports": jsdocOnExports } } },
     rules: {
       "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-shadow": "error",
+      "no-blank/jsdoc-on-exports": "error",
     },
   },
 );
@@ -179,6 +196,7 @@ export const react = defineConfig(
       ],
       "no-restricted-syntax": [
         "error",
+        ...RESTRICTED_SYNTAX,
         {
           selector: "TryStatement[handler=null]",
           message:

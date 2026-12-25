@@ -47,32 +47,10 @@ no_blank는 3D 그래픽과 음악·효과음을 쓸 데스크톱 웹 사이드 
 - 범용 도구, 래퍼, 설정 옵션, 확장 기능은 두 번째로 필요해질 때 만듭니다. 그 대신 방의 크기나 가구의 회전 각도처럼 나중에 커지거나 늘어날 수 있는 값은 한 곳의 데이터로 두어, 확장할 때 그곳만 고치면 되게 합니다. 긴 함수를 이름 있는 단계로 나누는 것은 괜찮습니다(예: `apps/server/src/env.ts`의 `parsePort`).
 - 새 의존성은 표준 기능이나 이미 있는 의존성으로 안 될 때만 추가하고, 그 이유를 PR에 적습니다.
 
-```ts
-// 하지 않습니다: 파서 하나를 위해 범용 검증 도구를 새로 만듭니다.
-export function createParser(schema: ParserSchema) { ... }
-
-// 합니다: 새 파서가 home.ts에 이미 있는 parseFloorPoint를 그대로 씁니다.
-function parseAtAndFacing(input: unknown): { at: FloorPoint; facing: Facing } {
-  ...
-  return {
-    at: parseFloorPoint(input.at),
-    facing: parseFinite(input.facing),
-  };
-}
-```
-
 ## 테스트는 동작을 검증합니다
 
 - 사용하는 쪽이 관찰할 수 있는 결과(반환값, 오류, 보낸 요청)를 검증합니다. 내부 함수 호출이나 호출 모양은 검증하지 않습니다.
 - 테스트를 쓴 뒤 대상 코드를 일부러 망가뜨려서 테스트가 실패하는지 확인합니다. 동작은 그대로 두고 내부만 바꿨을 때는 통과해야 합니다.
-
-```ts
-// 하지 않습니다: 내부 구현이 바뀌면 깨지는 검증입니다.
-expect(parseServerMessageSpy).toHaveBeenCalledTimes(1);
-
-// 합니다: 사용하는 쪽이 받는 결과를 검증합니다.
-expect(received).toEqual([{ kind: "occupantLeft", id: 3 }]);
-```
 
 ## React 코드
 

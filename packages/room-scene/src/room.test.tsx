@@ -58,7 +58,6 @@ function boxNamed(scene: Object3D, name: string): Box3 {
   return new Box3().setFromObject(object);
 }
 
-/** 이름이 name 인 물체를 이루는 부분 가운데 가장 높이 솟은 부분의 상자입니다. */
 function highestPartOf(scene: Object3D, name: string): Box3 {
   const parts: Box3[] = [];
 
@@ -92,7 +91,6 @@ function layoutWith(
   };
 }
 
-/** 칸 묶음을 바닥 위의 미터 범위로 바꿉니다. */
 function metersOf({ x, z, width, depth }: CellRect) {
   return {
     minX: x * CELL_SIZE,

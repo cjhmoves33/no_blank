@@ -1,6 +1,7 @@
 name: PR title
 
 # squash merge하면 PR 제목이 main의 커밋 subject가 되므로, commitlint와 같은 기준으로 검사합니다.
+# 본문도 이 작업에서 검사합니다. main의 branch protection이 작업 이름 "PR title in Korean"을 요구하므로, 이름을 바꾸거나 작업을 나누면 그 설정도 고쳐야 합니다.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -21,3 +22,21 @@ jobs:
             echo "::error::PR 제목은 한국어 문장으로 씁니다. 예: feat(room-scene): 디오라마 시점이 커서를 따라 살짝 기울게 함"
             exit 1
           fi
+
+      - name: Check that every "##" heading of the PR body has Hangul
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              body = json.load(event)["pull_request"]["body"] or ""
+
+          prose = re.sub(r"^```.*?^```", "", body, flags=re.S | re.M)
+          headings = [heading.strip() for heading in re.findall(r"^## .+", prose, flags=re.M)]
+          english = [heading for heading in headings if not re.search("[가-힣]", heading)]
+
+          for heading in english:
+              print(f"::error::PR 본문의 제목은 한국어로 씁니다: {heading}. .github/pull_request_template.md의 제목을 따릅니다.")
+
+          sys.exit(1 if english else 0)
+          PY

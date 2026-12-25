@@ -8,7 +8,7 @@ import {
   type ViewAngle,
 } from "./third-person-view";
 
-/** 한/영 상태와 상관없도록 자판의 위치(KeyboardEvent.code)로 읽습니다. */
+// 한/영 상태와 상관없도록 자판의 위치(KeyboardEvent.code)로 읽습니다.
 const CONTROL_KEYS = {
   forward: "KeyW",
   back: "KeyS",

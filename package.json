@@ -11,12 +11,13 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "test": "pnpm --filter @no-blank/shared build && pnpm -r test",
+    "test": "pnpm -r test",
     "lint:fix": "pnpm -r lint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
-    "check": "pnpm format:check && pnpm lint && pnpm knip && pnpm typecheck && pnpm test && pnpm build"
+    "check-repo": "node scripts/check-repo.mjs",
+    "check": "pnpm format:check && pnpm check-repo && pnpm lint && pnpm knip && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
@@ -27,6 +28,7 @@
     "prettier": "3.10.1"
   },
   "knip": {
+    "includeEntryExports": true,
     "workspaces": {
       ".": {
         "entry": [

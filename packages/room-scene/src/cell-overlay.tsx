@@ -70,7 +70,6 @@ function CellMark({ name, cell, color }: CellMarkProps) {
   );
 }
 
-/** 바닥을 칸 간격으로 나누는 선분들의 양 끝점(x, y, z 를 이어 붙인 배열)입니다. */
 function cellLines(layout: RoomLayout): Float32Array {
   const { width, depth } = layout;
   const points: number[] = [];

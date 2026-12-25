@@ -60,7 +60,6 @@ function inbox(
     .map(({ message }) => message);
 }
 
-/** home 에서 events 를 차례로 일으킨 뒤의 홈과, 마지막 사건이 보낸 메시지들입니다. */
 function play(events: readonly HomeEvent[], home: Home = emptyHome()) {
   let stepped: ReturnType<typeof step> = { home, deliveries: [] };
 

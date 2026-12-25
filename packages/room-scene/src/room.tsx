@@ -24,7 +24,7 @@ export interface RoomProps {
 // 이웃한 가구와 맞붙어 보이지 않도록, 차지한 칸의 가장자리에서 이만큼 안쪽에 그립니다.
 const GAP = 0.02;
 
-/** 벽을 따라 middle(미터)만큼 간 곳에 거는 가구의 자리와 회전입니다. 가구 모델의 +z 가 방 안쪽을 보게 됩니다. */
+// 벽을 따라 middle(미터)만큼 간 곳에 거는 가구의 자리와 회전입니다. 가구 모델의 +z 가 방 안쪽을 보게 됩니다.
 const WALL_MOUNTS: Record<
   Wall,
   (middle: number) => { readonly position: Vector3Tuple; readonly turn: number }

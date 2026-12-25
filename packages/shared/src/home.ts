@@ -157,7 +157,7 @@ export function parseName(input: unknown): string {
 
 export const LONGEST_SPEECH = 50;
 
-export type SpeechProblem = NameProblem;
+type SpeechProblem = NameProblem;
 
 /** 말할 수 없는 글이면 그 이유를, 말할 수 있으면 null 을 돌려줍니다. say 와 said 의 글과 같은 규칙입니다. */
 export function speechProblem(input: string): SpeechProblem | null {

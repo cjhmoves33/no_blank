@@ -150,8 +150,8 @@ describe("API", () => {
 
       return vi.waitFor(() => {
         const entered = inbox.find(
-          (message): message is { kind: "entered"; id: number } =>
-            hasKind(message, "entered"),
+          (received): received is { kind: "entered"; id: number } =>
+            hasKind(received, "entered"),
         );
 
         if (entered === undefined) {

@@ -10,7 +10,6 @@ export {
   type Decorating,
   type DecoratingAction,
   decorate,
-  type HeldFurniture,
   type Preview,
   previewOf,
   roomWithoutHeld,
@@ -19,11 +18,7 @@ export {
 export { DecoratingRoom } from "./decorating-room";
 export { DioramaCamera } from "./diorama-camera";
 export { dioramaView } from "./diorama-view";
-export {
-  type NameTagPlace,
-  type OtherCharacter,
-  OtherCharacters,
-} from "./other-characters";
+export { type NameTagPlace, OtherCharacters } from "./other-characters";
 export type { ScreenPoint } from "./name-tag-point";
 export { Room } from "./room";
 export { RoomCanvas } from "./room-canvas";

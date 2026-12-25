@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { FURNITURE } from "./default-room.ts";
 import {
   alongAround,
   blockedCells,
@@ -232,7 +233,6 @@ describe("buildRoom", () => {
   });
 });
 
-/** 막힌 칸들을 "x,z" 로 적어, 기대값을 한눈에 읽을 수 있게 합니다. */
 function blockedNames(room: Room): string[] {
   return blockedCells(room).map(({ x, z }) => `${x},${z}`);
 }
@@ -331,13 +331,21 @@ describe("middleCellOf", () => {
 });
 
 describe("cellAround", () => {
-  it.each([0, 90, 180, 270, -90])(
-    "%i°: 가운데 칸에서 원점 쪽 칸을 되찾는다",
-    (rotation) => {
+  it.each(
+    Object.values(FURNITURE).flatMap((shape) =>
+      [0, 90, 180, 270, -90].map((rotation) => ({
+        kind: shape.kind,
+        shape,
+        rotation,
+      })),
+    ),
+  )(
+    "$kind $rotation°: 가운데 칸에서 원점 쪽 칸을 되찾는다",
+    ({ shape, rotation }) => {
       const cell = { x: 4, z: 1 };
 
       expect(
-        cellAround(BED, middleCellOf({ shape: BED, cell, rotation }), rotation),
+        cellAround(shape, middleCellOf({ shape, cell, rotation }), rotation),
       ).toEqual(cell);
     },
   );

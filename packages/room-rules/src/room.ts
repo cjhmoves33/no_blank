@@ -343,7 +343,7 @@ export function checkWallFurniture({
   }
 }
 
-export function checkRotation(kind: FurnitureKind, rotation: number): void {
+function checkRotation(kind: FurnitureKind, rotation: number): void {
   if (!Number.isInteger(rotation / 90)) {
     throw new Error(
       `${kind} rotation must be a multiple of 90, got ${rotation}`,
@@ -481,7 +481,7 @@ export function normalizedRotation(rotation: number): number {
   return quarterTurns(rotation) * 90;
 }
 
-/** 돌린 가구가 차지한 칸 묶음 안에서, 원점 쪽 칸부터 가운데 칸까지의 칸 수입니다. */
+// 돌린 가구가 차지한 칸 묶음 안에서, 원점 쪽 칸부터 가운데 칸까지의 칸 수입니다.
 function middleOffset(shape: FurnitureShape, rotation: number): Cell {
   let width = shape.width;
   let depth = shape.depth;
@@ -497,7 +497,6 @@ function middleOffset(shape: FurnitureShape, rotation: number): Cell {
   return { x, z };
 }
 
-/** 0 이상 4 미만으로 바꾼, 90°씩 돈 횟수입니다. */
 function quarterTurns(rotation: number): number {
   return (((rotation / 90) % 4) + 4) % 4;
 }
