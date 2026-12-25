@@ -1,6 +1,4 @@
-/**
- * lint 와 타입 검사가 보지 못하는 저장소의 어긋남을 찾습니다. 저장소 루트에서 실행합니다.
- */
+// 저장소 루트에서 실행합니다. 다른 폴더에서는 그 폴더의 파일만 보고 통과합니다.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";

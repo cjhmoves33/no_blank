@@ -331,7 +331,6 @@ describe("middleCellOf", () => {
 });
 
 describe("cellAround", () => {
-  // 크기가 홀수인 가구, 짝수인 가구, 가로세로가 다른 가구를 모두 돌려 봅니다.
   it.each(
     Object.values(FURNITURE).flatMap((shape) =>
       [0, 90, 180, 270, -90].map((rotation) => ({

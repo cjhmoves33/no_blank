@@ -497,7 +497,6 @@ function middleOffset(shape: FurnitureShape, rotation: number): Cell {
   return { x, z };
 }
 
-// 0 이상 4 미만으로 바꾼, 90°씩 돈 횟수입니다.
 function quarterTurns(rotation: number): number {
   return (((rotation / 90) % 4) + 4) % 4;
 }
