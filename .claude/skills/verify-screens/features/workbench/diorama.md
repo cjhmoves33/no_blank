@@ -28,9 +28,9 @@
 - **목록에서 들어가기.** 목록을 열고 "방"을 누른 뒤, `/room` 을 바로 연 화면과 비교합니다.
 
   ```bash
-  READY='a[href="/room"]' node .claude/skills/verify-workbench/driver.mjs / .claude/verify/workbench/diorama \
+  READY='a[href="/room"]' node .claude/skills/verify-screens/driver.mjs workbench:/ .claude/verify/workbench/diorama \
     shot:list click-text:방 wait-for:canvas wait:3000 check:'location.pathname === "/room"' shot:room-from-list
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     shot:room same:room,room-from-list
   ```
 
@@ -39,7 +39,7 @@
 - **다른 시점에서 돌아오기.** 자유 시점과 캐릭터로 걷기에서 각각 "디오라마 시점"을 눌러 돌아온 화면을 처음 화면과 비교합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     shot:return-start \
     click-text:'자유 시점' wait:2000 move-to:640,400 drag-right:200,0 wait:1000 click-text:'디오라마 시점' wait:8000 shot:return-from-free \
     same:return-start,return-from-free,0,60,1280,800 \
@@ -52,7 +52,7 @@
 - **커서를 따라 기울기.** 커서를 가운데, 오른쪽 끝에 두고, 위쪽 도구 줄로 옮겨 캔버스를 떠납니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     move-to:640,400 wait:8000 shot:tilt-center \
     move-to:1270,400 wait:3000 shot:tilt-right differ:tilt-center,tilt-right \
     move-to:300,27 wait:8000 shot:tilt-left-canvas same:tilt-center,tilt-left-canvas,0,60,1280,800
@@ -63,7 +63,7 @@
 - **휠로 확대와 축소.** 가운데에서 한 칸 확대하고, 끝까지 확대하고, 끝까지 축소합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     move-to:640,400 wait:8000 shot:zoom-1x \
     wheel:-100 wait:8000 shot:zoom-one-notch differ:zoom-1x,zoom-one-notch \
     wheel:-1000 wait:8000 shot:zoom-max wheel:-100 wait:8000 shot:zoom-max-again same:zoom-max,zoom-max-again \
@@ -75,9 +75,9 @@
 - **Ctrl+휠 한 칸.** 휠 한 칸과 Ctrl+휠 한 칸의 결과를 비교합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     move-to:640,400 wheel:-100 wait:8000 shot:notch
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/diorama \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/diorama \
     eval:'(window.wheelsPrevented = [], addEventListener("wheel", (event) => setTimeout(() => wheelsPrevented.push(event.defaultPrevented))), "listening")' \
     move-to:640,400 ctrl-wheel:-100 wait:8000 shot:ctrl-notch same:notch,ctrl-notch \
     check:'wheelsPrevented.length === 1 && wheelsPrevented[0] === true'

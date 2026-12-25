@@ -24,14 +24,14 @@
 - **넘어오기.** 디오라마 시점, 확대한 디오라마 시점, 캐릭터로 걷기, 자유 시점에서 돌린 뒤 캐릭터로 걷기에서 각각 자유 시점으로 넘어와 비교합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     click-text:'자유 시점' wait:2000 shot:from-diorama \
     check:'[...document.querySelectorAll("label")].find((label) => label.textContent.trim() === "꾸미기").control.disabled'
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     move-to:640,400 wheel:-500 wait:3000 click-text:'자유 시점' wait:2000 shot:from-zoomed same:from-diorama,from-zoomed
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     click-text:'캐릭터로 걷기' wait:3000 click-text:'자유 시점' wait:2000 shot:from-walk same:from-diorama,from-walk
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     click-text:'자유 시점' wait:2000 move-to:640,400 drag-right:300,0 wait:2000 shot:free-rotated differ:from-diorama,free-rotated \
     click-text:'캐릭터로 걷기' wait:3000 click-text:'자유 시점' wait:2000 shot:from-free-walk same:from-diorama,from-free-walk
   ```
@@ -41,7 +41,7 @@
 - **옮기고, 돌리고, 다가가기.** 왼쪽 끌기, 오른쪽 끌기, 휠을 차례로 씁니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     click-text:'자유 시점' wait:2000 shot:start move-to:640,400 \
     drag-left:200,0 wait:1000 shot:panned differ:start,panned \
     drag-right:200,0 wait:1000 shot:rotated differ:panned,rotated \
@@ -53,7 +53,7 @@
 - **바짝 다가가기.** 선반을 가리키고 휠을 더 다가가지 않을 때까지 굴립니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/free-view \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/free-view \
     click-text:'자유 시점' wait:2000 move-to:793,320 shot:close-start \
     wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wheel:-3000 wait:2000 shot:close differ:close-start,close \
     wheel:-3000 wait:2000 shot:close-again same:close,close-again

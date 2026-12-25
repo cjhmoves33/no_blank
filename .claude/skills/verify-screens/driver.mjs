@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -12,20 +12,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import { constants, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+
+import { createOtherPeople } from "./other-people.mjs";
+import { cwdOf } from "./processes.mjs";
+import { TARGETS, verifyDir } from "./targets.mjs";
 
 const [address, outDir, ...args] = process.argv.slice(2);
 
 if (!address || !outDir) {
   console.error(
-    "usage: node driver.mjs <url or /path> <evidence-dir> [step ...]",
+    "usage: node driver.mjs <workbench:/path, home:/path or url> <evidence-dir> [step ...]",
   );
   process.exit(2);
 }
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const APP = join(ROOT, "apps/workbench");
 const CHROME =
   process.env.CHROME ??
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -35,6 +36,8 @@ const READY = process.env.READY ?? "canvas";
 const KNOWN_WARNINGS = [
   // 앱이 아니라 @react-three/fiber 가 three 의 Clock 을 써서 늘 남깁니다.
   "THREE.Clock: This module has been deprecated.",
+  // next/image 가 dev 에서만 남기는 성능 제안입니다.
+  'Image with src "/owner-character.png" was detected as the Largest Contentful Paint (LCP).',
 ];
 const ANSWER_TIMEOUT_MS = 30_000;
 // next dev 는 처음 여는 경로를 그때 컴파일하므로 짧게 자르지 않습니다.
@@ -48,7 +51,8 @@ const SCENE_SETTLE_MS = 3000;
 const LATE_ERROR_GRACE_MS = 1000;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const url = address.startsWith("/") ? `${recordedServer()}${address}` : address;
+const recorded = recordedServers(address);
+const url = recorded?.url ?? address;
 
 const BUTTON_BITS = { left: 1, right: 2 };
 
@@ -93,6 +97,18 @@ const ARGUMENTS = {
     example: "right",
     parse: (text) => (text in BUTTON_BITS ? text : undefined),
   },
+  switch: {
+    example: "on",
+    parse: (text) => ({ on: true, off: false })[text],
+  },
+  rate: {
+    example: "0.1",
+    parse: (text) =>
+      /^\d+(\.\d+)?$/.test(text) && Number(text) > 0 ? Number(text) : undefined,
+  },
+  person: { example: "민수", parse: (text) => text || undefined },
+  personAt: { example: "민수,3.25,4.75", parse: parsePersonAt },
+  personSaying: { example: "민수,안녕하세요", parse: parsePersonSaying },
   shots: {
     example: "before,after or before,after,0,60,1280,300",
     parse: parseShots,
@@ -164,11 +180,37 @@ const STEPS = {
       await releaseKeys(keys);
     },
   },
+  type: {
+    takes: "text",
+    sendsInput: true,
+    run: (text) => page.send("Input.insertText", { text }),
+  },
+  "reduced-motion": { takes: "switch", run: emulateReducedMotion },
+  "animation-speed": { takes: "rate", run: setAnimationSpeed },
+  "other-enter": {
+    takes: "personAt",
+    run: async ({ name, at }) => people().enter(name, at),
+  },
+  "other-walk": {
+    takes: "personAt",
+    run: async ({ name, at }) => people().walk(name, at),
+  },
+  "other-say": {
+    takes: "personSaying",
+    run: async ({ name, text }) => people().say(name, text),
+  },
+  "other-away": { takes: "person", run: async (name) => people().goAway(name) },
+  "other-back": {
+    takes: "person",
+    run: async (name) => people().comeBack(name),
+  },
+  "other-leave": { takes: "person", run: async (name) => people().leave(name) },
 };
 
 const steps = (args.length > 0 ? args : ["shot:page"]).map(parseStep);
 let mouse = { x: width / 2, y: height / 2 };
 let pressed = 0;
+let otherPeople;
 
 mkdirSync(outDir, { recursive: true });
 
@@ -177,7 +219,7 @@ const log = join(outDir, "run.log");
 say(`# ${new Date().toISOString()} ${url} ${SIZE}`);
 say(`# steps: ${args.join(" ")}`);
 
-const profile = mkdtempSync(join(tmpdir(), "verify-workbench-"));
+const profile = mkdtempSync(join(tmpdir(), "verify-screens-"));
 
 say(`# chrome profile: ${profile}`);
 
@@ -334,42 +376,40 @@ try {
   }
 }
 
-function recordedServer() {
-  const file = join(ROOT, ".claude/verify/workbench/server.json");
+function recordedServers(text) {
+  const [, targetName, path] = /^([a-z]+):(\/(?!\/).*)$/.exec(text) ?? [];
 
-  if (!existsSync(file)) {
-    console.error("Error: no server recorded: run server.mjs up first");
+  if (!targetName) {
+    return null;
+  }
+
+  const file = join(verifyDir(targetName), "server.json");
+
+  if (!TARGETS[targetName] || !existsSync(file)) {
+    console.error(
+      `Error: no ${targetName} server recorded: run server.mjs up ${targetName} first`,
+    );
     process.exit(2);
   }
 
-  const { pid, url: recorded } = JSON.parse(readFileSync(file, "utf8"));
+  const { servers } = JSON.parse(readFileSync(file, "utf8"));
+  const urls = Object.fromEntries(
+    TARGETS[targetName].servers.map(({ name, folder }) => {
+      const { pid, port } = servers.find((server) => server.name === name);
 
-  if (!Number.isInteger(pid) || typeof recorded !== "string") {
-    console.error(`Error: ${file} is not what server.mjs up writes`);
-    process.exit(1);
-  }
+      if (cwdOf(pid) !== folder) {
+        console.error(
+          `Error: the recorded ${name} pid ${pid} is not running in ${folder}: run server.mjs doctor ${targetName}`,
+        );
+        process.exit(1);
+      }
 
-  if (cwdOf(pid) !== APP) {
-    console.error(
-      `Error: the recorded server pid ${pid} is not running in ${APP}: run server.mjs doctor`,
-    );
-    process.exit(1);
-  }
+      return [name, `http://localhost:${port}`];
+    }),
+  );
+  const pageServer = TARGETS[targetName].servers.at(-1).name;
 
-  return recorded;
-}
-
-function cwdOf(pid) {
-  try {
-    return execFileSync("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"], {
-      encoding: "utf8",
-    })
-      .split("\n")
-      .find((line) => line.startsWith("n"))
-      ?.slice(1);
-  } catch {
-    return undefined;
-  }
+  return { urls, url: `${urls[pageServer]}${path}` };
 }
 
 function parseSize(text) {
@@ -475,6 +515,50 @@ function keyOf(code) {
   }
 
   return NAMED_KEYS[code] && { code, ...NAMED_KEYS[code] };
+}
+
+function parsePersonAt(text) {
+  const match = /^([^,]+),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(text);
+
+  return match
+    ? { name: match[1], at: { x: Number(match[2]), z: Number(match[3]) } }
+    : undefined;
+}
+
+function parsePersonSaying(text) {
+  const [name, ...words] = text.split(",");
+
+  return name && words.length > 0 ? { name, text: words.join(",") } : undefined;
+}
+
+function people() {
+  if (!recorded?.urls.api) {
+    throw new Error("only home:/path has other people");
+  }
+
+  otherPeople ??= createOtherPeople({
+    apiUrl: recorded.urls.api,
+    webOrigin: recorded.urls.web,
+  });
+
+  return otherPeople;
+}
+
+async function emulateReducedMotion(on) {
+  await page.send("Emulation.setEmulatedMedia", {
+    features: [
+      {
+        name: "prefers-reduced-motion",
+        value: on ? "reduce" : "no-preference",
+      },
+    ],
+  });
+}
+
+// 어두워짐 전환처럼 Web Animations 로 움직이는 화면을 늦춰서, 그 중간의 조작을 시간에 쫓기지 않고 확인합니다.
+async function setAnimationSpeed(playbackRate) {
+  await page.send("Animation.enable");
+  await page.send("Animation.setPlaybackRate", { playbackRate });
 }
 
 async function evaluate(expression) {
@@ -756,6 +840,7 @@ async function devToolsPort() {
 
 function closeChrome() {
   closing ??= (async () => {
+    otherPeople?.closeAll();
     socket?.close();
 
     if (
@@ -795,6 +880,34 @@ function connect(ws) {
     pending.clear();
   };
 
+  const EVENTS = {
+    "Inspector.targetCrashed": () => breakWith(new Error("the page crashed")),
+    "Runtime.exceptionThrown": ({ exceptionDetails }) =>
+      errors.push(
+        exceptionDetails.exception?.description ?? exceptionDetails.text,
+      ),
+    "Runtime.consoleAPICalled": ({ type, args: values }) => {
+      const text = values
+        .map((value) => value.value ?? value.description)
+        .join(" ");
+
+      if (type === "error") {
+        errors.push(text);
+      } else if (type === "assert") {
+        errors.push(`Assertion failed: ${text}`);
+      } else if (type === "warning") {
+        warnings.push(text);
+      }
+    },
+    // 404 같은 리소스 오류는 Runtime 이 아니라 Log 로 옵니다. 브라우저가 스스로 요청하는
+    // favicon.ico 의 404 는 앱의 오류가 아니므로 세지 않습니다.
+    "Log.entryAdded": ({ entry: { level, text, url: source } }) => {
+      if (level === "error" && !source?.endsWith("/favicon.ico")) {
+        errors.push(source ? `${text} ${source}` : text);
+      }
+    },
+  };
+
   ws.addEventListener("close", () =>
     breakWith(new Error("Chrome closed the DevTools connection")),
   );
@@ -816,40 +929,7 @@ function connect(ws) {
       }
     }
 
-    if (message.method === "Inspector.targetCrashed") {
-      breakWith(new Error("the page crashed"));
-    }
-
-    if (message.method === "Runtime.exceptionThrown") {
-      const details = message.params.exceptionDetails;
-
-      errors.push(details.exception?.description ?? details.text);
-    }
-
-    if (message.method === "Runtime.consoleAPICalled") {
-      const { type, args: values } = message.params;
-      const text = values
-        .map((value) => value.value ?? value.description)
-        .join(" ");
-
-      if (type === "error") {
-        errors.push(text);
-      } else if (type === "assert") {
-        errors.push(`Assertion failed: ${text}`);
-      } else if (type === "warning") {
-        warnings.push(text);
-      }
-    }
-
-    // 404 같은 리소스 오류는 Runtime 이 아니라 Log 로 옵니다. 브라우저가 스스로 요청하는
-    // favicon.ico 의 404 는 앱의 오류가 아니므로 세지 않습니다.
-    if (message.method === "Log.entryAdded") {
-      const { level, text, url: source } = message.params.entry;
-
-      if (level === "error" && !source?.endsWith("/favicon.ico")) {
-        errors.push(source ? `${text} ${source}` : text);
-      }
-    }
+    EVENTS[message.method]?.(message.params);
   });
 
   const send = (method, params = {}) =>

@@ -29,11 +29,11 @@
 - **들어가기.** 걷기로 바꾸고 안내 글이 어디에서도 다른 요소에 덮이지 않는지 봅니다. 이어서 자유 시점을 거쳐 들어와도 같은 자리에서 시작하는지 봅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 shot:enter \
     check:'(() => { const hint = [...document.querySelectorAll("div")].find((div) => div.textContent.startsWith("WASD로 걷기")); const box = hint.getBoundingClientRect(); const xs = []; for (let x = Math.ceil(box.left) + 1; x < box.right - 1; x += 4) xs.push(x); return [0.25, 0.5, 0.75].every((part) => xs.every((x) => hint.contains(document.elementFromPoint(x, box.top + box.height * part)))); })()' \
     check:'[...document.querySelectorAll("label")].find((label) => label.textContent.trim() === "꾸미기").control.disabled'
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'자유 시점' wait:2000 click-text:'캐릭터로 걷기' wait:3000 shot:enter-from-free \
     same:enter,enter-from-free,0,60,1280,300
   ```
@@ -43,7 +43,7 @@
 - **보조 키와 포커스.** 칸 겹쳐 보기를 눌러 체크박스에 포커스를 두고, Cmd+C 를 누르고, Ctrl+W, Cmd+W, Alt+W 를 누른 뒤, W 와 C 를 누릅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 click-text:'칸 겹쳐 보기' check:'document.activeElement?.type === "checkbox"' \
     wait:1000 shot:focus-start \
     press:Meta+KeyC check:'document.pointerLockElement === null' \
@@ -60,7 +60,7 @@
 - **오른쪽 끌기와 섞어 누르기.** 오른쪽으로 끌다가 왼쪽을 섞어 누르고 모두 뗀 뒤 마우스만 움직이고, 이어서 왼쪽을 먼저 누른 채 오른쪽으로 끕니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 move-to:640,400 shot:turn-start \
     mouse-down:right move-by:100,0 mouse-down:left mouse-up:right mouse-up:left wait:1000 shot:turn-released \
     differ:turn-start,turn-released,0,60,1280,300 \
@@ -74,7 +74,7 @@
 - **잠금 중에 누른 채 풀기.** C 로 잠그고, 오른쪽 버튼을 누른 채 C 로 잠금을 푼 뒤, 버튼을 누른 그대로 끕니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 move-to:640,400 wait:1000 \
     press:KeyC mouse-down:right press:KeyC check:'document.pointerLockElement === null' wait:1000 shot:unlock-held \
     move-by:200,0 mouse-up:right wait:1000 shot:unlock-dragged differ:unlock-held,unlock-dragged,0,60,1280,300
@@ -85,10 +85,10 @@
 - **마우스 잠금으로 돌리기.** 잠금만으로 200 px 돌린 화면과, 오른쪽으로 누른 채 잠그고 200 px 돌린 화면을 비교합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 move-to:640,400 wait:1000 shot:lock-start \
     press:KeyC move-by:200,0 wait:1000 shot:lock-turn differ:lock-start,lock-turn,0,60,1280,300
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 move-to:640,400 \
     mouse-down:right press:KeyC move-by:200,0 mouse-up:right wait:1000 shot:drag-lock-turn \
     same:lock-turn,drag-lock-turn,0,60,1280,300
@@ -99,7 +99,7 @@
 - **휠로 거리.** 가운데에서 휠을 끝까지 굴려 다가가고 물러납니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 move-to:640,400 wait:1000 shot:wheel-start \
     wheel:-1000 wait:5000 shot:wheel-closer differ:wheel-start,wheel-closer,0,60,1280,300 \
     wheel:-300 wait:5000 shot:wheel-closer-again same:wheel-closer,wheel-closer-again,0,60,1280,300 \
@@ -112,7 +112,7 @@
 - **벽 앞에서 흐리기.** 뒤쪽 벽까지 걸어간 뒤 시점을 180° 돌려 방 쪽을 봅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/walk \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/walk \
     click-text:'캐릭터로 걷기' wait:3000 key-down:KeyW wait:5000 key-up:KeyW wait:1000 shot:wall-reached \
     key-down:KeyW wait:2000 key-up:KeyW wait:1000 shot:wall-pushed same:wall-reached,wall-pushed,0,60,1280,300 \
     move-to:640,400 drag-right:600,0 wait:1500 shot:wall-facing-room
@@ -122,7 +122,7 @@
 
 ## 함정
 
-- `Escape` 로 마우스 잠금이 풀리는지는 드라이버로 확인할 수 없습니다([SKILL.md](../SKILL.md#함정)). 드라이버로는 `C` 로 풉니다.
+- `Escape` 로 마우스 잠금이 풀리는지는 드라이버로 확인할 수 없습니다([SKILL.md](../../SKILL.md#함정)). 드라이버로는 `C` 로 풉니다.
 - macOS 에서 Cmd 를 누른 채 뗀 키의 keyup 이 오지 않는 문제(`8e23138`)는 브라우저가 키를 만드는 방식이라 드라이버로 재현할 수 없습니다. 드라이버는 보조 키와 함께 누른 키를 무시하는지만 확인합니다.
 - 서 있기와 걷기를 섞는 도중의 자세 튐(`6f1d07a`)은 한 프레임 안의 뼈 움직임이라 스크린샷으로는 확인할 수 없습니다.
 - 키를 뗀 뒤 캐릭터와 카메라가 멈출 때까지 1초 기다리고 찍습니다.

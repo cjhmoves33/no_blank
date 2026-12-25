@@ -32,7 +32,7 @@
 - **켜고 끄기.** 꾸미기를 켜고, 커서를 화면의 두 끝에 두어 보고, 다시 끈 뒤 같은 자리에 커서를 둡니다. 마지막으로 자유 시점으로 바꿉니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 check:'document.body.innerText.includes("가구를 눌러 들기")' \
     move-to:200,150 wait:8000 shot:toggle-a move-to:1100,700 wait:2000 shot:toggle-b same:toggle-a,toggle-b \
     click-text:꾸미기 check:'!document.body.innerText.includes("가구를 눌러 들기")' \
@@ -45,7 +45,7 @@
 - **들고 옮겨 내려놓기.** 선반을 눌러 들고 빈 바닥으로 옮겨 누른 뒤, 마우스를 다른 곳으로 옮깁니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 shot:move-before \
     click-at:793,320 move-to:783,576 shot:move-held \
     check:'!/나갑니다|막습니다|겹칩니다/.test(document.body.innerText)' \
@@ -58,7 +58,7 @@
 - **돌리기.** 책상을 들어 빈 바닥으로 옮기고 R 을 누른 뒤 내려놓습니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 click-at:940,415 move-to:783,576 shot:rotate-held \
     press:KeyR shot:rotate-turned differ:rotate-held,rotate-turned \
     click-at:783,576 move-to:640,680 shot:rotate-dropped
@@ -69,7 +69,7 @@
 - **놓을 수 없는 자리.** 목록에서 화분을 골라 침대 윗면, 선반 윗면, 시작 칸, 방 밖을 차례로 가리키고, 침대 위에서 눌러 보고, 이유 글 위로 마우스를 옮깁니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 click-text:화분 \
     move-to:600,330 check:'document.body.innerText.includes("다른 가구와 겹칩니다(침대)")' shot:refuse-bed \
     click-at:600,330 check:'document.body.innerText.includes("다른 가구와 겹칩니다(침대)")' \
@@ -85,7 +85,7 @@
 - **새 가구 놓기.** 목록에서 러그를 골라 빈 바닥에 놓고, 창을 골라 뒤쪽 벽에 겁니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 shot:new-before \
     click-text:러그 move-to:639,662 check:'!/나갑니다|막습니다|겹칩니다/.test(document.body.innerText)' click-at:639,662 \
     click-text:창 move-to:900,250 check:'!/나갑니다|막습니다|겹칩니다/.test(document.body.innerText)' shot:new-window-held click-at:900,250 \
@@ -97,7 +97,7 @@
 - **내려놓고 곧장 벗어나기.** 선반을 옮겨 내려놓은 직후, 캔버스 안에서 움직이지 않고 곧장 목록의 러그 버튼 위로 옮긴 뒤 러그를 고릅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 \
     click-at:793,320 move-to:783,576 click-at:783,576 jump-to:60,154 wait:500 shot:jump-dropped \
     click-text:러그 wait:500 shot:jump-picked same:jump-dropped,jump-picked,120,60,1280,750
@@ -108,7 +108,7 @@
 - **치우기.** 의자를 들어 Delete 로, 화분을 들어 Backspace 로 치웁니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 shot:remove-before \
     click-at:875,440 press:Delete click-at:1033,466 press:Backspace \
     move-to:640,680 shot:remove-after differ:remove-before,remove-after
@@ -119,7 +119,7 @@
 - **취소.** 책상을 들어 옮긴 뒤 Esc 를 누릅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 shot:cancel-before \
     click-at:940,415 move-to:783,576 shot:cancel-held differ:cancel-before,cancel-held \
     press:Escape move-to:640,680 shot:cancel-after same:cancel-before,cancel-after
@@ -130,7 +130,7 @@
 - **기본 방으로.** 선반을 옮기고 의자를 치운 뒤 "기본 방으로"를 누릅니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 move-to:640,680 wait:8000 shot:reset-before \
     click-at:793,320 move-to:783,576 click-at:783,576 click-at:875,440 press:Delete \
     move-to:640,680 shot:reset-changed differ:reset-before,reset-changed \
@@ -142,7 +142,7 @@
 - **시점을 바꾸면 꺼짐.** 선반을 옮긴 뒤 캐릭터로 걷기로 바꿨다가 디오라마 시점으로 돌아옵니다. 위 "들고 옮겨 내려놓기"를 먼저 돌려 `move-dropped.png` 가 있어야 합니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/decorating \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/decorating \
     click-text:꾸미기 click-at:793,320 move-to:783,576 click-at:783,576 \
     click-text:'캐릭터로 걷기' check:'!document.body.innerText.includes("가구를 눌러 들기")' \
     click-text:'디오라마 시점' check:'[...document.querySelectorAll("label")].find((label) => label.textContent.trim() === "꾸미기").control.checked === false' \
