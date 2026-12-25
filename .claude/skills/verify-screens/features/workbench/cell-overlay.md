@@ -22,7 +22,7 @@
 - **끄고 다시 켜기.** 처음 화면을 찍고, 체크박스를 껐다가 다시 켭니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/cell-overlay \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/cell-overlay \
     shot:cells-on click-text:'칸 겹쳐 보기' wait:8000 shot:cells-off differ:cells-on,cells-off,0,60,1280,800 \
     check:'document.querySelector("input[type=checkbox]").checked === false' \
     click-text:'칸 겹쳐 보기' wait:8000 shot:cells-on-again same:cells-on,cells-on-again,0,60,1280,800
@@ -33,7 +33,7 @@
 - **자유 시점에서 끄고 켜기.** 자유 시점으로 바꾼 뒤 체크박스를 껐다가 다시 켭니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/cell-overlay \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/cell-overlay \
     click-text:'자유 시점' wait:2000 shot:free-cells-on \
     click-text:'칸 겹쳐 보기' wait:1000 shot:free-cells-off differ:free-cells-on,free-cells-off,0,60,1280,800 \
     click-text:'칸 겹쳐 보기' wait:1000 shot:free-cells-on-again same:free-cells-on,free-cells-on-again,0,60,1280,800
@@ -44,7 +44,7 @@
 - **걷기에서 보고 끄기.** 캐릭터로 걷기로 바꾸고, 체크박스를 껐다가 다시 켭니다.
 
   ```bash
-  node .claude/skills/verify-workbench/driver.mjs /room .claude/verify/workbench/cell-overlay \
+  node .claude/skills/verify-screens/driver.mjs workbench:/room .claude/verify/workbench/cell-overlay \
     click-text:'캐릭터로 걷기' wait:3000 shot:cells-walk \
     click-text:'칸 겹쳐 보기' wait:1000 shot:cells-walk-off differ:cells-walk,cells-walk-off,0,420,480,740 \
     click-text:'칸 겹쳐 보기' wait:1000 shot:cells-walk-on-again same:cells-walk,cells-walk-on-again,0,420,480,740
