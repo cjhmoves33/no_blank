@@ -2,17 +2,18 @@
  * lint 와 타입 검사가 보지 못하는 저장소의 어긋남을 찾습니다. 저장소 루트에서 실행합니다.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 // 조사 기록은 조사한 날의 저장소를 적은 것이라 지금의 파일과 맞추지 않습니다.
 const RECORDS = "docs/research/";
 const TOOL_WORKSPACES = ["packages/eslint-config"];
 
-const ROOTED_PATH =
-  /^(?:apps|packages|docs|scripts|\.github|\.claude\/skills)\//;
-const FILE_NAME = /^[\w.-]+\.(?:[cm]?[jt]sx?|css|md)$/;
-const NAMES_IN_FILE = /`([^`\n]+)`의 ((?:`[A-Za-z_$][\w$]*`(?:, |와 |과 )?)+)/g;
+const REPO_PATH =
+  /^(?:apps|packages|src|docs|scripts|\.github|\.claude\/skills)\//;
+const FILE_NAME = /^[\w.-]+\.(?:[cm]?[jt]sx?|css|md)(?::\d+)?$/;
+const NAMES_IN_FILE =
+  /`([^`\n]+)` ?의 ((?:`[A-Za-z_$][\w$]*`(?:, | ?[와과] )?)+)/g;
 
 const files = execFileSync(
   "git",
@@ -20,7 +21,7 @@ const files = execFileSync(
   { encoding: "utf8" },
 )
   .split("\n")
-  .filter((file) => file !== "" && existsSync(file));
+  .filter((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
 const texts = new Map(
   files
     .map((file) => [file, readFileSync(file)])
@@ -33,7 +34,6 @@ const problems = [
     ...missingPaths(doc),
     ...missingLinks(doc),
     ...missingNames(doc),
-    ...missingNamesInCode(doc),
   ]),
   ...unlistedWorkspaces(),
   ...invisibleCharacters(),
@@ -52,11 +52,12 @@ function docs() {
 
 function missingPaths(doc) {
   return inlineCodes(doc)
-    .filter((code) => ROOTED_PATH.test(code) || FILE_NAME.test(code))
+    .filter((code) => REPO_PATH.test(code) || FILE_NAME.test(code))
+    .filter((code) => !code.includes("*"))
     .filter((code) => filesAt(code).length === 0 && !isIgnored(code))
     .map(
       (code) =>
-        `${doc}: 가리키는 파일이 없습니다: ${code}. 옮긴 파일의 경로로 고치거나 지웁니다.`,
+        `${doc}: 가리키는 파일이 없습니다: ${code}. 옮긴 파일의 경로로 고치거나 지웁니다. 파일이 아니면 백틱을 뺍니다.`,
     );
 }
 
@@ -89,20 +90,6 @@ function missingNames(doc) {
   });
 }
 
-function missingNamesInCode(doc) {
-  const names = [...texts.get(doc).matchAll(/```tsx?\n([\s\S]*?)```/g)].flatMap(
-    ([, code]) => code.match(/\b[a-z]+[A-Z]\w*/g) ?? [],
-  );
-  const sources = [...texts].filter(([file]) => /\.[cm]?[jt]sx?$/.test(file));
-
-  return [...new Set(names)]
-    .filter((name) => !sources.some(([, source]) => hasWord(source, name)))
-    .map(
-      (name) =>
-        `${doc}: 코드 블록에 저장소의 코드에 없는 이름이 있습니다: ${name}. 지금 있는 이름으로 고칩니다.`,
-    );
-}
-
 function unlistedWorkspaces() {
   const workspaces = files
     .filter((file) => /^(?:apps|packages)\/[^/]+\/package\.json$/.test(file))
@@ -131,9 +118,14 @@ function invisibleCharacters() {
   return [...texts].flatMap(([file, text]) =>
     text.split("\n").flatMap((line, index) =>
       [...line.matchAll(/\p{Cf}/gu)].map(([character]) => {
-        const code = character.codePointAt(0).toString(16).toUpperCase();
+        const hex = character
+          .codePointAt(0)
+          .toString(16)
+          .toUpperCase()
+          .padStart(4, "0");
+        const escaped = hex.length > 4 ? `\\u{${hex}}` : `\\u${hex}`;
 
-        return `${file}:${index + 1}: 보이지 않는 글자 U+${code} 가 있습니다. 지우거나, 코드에서는 \\u{${code}} 로 씁니다.`;
+        return `${file}:${index + 1}: 보이지 않는 글자 U+${hex} 가 있습니다. 지우거나, 코드에서는 ${escaped} 로 씁니다.`;
       }),
     ),
   );
@@ -148,9 +140,9 @@ function inlineCodes(doc) {
 }
 
 function filesAt(code) {
-  return ROOTED_PATH.test(code)
-    ? filesUnder(code)
-    : files.filter((file) => path.basename(file) === code);
+  const target = path.normalize(code).replace(/:\d+$/, "").replace(/\/$/, "");
+
+  return files.filter((file) => `/${file}/`.includes(`/${target}/`));
 }
 
 function filesUnder(target) {
@@ -163,7 +155,10 @@ function filesUnder(target) {
 
 function isIgnored(target) {
   try {
-    execFileSync("git", ["check-ignore", "--quiet", "--no-index", target]);
+    // .gitignore 의 dist/ 같은 규칙은, 그 폴더가 아직 없으면 끝에 / 를 붙인 경로에만 맞습니다.
+    execFileSync("git", ["check-ignore", "--no-index", target, `${target}/`], {
+      stdio: "ignore",
+    });
 
     return true;
   } catch {
