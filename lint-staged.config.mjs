@@ -22,5 +22,7 @@ export default {
       eslintIn(workspace),
     ]),
   ),
+  "{*.mjs,scripts/**/*.mjs,.claude/skills/**/*.mjs,packages/eslint-config/*.js}":
+    eslintIn("."),
   "*": "prettier --write --ignore-unknown",
 };
