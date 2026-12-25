@@ -28,7 +28,7 @@ describe("계정 터미널 명령", { timeout: 30_000 }, () => {
   async function run(command: string, answers: readonly string[]) {
     const child = spawn(
       process.execPath,
-      ["--import", "tsx", COMMAND, command],
+      ["--conditions=source", "--import", "tsx", COMMAND, command],
       {
         cwd: SERVER_ROOT,
         env: { ...process.env, DATABASE_URL: testDb.url },
